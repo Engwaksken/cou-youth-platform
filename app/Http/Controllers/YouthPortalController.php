@@ -402,16 +402,17 @@ final class YouthPortalController extends Controller
         return view('youth.annual-theme', compact('themes'));
     }
 
-    public function calendar(): View
+    public function calendar(Request $request): View
     {
-        $events = Schema::hasTable('events')
+        $eventsQuery = Schema::hasTable('events')
             ? DB::table('events')
                 ->where('status', 'published')
                 ->where('starts_at', '>=', now()->startOfMonth()->subMonth())
+                ->when($request->query('category') === 'mission', fn ($query) => $query->where('category', 'mission'))
                 ->orderBy('starts_at')
                 ->limit(100)
-                ->get()
-            : collect();
+            : null;
+        $events = $eventsQuery?->get() ?? collect();
 
         $services = Schema::hasTable('online_services')
             ? DB::table('online_services')

@@ -60,6 +60,9 @@ final class PublicSiteController extends Controller
     public function events(Request $request): View
     {
         $query = Event::query()->where('status', 'published');
+        if ($request->query('category') === 'mission') {
+            $query->where('category', 'mission');
+        }
         if ($request->filled('q')) {
             $search = trim((string) $request->query('q'));
             $query->where(fn ($q) => $q->where('title', 'like', "%{$search}%")

@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Http\Resources\EventResource;
 use App\Models\Event;
 use App\Models\EventRegistration;
 use Illuminate\Http\JsonResponse;
@@ -28,18 +29,26 @@ final class EventController extends Controller
                 ->orWhereJsonContains('target_age_categories', $age));
         }
 
-        return response()->json($query->paginate(min(max($request->integer('per_page', 12), 1), 50)));
+        if ($request->filled('category')) {
+            $query->where('category', (string) $request->string('category'));
+        }
+
+        $events = $query->withCount([
+            'registrations' => fn ($builder) => $builder->whereIn('status', ['registered', 'confirmed', 'attended']),
+        ])->paginate(min(max($request->integer('per_page', 12), 1), 50));
+
+        return EventResource::collection($events)->response();
     }
 
     public function show(Event $event): JsonResponse
     {
         abort_unless($event->status === 'published', 404);
 
-        return response()->json([
-            'data' => $event->loadCount([
-                'registrations' => fn ($query) => $query->whereIn('status', ['registered', 'confirmed', 'attended']),
-            ]),
+        $event->loadCount([
+            'registrations' => fn ($query) => $query->whereIn('status', ['registered', 'confirmed', 'attended']),
         ]);
+
+        return (new EventResource($event))->response();
     }
 
     public function register(Request $request, Event $event): JsonResponse
@@ -56,7 +65,7 @@ final class EventController extends Controller
                 ]);
             }
 
-            if ($lockedEvent->registration_deadline && now()->gt($lockedEvent->registration_deadline)) {
+            if ($lockedEvent->registration_deadline && now()->greaterThan($lockedEvent->registration_deadline)) {
                 throw ValidationException::withMessages([
                     'event' => 'Registration for this event has closed.',
                 ]);

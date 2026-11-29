@@ -106,6 +106,7 @@ final class YouthEngagementController extends Controller
         $upcomingEvents = Event::query()
             ->where('status', 'published')
             ->where('starts_at', '>=', now()->subHours(3))
+            ->when($request->query('category') === 'mission', fn ($query) => $query->where('category', 'mission'))
             ->whereNotIn('id', $registeredEventIds)
             ->orderBy('starts_at')
             ->limit(8)

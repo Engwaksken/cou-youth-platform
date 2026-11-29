@@ -11,6 +11,9 @@ use App\Services\Access\HierarchyScopeService;
 use App\Services\Notifications\PlatformUpdateNotificationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Log;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\View\View;
 
 final class EventController extends Controller
@@ -72,8 +75,20 @@ final class EventController extends Controller
         $data = $this->validated($request);
         $this->authoriseUnit($request, $data['organisation_unit_id'] ?? null);
 
+        unset($data['poster'], $data['remove_poster'], $data['poster_path']);
+        if ($request->hasFile('poster')) {
+            $data['poster_path'] = $this->storePoster($request);
+        }
+
         $data['created_by'] = $request->user()->id;
-        $event = Event::create($data);
+        try {
+            $event = Event::create($data);
+        } catch (\Throwable $exception) {
+            if (! empty($data['poster_path'])) {
+                $this->cleanupPoster($data['poster_path'], null);
+            }
+            throw $exception;
+        }
 
         if ($event->status === 'published') {
             $this->updates->notifyYouth(
@@ -95,8 +110,28 @@ final class EventController extends Controller
         $data = $this->validated($request);
         $this->authoriseUnit($request, $data['organisation_unit_id'] ?? null);
 
+        unset($data['poster'], $data['remove_poster'], $data['poster_path']);
+        $oldPoster = $event->poster_path;
+        $newPoster = null;
+        if ($request->hasFile('poster')) {
+            $newPoster = $this->storePoster($request);
+            $data['poster_path'] = $newPoster;
+        } elseif ($request->boolean('remove_poster')) {
+            $data['poster_path'] = null;
+        }
+
         $wasPublished = $event->status === 'published';
-        $event->update($data);
+        try {
+            $event->update($data);
+        } catch (\Throwable $exception) {
+            if ($newPoster !== null) {
+                $this->cleanupPoster($newPoster, $event->id);
+            }
+            throw $exception;
+        }
+        if (($newPoster !== null || $request->boolean('remove_poster')) && $oldPoster) {
+            $this->cleanupPoster($oldPoster, $event->id);
+        }
 
         if ($event->status === 'published') {
             $this->updates->notifyYouth(
@@ -139,7 +174,12 @@ final class EventController extends Controller
         $unitId = $event->organisation_unit_id;
         $ages = $event->target_age_categories;
         $wasPublished = $event->status === 'published';
+        $posterPath = $event->poster_path;
         $event->delete();
+
+        if ($posterPath) {
+            $this->cleanupPoster($posterPath, $event->id);
+        }
 
         if ($wasPublished) {
             $this->updates->notifyYouth(
@@ -173,6 +213,10 @@ final class EventController extends Controller
             'starts_at' => 'required|date',
             'ends_at' => 'nullable|date|after_or_equal:starts_at',
             'venue' => 'nullable|string|max:200',
+            'directions' => 'nullable|string|max:5000',
+            'contact_name' => 'nullable|string|max:160',
+            'contact_phone' => 'nullable|string|max:40',
+            'contact_email' => 'nullable|email|max:254',
             'theme' => 'nullable|string|max:200',
             'speaker' => 'nullable|string|max:160',
             'organizer' => 'nullable|string|max:160',
@@ -186,6 +230,111 @@ final class EventController extends Controller
             'capacity' => 'nullable|integer|min:1',
             'registration_deadline' => 'nullable|date',
             'status' => 'required|in:draft,published,cancelled,completed',
+            'poster' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:5120|dimensions:min_width=320,min_height=180,max_width=6000,max_height=4000',
+            'remove_poster' => 'sometimes|boolean',
         ]);
+    }
+
+    private function storePoster(Request $request): string
+    {
+        $file = $request->file('poster');
+        $mimeExtensions = [
+            'image/jpeg' => 'jpg',
+            'image/png' => 'png',
+            'image/webp' => 'webp',
+        ];
+        $mimeType = $file->getMimeType();
+        if (! is_string($mimeType) || ! isset($mimeExtensions[$mimeType])) {
+            throw new \RuntimeException('Uploaded poster has an unsupported detected image type.');
+        }
+        $extension = $mimeExtensions[$mimeType];
+
+        $disk = Storage::disk('public');
+        $disk->makeDirectory('events/posters');
+
+        $sourcePath = $file->getRealPath();
+        $expectedSize = $file->getSize();
+        if (! is_int($expectedSize) || $expectedSize < 0) {
+            throw new \RuntimeException('Unable to determine uploaded event poster size.');
+        }
+
+        $source = is_string($sourcePath) ? @fopen($sourcePath, 'rb') : false;
+        if ($source === false) {
+            throw new \RuntimeException('Unable to read uploaded event poster.');
+        }
+
+        try {
+            // The UUID existence check alone is subject to a race. The configured
+            // public disk is local, so fopen('x') provides atomic no-overwrite creation.
+            for ($attempt = 0; $attempt < 5; $attempt++) {
+                $path = 'events/posters/'.Str::uuid().'.'.$extension;
+                $target = @fopen($disk->path($path), 'x');
+                if ($target === false) {
+                    continue;
+                }
+
+                try {
+                    $closeSucceeded = false;
+                    try {
+                        $copiedBytes = stream_copy_to_stream($source, $target);
+                        if ($copiedBytes === false || $copiedBytes !== $expectedSize) {
+                            throw new \RuntimeException('Unable to store event poster.');
+                        }
+                    } finally {
+                        if (is_resource($target)) {
+                            $closeSucceeded = fclose($target);
+                        }
+                    }
+
+                    if (! $closeSucceeded) {
+                        throw new \RuntimeException('Unable to close stored event poster.');
+                    }
+                } catch (\Throwable $exception) {
+                    $this->cleanupPoster($path, null);
+                    throw $exception;
+                }
+
+                return $path;
+            }
+
+            throw new \RuntimeException('Unable to allocate a unique event poster path.');
+        } finally {
+            if (is_resource($source)) {
+                fclose($source);
+            }
+        }
+    }
+
+    private function cleanupPoster(string $path, mixed $eventId): void
+    {
+        try {
+            // Safe to delete only unreferenced paths: this controller is the sole
+            // Event mutator; poster_path input is discarded and writes use UUIDs.
+            // Updates can assign only their new upload or null, so no supported
+            // operation can assign an arbitrary/existing path during this check.
+            // Fail closed: if reference status cannot be established, retain the file.
+            if (Event::query()->where('poster_path', $path)->exists()) {
+                return;
+            }
+
+            if (! Storage::disk('public')->delete($path)) {
+                $this->logPosterCleanupWarning($path, $eventId);
+            }
+        } catch (\Throwable $exception) {
+            $this->logPosterCleanupWarning($path, $eventId, $exception);
+        }
+    }
+
+    private function logPosterCleanupWarning(string $path, mixed $eventId, ?\Throwable $exception = null): void
+    {
+        try {
+            $context = ['path' => $path, 'event_id' => $eventId];
+            if ($exception !== null) {
+                $context['exception'] = $exception;
+            }
+            Log::warning('Unable to safely clean up event poster.', $context);
+        } catch (\Throwable) {
+            // Logging must not turn best-effort cleanup into a failed committed operation.
+        }
     }
 }
