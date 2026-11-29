@@ -41,6 +41,7 @@
     @include('partials.platform-layout-styles')
     @include('partials.form-control-styles')
     @include('partials.admin-appearance')
+    @include('partials.admin-form-tabs')
     @stack('styles')
 </head>
 <body>

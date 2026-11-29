@@ -42,8 +42,8 @@
 @endforeach
 
 <style>
-.q-title{margin:18px 0 4px}.q-help{margin:0 0 10px;font-size:.8rem}
-.q-rows{display:grid;gap:10px}.q-row{display:grid;grid-template-columns:28px 1fr 150px;gap:8px;padding:10px;border:1px solid #e5e7eb;border-radius:10px}
+.q-help{margin:0 0 10px;font-size:.8rem}
+.q-rows{display:grid;gap:10px}@media(min-width:960px){.q-rows{grid-template-columns:1fr 1fr}}.q-row{display:grid;grid-template-columns:28px 1fr 150px;gap:8px;padding:10px;border:1px solid #e5e7eb;border-radius:10px}
 .q-row input,.q-row select,.q-row textarea{border:1px solid #d0d5dd;border-radius:8px;padding:8px 10px;width:100%}
 .q-row textarea,.q-row .q-req{grid-column:2/4}.q-num{font-weight:800;color:var(--primary);padding-top:8px}.q-req{display:flex;gap:6px;align-items:center;font-size:.8rem}.q-req input{width:auto}
 .q-locked{padding-left:20px}

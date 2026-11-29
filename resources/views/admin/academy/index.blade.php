@@ -122,7 +122,7 @@
 .signoff-card{margin-bottom:12px}.signoff-card h3{margin:0 0 4px}.signoff-courses{list-style:none;padding:0;margin:12px 0;display:grid;gap:6px}.signoff-courses .ok{color:#15803d}.signoff-courses .no{color:#b91c1c}
 .review-form{display:flex;gap:8px;flex-wrap:wrap}.review-form input{flex:1;min-width:200px;border:1px solid #d0d5dd;border-radius:10px;padding:10px 11px}
 .inline-form{display:flex;gap:6px}.inline-form select{border:1px solid #d1d5db;border-radius:8px;padding:8px;background:#fff}
-.course-picker{max-height:220px;overflow:auto;border:1px solid #e5e7eb;border-radius:10px;padding:8px;display:grid;gap:4px}.course-picker label{display:flex;gap:8px;align-items:center;font-weight:500}
+.course-picker{max-height:340px;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));overflow:auto;border:1px solid #e5e7eb;border-radius:10px;padding:8px;display:grid;gap:4px}.course-picker label{display:flex;gap:8px;align-items:center;font-weight:500}
 .safety-copy{font-size:.8rem;margin-top:12px}
 @media(max-width:900px){.academy-stats{grid-template-columns:repeat(2,1fr)}}
 </style>

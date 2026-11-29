@@ -1,0 +1,73 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature;
+
+use App\Models\Content;
+use App\Models\Course;
+use App\Models\Event;
+use App\Models\OrganisationUnit;
+use App\Models\User;
+use App\Models\UserOrganisationRole;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Tests\TestCase;
+
+/** Long admin modal forms are split into tabs; every page with them must still render. */
+class AdminModalTabsTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private function admin(): User
+    {
+        $user = User::factory()->create();
+        UserOrganisationRole::query()->create(['user_id' => $user->id, 'role' => 'super_admin', 'is_active' => true]);
+
+        return $user;
+    }
+
+    public function test_pages_with_tabbed_modal_forms_render_their_tabs(): void
+    {
+        $unit = OrganisationUnit::query()->create(['name' => 'St Luke Parish', 'type' => 'parish']);
+        // Records so the per-item edit modals render too.
+        Event::query()->create(['title' => 'Camp', 'starts_at' => now()->addWeek(), 'status' => 'draft', 'currency' => 'UGX']);
+        Content::query()->create(['type' => 'news', 'title' => 'Story', 'slug' => 'story', 'body' => 'Body', 'status' => 'draft']);
+        Course::query()->create(['title' => 'Course', 'is_published' => true, 'organisation_unit_id' => $unit->id]);
+        $admin = $this->admin();
+
+        $pages = [
+            'admin.events.index' => ['Location &amp; contact', 'Registration', 'Poster'],
+            'admin.content.index' => ['Details', 'Content'],
+            'admin.courses.index' => ['Card &amp; images'],
+            'admin.organisation-units.index' => ['Contact &amp; location'],
+            'admin.missions.index' => ['Team details', 'About &amp; prayer'],
+            'admin.academy.index' => ['Track details', 'Courses'],
+            'admin.surveys.index' => ['Settings', 'Questions'],
+            'admin.payment-gateways.index' => ['Credentials', 'Endpoints &amp; status'],
+            'admin.work-plans.index' => ['Owner &amp; schedule'],
+            'admin.online-services.index' => ['Description &amp; thumbnail'],
+        ];
+
+        foreach ($pages as $route => $tabLabels) {
+            $response = $this->actingAs($admin)->get(route($route));
+            $response->assertOk()->assertSee('data-form-tabs', false)->assertSee('role="tab"', false);
+            foreach ($tabLabels as $label) {
+                $response->assertSee($label, false);
+            }
+        }
+    }
+
+    public function test_tab_ids_are_unique_on_a_page_with_many_edit_modals(): void
+    {
+        foreach (range(1, 3) as $n) {
+            Event::query()->create(['title' => 'Event '.$n, 'starts_at' => now()->addDays($n), 'status' => 'draft', 'currency' => 'UGX']);
+        }
+
+        $html = (string) $this->actingAs($this->admin())->get(route('admin.events.index'))->getContent();
+        preg_match_all('/role="tabpanel" id="([^"]+)"/', $html, $matches);
+
+        $this->assertNotEmpty($matches[1]);
+        $this->assertSame(count($matches[1]), count(array_unique($matches[1])), 'Each tab panel id must be unique.');
+        $this->assertContains('event-new-basics', $matches[1]);
+    }
+}

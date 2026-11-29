@@ -9,6 +9,8 @@
     );
 @endphp
 
+<x-admin.form-tabs :prefix="'gateway-'.($editing ? $gateway->id : 'new')" :tabs="['general' => 'General', 'credentials' => 'Credentials', 'endpoints' => 'Endpoints & status']">
+<x-admin.form-tab name="general">
 <div class="form-grid gateway-form-grid">
     <label>
         Gateway name
@@ -66,8 +68,12 @@
         Base URL
         <input type="url" name="base_url" value="{{ old('base_url', $settings['base_url'] ?? '') }}" placeholder="https://provider-api.example.com">
     </label>
+</div>
+</x-admin.form-tab>
 
-    <div class="span-2 gateway-form-section">
+<x-admin.form-tab name="credentials">
+<div class="form-grid gateway-form-grid">
+    <div class="span-2 gateway-form-section gateway-first-section">
         <h3><i class="fas fa-key"></i> General / generic API credentials</h3>
         <p>{{ $editing ? 'Leave secret fields blank to keep credentials already saved.' : 'Credentials are encrypted before they are stored.' }}</p>
     </div>
@@ -115,8 +121,12 @@
     @if($credentialsConfigured)
         <div class="span-2 gateway-secret-hint"><i class="fas fa-lock"></i> Encrypted provider credentials are already configured. Blank secret fields do not erase them.</div>
     @endif
+</div>
+</x-admin.form-tab>
 
-    <div class="span-2 gateway-form-section">
+<x-admin.form-tab name="endpoints">
+<div class="form-grid gateway-form-grid">
+    <div class="span-2 gateway-form-section gateway-first-section">
         <h3><i class="fas fa-link"></i> Integration endpoints</h3>
         <p>Use HTTPS callback URLs. The platform webhook path should normally be /api/v1/payments/webhooks/{gateway-slug}.</p>
     </div>
@@ -156,6 +166,8 @@
         </label>
     </div>
 </div>
+</x-admin.form-tab>
+</x-admin.form-tabs>
 
 <div class="modal-actions">
     <button type="button" class="btn btn-light" data-close-modal><i class="fas fa-xmark"></i> Cancel</button>
@@ -164,6 +176,7 @@
 
 <style>
     .gateway-form-section { border-top:1px solid var(--border); padding-top:14px; margin-top:4px; }
+    .gateway-form-section.gateway-first-section { border-top:0; padding-top:0; margin-top:0; }
     .gateway-form-section h3 { margin:0; font-size:0.9375rem; color:var(--text); }
     .gateway-form-section h3 i { color:var(--primary); margin-right:6px; }
     .gateway-form-section p { margin:5px 0 0; color:var(--muted); font-size:0.75rem; font-weight:400; }
