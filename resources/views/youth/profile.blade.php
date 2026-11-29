@@ -14,24 +14,127 @@
     ];
     $openTab = array_key_first(array_filter($tabErrors)) ?? 'basics';
     $securityErrors = $errors->hasAny(['current_password', 'password', 'password_confirmation']);
+    $profileErrors = in_array(true, $tabErrors, true);
+    $openAccountTab = $securityErrors ? 'security' : ($profileErrors ? 'edit' : 'overview');
+    $me = auth()->user();
+    $ageLabel = $profile?->age_category ? ($ageLabels[$profile->age_category] ?? ucfirst(str_replace('_', ' ', $profile->age_category))) : null;
+    $activity = $activity ?? ['groups' => 0, 'courses' => 0, 'events' => 0, 'certificates' => 0];
+    $about = [
+        'Things I love' => ['fa-heart', $profile?->interests ?? []],
+        'Gifts & talents' => ['fa-star', $profile?->talents ?? []],
+        'Skills' => ['fa-screwdriver-wrench', $profile?->skills ?? []],
+        "Where I'd like to serve" => ['fa-hands-helping', $profile?->ministry_interests ?? []],
+    ];
+    $hasAbout = collect($about)->contains(fn ($row) => count(array_filter($row[1])) > 0);
+    $maskEmail = function (?string $email): ?string {
+        if (! $email || ! str_contains($email, '@')) return $email;
+        [$local, $domain] = explode('@', $email, 2);
+        return mb_substr($local, 0, 2).str_repeat('•', max(1, min(6, mb_strlen($local) - 2))).'@'.$domain;
+    };
+    // Simple completeness score so members know what's missing.
+    $checks = [
+        'Profile photo' => (bool) $photoUrl,
+        'Birthday' => (bool) $profile?->date_of_birth,
+        'Diocese' => (bool) $profile?->diocese_id,
+        'Local church' => (bool) $profile?->organisation_unit_id,
+        'School or work' => (bool) $profile?->school_institution,
+        'Interests' => count($profile?->interests ?? []) > 0,
+        'Verified contact' => $me->hasVerifiedContact(),
+    ];
+    $completeness = (int) round(collect($checks)->filter()->count() / count($checks) * 100);
 @endphp
-<section class="profile-hero">
-    <span class="big-avatar" aria-hidden="true">@if($photoUrl)<img src="{{ $photoUrl }}" alt="">@elseif($initials){{ $initials }}@else<i class="fas fa-user"></i>@endif</span>
-    <div>
-        <h1>All about <span class="scribble">you</span></h1>
-        <p>{{ auth()->user()->name }}@if($profile?->age_category), {{ $ageLabels[$profile->age_category] ?? ucfirst(str_replace('_', ' ', $profile->age_category)) }}@endif @if($profile?->organisationUnit), {{ $profile->organisationUnit->name }}@endif @if($profile?->diocese), {{ $profile->diocese->name }}@endif</p>
+<section class="card pf-card">
+    <div class="pf-cover" aria-hidden="true"></div>
+    <div class="pf-main">
+        <span class="big-avatar" aria-hidden="true">@if($photoUrl)<img src="{{ $photoUrl }}" alt="">@elseif($initials){{ $initials }}@else<i class="fas fa-user"></i>@endif</span>
+        <div class="pf-identity">
+            <h1>{{ $me->name }}</h1>
+            <p class="pf-headline">
+                @if($profile?->school_institution)<span><i class="fas fa-graduation-cap" aria-hidden="true"></i> {{ $profile->school_institution }}</span>@endif
+                @if($profile?->organisationUnit)<span><i class="fas fa-church" aria-hidden="true"></i> {{ $profile->organisationUnit->name }}</span>@endif
+                @if($profile?->diocese)<span><i class="fas fa-location-dot" aria-hidden="true"></i> {{ $profile->diocese->name }}</span>@endif
+            </p>
+            <div class="pf-badges">
+                @if($ageLabel)<span class="badge">{{ $ageLabel }}</span>@endif
+                @if($me->hasVerifiedEmailAddress())<span class="badge badge-good"><i class="fas fa-circle-check" aria-hidden="true"></i> Email verified</span>@endif
+                @if($me->hasVerifiedPhone())<span class="badge badge-good"><i class="fas fa-circle-check" aria-hidden="true"></i> Phone verified</span>@endif
+                @if($profile?->profile_public && $profile?->age_category !== 'teen')<span class="badge badge-sun"><i class="fas fa-address-book" aria-hidden="true"></i> In the Youth Directory</span>@endif
+                <span class="pf-since">Member since {{ $me->created_at?->format('F Y') }}</span>
+            </div>
+        </div>
+        <div class="pf-actions">
+            <button type="button" class="btn btn-primary" data-open-tab="account-panel-profile"><i class="fas fa-pen" aria-hidden="true"></i> Edit profile</button>
+            <a class="btn btn-light" href="{{ route('youth.messages') }}"><i class="fas fa-envelope" aria-hidden="true"></i> Messages</a>
+        </div>
     </div>
 </section>
 
-@if($errors->any())
+@if($errors->any() && old('_form') !== 'compose')
     <div class="form-errors" role="alert"><strong>A couple of things to fix:</strong><ul>@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>
 @endif
 
 <div data-tabset class="account-tabset">
     <div class="tabset-list" role="tablist" aria-label="Account settings">
-        <button type="button" role="tab" id="account-tab-profile" aria-controls="account-panel-profile" aria-selected="{{ $securityErrors ? 'false' : 'true' }}"><i class="fas fa-user" aria-hidden="true"></i> Profile</button>
-        <button type="button" role="tab" id="account-tab-security" aria-controls="security" aria-selected="{{ $securityErrors ? 'true' : 'false' }}"><i class="fas fa-shield-halved" aria-hidden="true"></i> Security</button>
+        <button type="button" role="tab" id="account-tab-overview" aria-controls="account-panel-overview" aria-selected="{{ $openAccountTab === 'overview' ? 'true' : 'false' }}"><i class="fas fa-id-badge" aria-hidden="true"></i> Overview</button>
+        <button type="button" role="tab" id="account-tab-profile" aria-controls="account-panel-profile" aria-selected="{{ $openAccountTab === 'edit' ? 'true' : 'false' }}"><i class="fas fa-pen" aria-hidden="true"></i> Edit profile</button>
+        <button type="button" role="tab" id="account-tab-security" aria-controls="security" aria-selected="{{ $openAccountTab === 'security' ? 'true' : 'false' }}"><i class="fas fa-shield-halved" aria-hidden="true"></i> Security</button>
     </div>
+
+    <section class="tabset-panel" role="tabpanel" id="account-panel-overview" aria-labelledby="account-tab-overview">
+        <div class="pf-grid">
+            <div class="pf-col">
+                <section class="card pf-section">
+                    <h2>About</h2>
+                    @if($hasAbout)
+                        @foreach($about as $heading => [$icon, $values])
+                            @if(count(array_filter($values)))
+                                <div class="pf-about-row">
+                                    <h3><i class="fas {{ $icon }}" aria-hidden="true"></i> {{ $heading }}</h3>
+                                    <ul class="pf-tags">@foreach(array_filter($values) as $value)<li>{{ $value }}</li>@endforeach</ul>
+                                </div>
+                            @endif
+                        @endforeach
+                    @else
+                        <p class="muted">Tell others what you love, your gifts and where you'd like to serve. It helps us point you to the right groups, courses and teams.</p>
+                        <button type="button" class="btn btn-light" data-open-tab="account-panel-profile" data-open-inner="profile-interests"><i class="fas fa-plus" aria-hidden="true"></i> Add interests</button>
+                    @endif
+                </section>
+
+                <section class="card pf-section">
+                    <h2>Activity</h2>
+                    <div class="pf-stats">
+                        <a href="{{ route('youth.life-groups') }}"><strong>{{ $activity['groups'] }}</strong><span>{{ \Illuminate\Support\Str::plural('Life group', $activity['groups']) }}</span></a>
+                        <a href="{{ route('youth.learning') }}"><strong>{{ $activity['courses'] }}</strong><span>{{ \Illuminate\Support\Str::plural('Course', $activity['courses']) }}</span></a>
+                        <a href="{{ route('youth.events') }}"><strong>{{ $activity['events'] }}</strong><span>{{ \Illuminate\Support\Str::plural('Event', $activity['events']) }}</span></a>
+                        <a href="{{ route('youth.certificates') }}"><strong>{{ $activity['certificates'] }}</strong><span>{{ \Illuminate\Support\Str::plural('Certificate', $activity['certificates']) }}</span></a>
+                    </div>
+                </section>
+            </div>
+
+            <div class="pf-col">
+                <section class="card pf-section">
+                    <h2>Profile strength</h2>
+                    <div class="pf-meter" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ $completeness }}" aria-label="Profile complete"><i style="width:{{ $completeness }}%"></i></div>
+                    <p class="pf-meter-label"><strong>{{ $completeness }}%</strong> complete</p>
+                    @php($missing = collect($checks)->reject()->keys())
+                    @if($missing->isNotEmpty())<p class="muted pf-missing">Still to add: {{ $missing->implode(', ') }}.</p>@endif
+                </section>
+
+                <section class="card pf-section">
+                    <h2>Details</h2>
+                    <dl class="pf-details">
+                        <div><dt>Email</dt><dd>{{ $maskEmail($me->email) ?: 'Not added' }}</dd></div>
+                        <div><dt>Phone</dt><dd>{{ $maskedPhone ?: 'Not added' }}</dd></div>
+                        <div><dt>Local church</dt><dd>{{ $profile?->organisationUnit?->name ?: 'Not chosen' }}</dd></div>
+                        <div><dt>Diocese</dt><dd>{{ $profile?->diocese?->name ?: 'Not chosen' }}</dd></div>
+                        <div><dt>Age group</dt><dd>{{ $ageLabel ?: 'Not set' }}</dd></div>
+                        <div><dt>Visibility</dt><dd>{{ $profile?->profile_public && $profile?->age_category !== 'teen' ? 'Listed in the Youth Directory' : 'Private' }}</dd></div>
+                    </dl>
+                    <p class="muted pf-private"><i class="fas fa-lock" aria-hidden="true"></i> Only you can see your email, phone and birthday.</p>
+                </section>
+            </div>
+        </div>
+    </section>
 
     <section class="tabset-panel" role="tabpanel" id="account-panel-profile" aria-labelledby="account-tab-profile">
 <form class="profile-form" method="POST" action="{{ route('youth.profile.update') }}" enctype="multipart/form-data">
@@ -120,7 +223,17 @@
 
 <script>
 document.addEventListener('DOMContentLoaded', () => {
-    const diocese = document.querySelector('[name="diocese_id"]');
+    // "Edit profile" buttons switch to the edit tab, optionally to one of its sections.
+    const openTab = (id, inner) => {
+        document.querySelector('[role=tab][aria-controls="' + id + '"]')?.click();
+        if (inner) document.querySelector('[role=tab][aria-controls="' + inner + '"]')?.click();
+        document.querySelector('.account-tabset')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    };
+    document.querySelectorAll('[data-open-tab]').forEach(b => b.addEventListener('click', () => openTab(b.dataset.openTab, b.dataset.openInner)));
+    // Links such as /profile#profile-privacy open the matching section of the edit form.
+    const hash = decodeURIComponent(location.hash.slice(1));
+    if (hash.startsWith('profile-') && document.getElementById(hash)) setTimeout(() => openTab('account-panel-profile', hash), 0);
+ = document.querySelector('[name="diocese_id"]');
     const church = document.getElementById('profile-local-church');
     if (!diocese || !church) return;
     const filterChurches = reset => {
@@ -139,12 +252,43 @@ document.addEventListener('DOMContentLoaded', () => {
 </script>
 
 <style>
-.profile-hero{display:flex;align-items:center;gap:16px;margin:2px 0 18px}
-.big-avatar{width:60px;height:60px;flex:0 0 60px;border-radius:20px;display:grid;place-items:center;background:var(--sun);border:var(--bw) solid var(--edge);font-family:var(--font-display);font-size:1.4rem;font-weight:800;color:var(--ink);transform:rotate(calc(-5deg * var(--tilt)));box-shadow:var(--pop)}
+.pf-card{padding:0!important;overflow:hidden;margin:2px 0 18px}
+.pf-cover{height:120px;background:linear-gradient(120deg,var(--primary) 0%,var(--secondary) 70%,var(--sun) 140%)}
+.pf-main{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:20px;align-items:end;padding:0 24px 22px;margin-top:-44px}
+.pf-identity h1{font-size:clamp(1.5rem,3vw,2rem);margin:0 0 4px;letter-spacing:-.03em;line-height:1.1}
+.pf-headline{display:flex;flex-wrap:wrap;gap:6px 16px;margin:0 0 10px;color:var(--ink-soft);font-weight:600;font-size:.92rem}
+.pf-headline i{color:var(--primary);margin-right:4px}
+.pf-badges{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.pf-since{font-size:.82rem;color:var(--muted)}
+.pf-actions{display:flex;gap:10px;flex-wrap:wrap}
+.pf-grid{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:18px;align-items:start}
+.pf-col{display:grid;gap:18px}
+.pf-section{padding:20px!important}
+.pf-section h2{font-size:1.05rem;margin:0 0 14px}
+.pf-about-row+.pf-about-row{margin-top:16px;padding-top:16px;border-top:1px solid var(--line)}
+.pf-about-row h3{font-size:.82rem;font-weight:800;color:var(--muted);text-transform:uppercase;letter-spacing:.05em;margin:0 0 8px}
+.pf-about-row h3 i{color:var(--primary);margin-right:4px}
+.pf-tags{list-style:none;display:flex;flex-wrap:wrap;gap:8px;margin:0;padding:0}
+.pf-tags li{padding:5px 12px;border-radius:999px;background:var(--primary-soft);color:var(--ink);font-size:.86rem;font-weight:650}
+.pf-stats{display:grid;grid-template-columns:repeat(4,1fr);gap:10px}
+.pf-stats a{display:flex;flex-direction:column;align-items:center;padding:14px 8px;border-radius:14px;background:var(--surface-soft);text-align:center;transition:background .15s ease}
+.pf-stats a:hover{background:var(--primary-soft)}
+.pf-stats strong{font-family:var(--font-display);font-size:1.6rem;line-height:1}
+.pf-stats span{margin-top:4px;font-size:.78rem;color:var(--muted);font-weight:650}
+.pf-meter{height:10px;border-radius:999px;background:var(--paper-2);overflow:hidden}
+.pf-meter i{display:block;height:100%;border-radius:inherit;background:var(--leaf)}
+.pf-meter-label{margin:8px 0 0}.pf-missing{margin:6px 0 0;font-size:.86rem}
+.pf-details{display:grid;gap:0;margin:0}
+.pf-details div{display:grid;grid-template-columns:7.5rem minmax(0,1fr);gap:10px;padding:10px 0;border-top:1px solid var(--line)}
+.pf-details div:first-child{border-top:0;padding-top:0}
+.pf-details dt{color:var(--muted);font-size:.86rem;font-weight:650}
+.pf-details dd{margin:0;font-weight:650;overflow-wrap:anywhere}
+.pf-private{margin:12px 0 0;font-size:.82rem}
+@media(max-width:900px){.pf-grid{grid-template-columns:1fr}}
+@media(max-width:700px){.pf-main{grid-template-columns:1fr;justify-items:start;gap:12px;padding:0 16px 18px}.pf-actions{width:100%}.pf-actions .btn{flex:1}.pf-stats{grid-template-columns:repeat(2,1fr)}.pf-cover{height:96px}}
+.big-avatar{width:96px;height:96px;flex:0 0 96px;border-radius:24px;border-width:4px!important;border-color:#fff!important;font-size:2rem!important;display:grid;place-items:center;background:var(--sun);border:var(--bw) solid var(--edge);font-family:var(--font-display);font-size:1.4rem;font-weight:800;color:var(--ink);transform:rotate(calc(-5deg * var(--tilt)));box-shadow:var(--pop)}
 .big-avatar img{width:100%;height:100%;object-fit:cover;border-radius:inherit}
 .optional{font-size:.82rem;color:var(--muted);font-weight:500}.remove-photo{display:flex;flex-direction:row!important;align-items:center;gap:8px;font-size:.85rem}.remove-photo input{width:auto}
-.profile-hero h1{font-size:clamp(1.6rem,3.6vw,2.3rem);margin:0 0 4px;letter-spacing:-.035em;line-height:1.05}
-.profile-hero p{margin:0;color:var(--ink-soft);font-weight:600}
 .profile-form{max-width:52rem;display:grid;gap:18px}
 .profile-form [data-tabset]{min-width:0}
 .account-tabset>.tabset-list{margin-bottom:18px}.account-tabset>.tabset-panel[hidden]{display:none}.account-tabset>.tabset-panel{min-width:0}
@@ -168,7 +312,7 @@ document.addEventListener('DOMContentLoaded', () => {
 .form-actions{display:flex;justify-content:flex-end;gap:10px}
 .form-errors{max-width:52rem;margin:0 0 18px;padding:14px 18px;border:1.5px solid var(--coral);background:var(--coral-soft);color:var(--ink);border-radius:16px}
 .form-errors ul{margin:6px 0 0}
-@media(max-width:700px){.form-grid{grid-template-columns:1fr}.span-2{grid-column:auto}.profile-hero{gap:14px}.big-avatar{width:64px;height:64px;flex-basis:64px;font-size:1.5rem;border-radius:20px}.form-actions .btn{flex:1}}
+@media(max-width:700px){.form-grid{grid-template-columns:1fr}.span-2{grid-column:auto}.big-avatar{width:80px;height:80px;flex-basis:80px}.form-actions .btn{flex:1}}
 </style>
 @include('partials.tabs')
 @endsection

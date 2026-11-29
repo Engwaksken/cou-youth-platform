@@ -139,7 +139,7 @@ final class ContentController extends Controller
     {
         return match ($type) {
             'devotion', 'bible_study', 'resource' => 'discipleship',
-            'opportunity', 'talent', 'youth_business' => 'opportunities',
+            'opportunity', 'talent', 'youth_business', 'volunteering', 'community_transformation', 'advocacy' => 'opportunities',
             'mission' => 'missions',
             default => null,
         };
@@ -167,7 +167,7 @@ final class ContentController extends Controller
     private function validated(Request $request): array
     {
         return $request->validate([
-            'type' => 'required|in:news,announcement,devotion,bible_study,resource,opportunity,mission,talent,youth_business',
+            'type' => 'required|in:news,announcement,devotion,bible_study,resource,opportunity,mission,talent,youth_business,volunteering,community_transformation,advocacy,pastoral_message',
             'title' => 'required|string|max:200',
             'summary' => 'nullable|string|max:500',
             'body' => 'required|string',
@@ -176,6 +176,7 @@ final class ContentController extends Controller
             'target_age_categories.*' => 'in:teen,youth,young_adult',
             'status' => 'required|in:draft,pending,published,archived',
             'is_official' => 'boolean',
+            'talent_area' => 'nullable|in:'.implode(',', array_keys(Content::TALENT_AREAS)),
         ]);
     }
 }

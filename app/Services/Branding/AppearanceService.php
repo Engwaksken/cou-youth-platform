@@ -67,6 +67,7 @@ final class AppearanceService
     {
         Cache::forget(self::CACHE_KEY);
         Cache::forget('platform_branding_logo_url');
+        Cache::forget('platform_branding_logo_path');
     }
 
     public static function isHexColor(mixed $value): bool

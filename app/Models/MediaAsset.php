@@ -15,6 +15,7 @@ class MediaAsset extends Model
         'bible_study' => 'Bible study',
         'leadership' => 'Leadership',
         'missions' => 'Missions',
+        'podcasts' => 'Podcasts',
         'events' => 'Events & photos',
         'other' => 'Other',
     ];

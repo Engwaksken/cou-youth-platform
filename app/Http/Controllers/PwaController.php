@@ -92,6 +92,21 @@ final class PwaController extends Controller
         ]);
     }
 
+    /** Serve the platform logo through the app, for the same reasons as the favicon. */
+    public function logo(\App\Services\Branding\BrandingService $branding): StreamedResponse
+    {
+        $path = $branding->logoPath();
+        $disk = Storage::disk('public');
+
+        abort_unless($path !== null && $disk->exists($path), 404);
+
+        return $disk->response($path, null, [
+            'Cache-Control' => 'public, max-age=86400',
+            'X-Content-Type-Options' => 'nosniff',
+            'Content-Security-Policy' => "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+        ]);
+    }
+
     /**
      * Serve the uploaded favicon through the app so it loads even when the
      * public/storage link is missing or APP_URL points at another host.

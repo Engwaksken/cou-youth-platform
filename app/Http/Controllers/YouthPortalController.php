@@ -169,7 +169,23 @@ final class YouthPortalController extends Controller
             'passkeys' => $request->user()->passkeys()->latest()->get(),
             'devices' => $request->user()->deviceCredentials()->latest()->get(),
             'consent' => $profile?->age_category === 'teen' ? $request->user()->guardianConsent : null,
+            'activity' => $this->profileActivity((int) $request->user()->id),
         ]);
+    }
+
+    /** Counts shown on the profile overview. */
+    private function profileActivity(int $userId): array
+    {
+        $count = static fn (string $table, ?callable $scope = null): int => Schema::hasTable($table)
+            ? (int) tap(DB::table($table)->where('user_id', $userId), fn ($q) => $scope ? $scope($q) : null)->count()
+            : 0;
+
+        return [
+            'groups' => $count('life_group_members', fn ($q) => $q->where('status', 'active')),
+            'courses' => $count('course_enrolments'),
+            'events' => $count('event_registrations'),
+            'certificates' => $count('course_certificates'),
+        ];
     }
 
     public function updateProfile(Request $request): RedirectResponse

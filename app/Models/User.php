@@ -52,7 +52,7 @@ class User extends Authenticatable implements PasskeyUser
     /** Public URL of the profile photo, or null when none is set. */
     public function photoUrl(): ?string
     {
-        return $this->profile_photo ? Storage::disk('public')->url($this->profile_photo) : null;
+        return \App\Support\PublicFile::url($this->profile_photo);
     }
 
     public function initials(): string

@@ -123,6 +123,26 @@ final class AppearanceSettingsTest extends TestCase
         ])->assertSessionHasNoErrors();
 
         $logo = SiteSetting::get('logo');
-        $this->get(route('home'))->assertOk()->assertSee(Storage::disk('public')->url($logo), false);
+        $url = route('pwa.logo', ['v' => substr(sha1($logo), 0, 10)]);
+        $this->get(route('home'))->assertOk()->assertSee($url, false);
+
+        // Served through the app, so it loads without the public/storage link.
+        $this->get($url)->assertOk()->assertHeader('X-Content-Type-Options', 'nosniff');
+    }
+
+    public function test_logo_url_follows_the_address_the_site_is_opened_on(): void
+    {
+        Storage::fake('public');
+        Storage::disk('public')->put('branding/logo.png', 'x');
+        config(['app.url' => 'http://localhost']);
+
+        $this->get('http://127.0.0.1:8000/')->assertOk()->assertSee('http://127.0.0.1:8000/brand-logo?v=', false);
+        $this->get('/brand-logo')->assertOk();
+    }
+
+    public function test_missing_logo_returns_not_found(): void
+    {
+        Storage::fake('public');
+        $this->get('/brand-logo')->assertNotFound();
     }
 }

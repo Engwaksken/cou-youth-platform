@@ -23,6 +23,11 @@
     } catch (\Throwable $e) {
         $unreadCount = 0;
     }
+    try {
+        $unreadMessages = \App\Models\MemberMessage::query()->inboxOf($me)->whereNull('read_at')->count();
+    } catch (\Throwable $e) {
+        $unreadMessages = 0;
+    }
 
     // Youth menu. Each item: route, query params, route pattern for highlighting, icon, label.
     // Items marked 'soon' are planned features: shown greyed out, never as links.
@@ -43,7 +48,7 @@
             $link('youth.annual-theme', 'fa-star', "This year's theme"),
         ],
         'Connect' => [
-            $link('youth.directory', 'fa-address-book', 'Youth Directory') + ['badge' => 'Soon'],
+            $link('youth.directory', 'fa-address-book', 'Youth Directory'),
             $link('youth.life-groups', 'fa-people-group', 'Life Groups', [], 'youth.life-groups*'),
             $link('public.churches', 'fa-people-roof', 'Fellowships', ['type' => 'fellowship']),
             $link('public.churches', 'fa-church', 'Church Locator'),
@@ -67,28 +72,28 @@
         'Serve' => [
             $link('youth.missions', 'fa-hands-praying', 'Missions', [], 'youth.missions*'),
             $link('public.missions', 'fa-earth-africa', 'Outreach', [], 'public.missions*'),
-            $soon('fa-hand-holding-heart', 'Volunteering'),
-            $soon('fa-seedling', 'Community Transformation'),
-            $soon('fa-bullhorn', 'Advocacy'),
+            $link('youth.volunteering', 'fa-hand-holding-heart', 'Volunteering'),
+            $link('youth.community', 'fa-seedling', 'Community Transformation'),
+            $link('youth.advocacy', 'fa-bullhorn', 'Advocacy'),
             $link('youth.donations', 'fa-hand-holding-dollar', 'Give', [], 'youth.donations*'),
         ],
         'Talent' => [
-            $soon('fa-music', 'Music'),
-            $soon('fa-futbol', 'Sports'),
-            $soon('fa-palette', 'Arts'),
-            $soon('fa-camera', 'Media'),
-            $soon('fa-star', 'Other Talents'),
+            $link('youth.talent', 'fa-music', 'Music', ['area' => 'music']),
+            $link('youth.talent', 'fa-futbol', 'Sports', ['area' => 'sports']),
+            $link('youth.talent', 'fa-palette', 'Arts', ['area' => 'arts']),
+            $link('youth.talent', 'fa-camera', 'Media', ['area' => 'media']),
+            $link('youth.talent', 'fa-star', 'Other Talents', ['area' => 'other']),
         ],
         'Media' => [
             $link('youth.media', 'fa-film', 'Videos', ['type' => 'video']),
             $link('youth.media', 'fa-headphones', 'Audio', ['type' => 'audio']),
             $link('youth.media', 'fa-file-lines', 'Documents', ['type' => 'document']),
-            $soon('fa-podcast', 'Podcasts'),
+            $link('youth.podcasts', 'fa-podcast', 'Podcasts'),
         ],
         'News' => [
             $link('public.news', 'fa-bullhorn', 'Announcements', ['type' => 'announcement']),
             $link('public.news', 'fa-newspaper', 'Youth News', ['type' => 'news']),
-            $soon('fa-envelope-open-text', 'Pastoral Messages'),
+            $link('youth.pastoral-messages', 'fa-envelope-open-text', 'Pastoral Messages'),
         ],
         'Profile' => [
             $link('youth.profile', 'fa-user', 'My Profile', [], 'youth.profile*'),
@@ -96,6 +101,7 @@
             $link('youth.learning', 'fa-book-open', 'My Courses'),
             $link('youth.events', 'fa-ticket', 'My Events', [], 'youth.events*'),
             $link('youth.certificates', 'fa-award', 'My Certificates'),
+            $link('youth.messages', 'fa-envelope', 'Messages', [], 'youth.messages*'),
             $link('youth.notifications', 'fa-bell', 'Updates'),
             $link('youth.surveys', 'fa-square-poll-vertical', 'Surveys', [], 'youth.surveys*'),
             $link('youth.feedback', 'fa-comment-dots', 'Send feedback', [], 'youth.feedback*'),
@@ -191,6 +197,18 @@
         .side-foot{margin:22px 4px 0;padding:14px;border-radius:16px;background:#fff;border:1.5px dashed var(--line);font-size:.86rem;color:var(--ink-soft)}
         .side-foot a{display:inline-flex;width:auto;padding:0;margin:6px 0 0;border:0;color:var(--primary);font-weight:700;background:none!important;box-shadow:none!important}
         .side-foot a i{color:var(--primary)}
+        .side-foot-link{display:inline-flex;align-items:center;margin:6px 0 0;padding:0;border:0;background:none;color:var(--primary);font-weight:700;cursor:pointer}
+        /* Standard portal modal: <dialog class="y-dialog"> opened by [data-dialog-open="id"]. */
+        .y-dialog{width:min(40rem,calc(100% - 32px));max-height:calc(100dvh - 32px);padding:0;border:0;border-radius:18px;background:#fff;color:var(--text);box-shadow:0 24px 80px rgba(15,23,42,.3)}
+        .y-dialog.large{width:min(48rem,calc(100% - 32px))}
+        .y-dialog::backdrop{background:rgba(15,23,42,.5)}
+        .y-dialog-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;padding:22px 24px 6px}
+        .y-dialog-head h2{margin:0;font-size:1.25rem}.y-dialog-head p{margin:4px 0 0}
+        .y-dialog-body{padding:10px 24px 22px}
+        .y-dialog-close{border:0;background:transparent;width:40px;height:40px;min-width:40px;border-radius:10px;font-size:1.1rem;color:var(--muted);cursor:pointer}
+        .y-dialog-close:hover{background:var(--primary-soft);color:var(--primary)}
+        .y-dialog-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:6px}
+        @media(max-width:640px){.y-dialog-head,.y-dialog-body{padding-inline:16px}.y-dialog-actions .btn{flex:1}}
         .side-toggle{display:flex;align-items:center;gap:12px;width:100%;margin:0 0 6px;padding:9px 12px;border:1.5px dashed color-mix(in srgb,var(--side-ink) 22%,transparent);border-radius:14px;background:transparent;color:color-mix(in srgb,var(--side-ink) 70%,transparent);font-weight:650;font-size:.85rem;cursor:pointer;white-space:nowrap}
         .side-toggle i{width:20px;flex:0 0 20px;text-align:center;transition:transform .2s ease}
         .side-toggle:hover{color:var(--side-ink);border-style:solid}
@@ -245,6 +263,10 @@
     </div>
     <div class="top-actions">
         @include('partials.header-search')
+        <a class="bell" href="{{ route('youth.messages') }}" aria-label="Messages{{ $unreadMessages ? ', '.$unreadMessages.' unread' : '' }}" title="Messages">
+            <i class="fas fa-envelope" aria-hidden="true"></i>
+            @if($unreadMessages)<span class="dot" aria-hidden="true">{{ $unreadMessages > 9 ? '9+' : $unreadMessages }}</span>@endif
+        </a>
         <a class="bell" href="{{ route('youth.notifications') }}" aria-label="Updates{{ $unreadCount ? ', '.$unreadCount.' new' : '' }}">
             <i class="fas fa-bell" aria-hidden="true"></i>
             @if($unreadCount)<span class="dot" aria-hidden="true">{{ $unreadCount > 9 ? '9+' : $unreadCount }}</span>@endif
@@ -276,6 +298,7 @@
                     <a href="{{ route($item['route'], $item['params']) }}" class="{{ $isActive ? 'active' : '' }}" data-tip="{{ $item['label'] }}" @if($isActive) aria-current="page" @endif>
                         <i class="fas {{ $item['icon'] }}" aria-hidden="true"></i> <span class="label">{{ $item['label'] }}</span>
                         @if(! empty($item['badge']))<span class="soon-pill">{{ $item['badge'] }}</span>@endif
+                        @if($item['route'] === 'youth.messages' && $unreadMessages)<span class="count">{{ $unreadMessages > 9 ? '9+' : $unreadMessages }}</span>@endif
                         @if($item['route'] === 'youth.notifications' && $unreadCount)<span class="count">{{ $unreadCount > 9 ? '9+' : $unreadCount }}</span>@endif
                     </a>
                 @endif
@@ -288,7 +311,7 @@
         <div class="side-foot">
             Looking for something else?
             <a href="{{ route('home') }}" target="_blank" rel="noopener noreferrer"><i class="fas fa-arrow-up-right-from-square"></i>&nbsp;Main website</a>
-            @if(!empty($brand['support_email']))<br><a href="mailto:{{ $brand['support_email'] }}"><i class="fas fa-envelope"></i>&nbsp;Message the team</a>@endif
+            @if(!empty($brand['support_email']))<br><button type="button" class="side-foot-link" data-compose data-to="team" data-to-label="Youth ministry team"><i class="fas fa-envelope" aria-hidden="true"></i>&nbsp;Message the team</button>@endif
         </div>
     </aside>
     <div class="mobile-nav-backdrop" data-mobile-nav-backdrop aria-hidden="true"></div>
@@ -302,6 +325,21 @@
     @endforeach
 </nav>
 @include('partials.mobile-navigation')
+@include('youth.partials.compose')
+<script>
+(function () {
+    document.querySelectorAll('dialog.y-dialog').forEach(function (dialog) {
+        if (typeof dialog.showModal !== 'function') return;
+        dialog.querySelectorAll('[data-dialog-close]').forEach(function (b) { b.addEventListener('click', function () { dialog.close(); }); });
+        dialog.addEventListener('click', function (e) { if (e.target === dialog) dialog.close(); });
+        // Reopen with what the member entered when the form comes back with errors.
+        if (dialog.hasAttribute('data-open-on-load')) dialog.showModal();
+    });
+    document.querySelectorAll('[data-dialog-open]').forEach(function (b) {
+        b.addEventListener('click', function () { var d = document.getElementById(b.dataset.dialogOpen); if (d && d.showModal) d.showModal(); });
+    });
+})();
+</script>
 <script>
 document.addEventListener('DOMContentLoaded', () => {
     const toggle = document.querySelector('[data-side-toggle]');

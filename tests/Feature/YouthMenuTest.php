@@ -47,23 +47,34 @@ class YouthMenuTest extends TestCase
     {
         $side = $this->sidebar(route('youth.dashboard'));
 
-        foreach (['Scholarships', 'Advocacy', 'Music', 'Podcasts', 'Pastoral Messages'] as $label) {
+        foreach (['Skills', 'Entrepreneurship', 'Careers', 'Scholarships'] as $label) {
             $this->assertMatchesRegularExpression('/<span class="nav-soon"[^>]*>\s*<i[^>]*><\/i> <span class="label">'.preg_quote($label, '/').'<\/span><span class="soon-pill">Soon<\/span>/', $side);
             $this->assertDoesNotMatchRegularExpression('/<a [^>]*>\s*<i[^>]*><\/i> <span class="label">'.preg_quote($label, '/').'<\/span>/', $side);
         }
     }
 
-    public function test_youth_directory_opens_a_coming_soon_page(): void
+    public function test_new_hubs_are_real_links(): void
     {
         $side = $this->sidebar(route('youth.dashboard'));
-        $this->assertMatchesRegularExpression('/<a href="'.preg_quote(route('youth.directory'), '/').'"[^>]*>\s*<i[^>]*><\/i> <span class="label">Youth Directory<\/span>\s*<span class="soon-pill">Soon<\/span>/', $side);
 
-        $this->get(route('youth.directory'))
-            ->assertOk()
-            ->assertSee('Youth Directory')
-            ->assertSee('COMING SOON')
-            ->assertSee(route('youth.life-groups'), false);
-        $this->assertMatchesRegularExpression('/aria-current="page"\s*>\s*<i[^>]*><\/i> <span class="label">Youth Directory/', $this->sidebar(route('youth.directory')));
+        foreach ([
+            'Volunteering' => 'youth.volunteering',
+            'Community Transformation' => 'youth.community',
+            'Advocacy' => 'youth.advocacy',
+            'Youth Directory' => 'youth.directory',
+            'Podcasts' => 'youth.podcasts',
+            'Pastoral Messages' => 'youth.pastoral-messages',
+            'Messages' => 'youth.messages',
+            'Music' => ['youth.talent', ['area' => 'music']],
+            'Sports' => ['youth.talent', ['area' => 'sports']],
+            'Arts' => ['youth.talent', ['area' => 'arts']],
+            'Other Talents' => ['youth.talent', ['area' => 'other']],
+        ] as $label => $route) {
+            [$name, $params] = is_array($route) ? $route : [$route, []];
+            $this->assertMatchesRegularExpression('/<a href="'.preg_quote(route($name, $params), '/').'"[^>]*>\s*<i[^>]*><\/i> <span class="label">'.preg_quote($label, '/').'<\/span>/', $side, $label.' links to its page');
+            $this->assertStringNotContainsString('title="'.$label.' is coming soon"', $side);
+        }
+        $this->assertStringNotContainsString('mailto:', $side, 'Message the team opens the compose window, not an email app.');
     }
 
     public function test_filtered_menu_links_point_at_real_filters(): void

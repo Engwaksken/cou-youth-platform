@@ -34,7 +34,10 @@ final class YouthPortalTest extends TestCase
         $this->actingAs($user)
             ->get('/profile')
             ->assertOk()
-            ->assertSeeText('All about you');
+            ->assertSeeText('Youth Member')
+            ->assertSeeText('Overview')
+            ->assertSeeText('Profile strength')
+            ->assertSeeText('Edit profile');
     }
 
     public function test_authenticated_youth_can_create_and_update_profile(): void

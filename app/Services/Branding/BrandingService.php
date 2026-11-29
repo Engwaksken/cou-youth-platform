@@ -25,21 +25,42 @@ final class BrandingService
         ];
     }
 
+    /**
+     * The logo is served through the app (like the favicon), so it loads even when the
+     * public/storage link is missing or APP_URL names another host. The version keeps
+     * browsers from showing an old logo after a new one is uploaded.
+     */
     public function logoUrl(): ?string
     {
-        return Cache::remember('platform_branding_logo_url', now()->addMinutes(10), function (): ?string {
+        $path = $this->logoPath();
+
+        return $path ? route('pwa.logo', ['v' => substr(sha1($path), 0, 10)]) : null;
+    }
+
+    /** Path of the logo on the public disk, or null when there is none. */
+    public function logoPath(): ?string
+    {
+        // Only the path is cached. Entries cached before held a full URL: keep the storage path.
+        $path = Cache::remember('platform_branding_logo_path', now()->addMinutes(10), fn (): ?string => $this->findLogo());
+
+        return is_string($path) && $path !== '' ? $path : null;
+    }
+
+    private function findLogo(): ?string
+    {
+        return (function (): ?string {
             $disk = Storage::disk('public');
 
             // The logo uploaded in Admin > Settings wins over anything else in storage.
             $uploaded = trim((string) SiteSetting::get('logo', ''));
             if ($uploaded !== '' && $disk->exists($uploaded)) {
-                return $disk->url($uploaded);
+                return $uploaded;
             }
 
             $configured = trim((string) config('branding.logo_path', ''));
 
             if ($configured !== '' && $disk->exists($configured)) {
-                return $disk->url($configured);
+                return $configured;
             }
 
             $preferred = [
@@ -67,7 +88,7 @@ final class BrandingService
 
             foreach ($preferred as $path) {
                 if ($disk->exists($path)) {
-                    return $disk->url($path);
+                    return $path;
                 }
             }
 
@@ -94,11 +115,11 @@ final class BrandingService
                     || str_contains($basename, 'platform-logo')
                     || str_contains($basename, 'brand-logo')
                 ) {
-                    return $disk->url($path);
+                    return $path;
                 }
             }
 
             return null;
-        });
+        })();
     }
 }

@@ -18,7 +18,7 @@ class MobileNavigationTest extends TestCase
     {
         Storage::fake('public');
         Storage::disk('public')->put('branding/logo.png', 'test logo');
-        Cache::forget('platform_branding_logo_url');
+        Cache::forget('platform_branding_logo_path');
         SiteSetting::set('system_name', 'Youth Ministry');
         $admin = User::factory()->create();
         UserOrganisationRole::query()->create([
@@ -31,7 +31,7 @@ class MobileNavigationTest extends TestCase
         $this->assertNotEmpty($matches);
         $this->assertStringContainsString('aria-controls="adminSidebar"', $matches[0]);
         $this->assertStringContainsString('aria-expanded="false"', $matches[0]);
-        $this->assertStringContainsString('branding/logo.png', $matches[0]);
+        $this->assertStringContainsString(route('pwa.logo', ['v' => substr(sha1('branding/logo.png'), 0, 10)]), html_entity_decode($matches[0]));
         $this->assertStringContainsString('Youth Ministry', $matches[0]);
         $response->assertSee('id="adminSidebar"', false)->assertSee('data-mobile-nav-backdrop', false);
     }
@@ -39,7 +39,7 @@ class MobileNavigationTest extends TestCase
     public function test_youth_mobile_toggle_has_fallback_brand_and_shared_navigation(): void
     {
         Storage::fake('public');
-        Cache::forget('platform_branding_logo_url');
+        Cache::forget('platform_branding_logo_path');
         SiteSetting::set('system_name', 'Youth Portal');
 
         $response = $this->actingAs(User::factory()->create())->get(route('youth.dashboard'))->assertOk();

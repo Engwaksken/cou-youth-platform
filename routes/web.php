@@ -124,8 +124,19 @@ Route::middleware(['auth', 'phone.verified'])->group(function (): void {
     Route::get('/my-learning', [YouthPortalController::class, 'learning'])->name('youth.learning');
     Route::get('/media-services', [YouthPortalController::class, 'media'])->name('youth.media');
     Route::get('/annual-theme', [YouthPortalController::class, 'annualTheme'])->name('youth.annual-theme');
-    // Planned feature: the page explains what is coming; no member details are listed yet.
-    Route::view('/youth-directory', 'youth.directory')->name('youth.directory');
+    Route::get('/youth-directory', [\App\Http\Controllers\YouthHubController::class, 'directory'])->name('youth.directory');
+    Route::get('/volunteering', [\App\Http\Controllers\YouthHubController::class, 'volunteering'])->name('youth.volunteering');
+    Route::get('/community-transformation', [\App\Http\Controllers\YouthHubController::class, 'community'])->name('youth.community');
+    Route::get('/advocacy', [\App\Http\Controllers\YouthHubController::class, 'advocacy'])->name('youth.advocacy');
+    Route::get('/talent', [\App\Http\Controllers\YouthHubController::class, 'talent'])->name('youth.talent');
+    Route::get('/podcasts', [\App\Http\Controllers\YouthHubController::class, 'podcasts'])->name('youth.podcasts');
+    Route::get('/pastoral-messages', [\App\Http\Controllers\YouthHubController::class, 'pastoralMessages'])->name('youth.pastoral-messages');
+
+    // Messages: inbox, sent and a compose window (replaces mailto links in the portal).
+    Route::get('/messages', [\App\Http\Controllers\MessageController::class, 'index'])->name('youth.messages');
+    Route::post('/messages', [\App\Http\Controllers\MessageController::class, 'store'])->middleware('throttle:10,1')->name('youth.messages.store');
+    Route::get('/messages/{message}', [\App\Http\Controllers\MessageController::class, 'show'])->name('youth.messages.show');
+    Route::delete('/messages/{message}', [\App\Http\Controllers\MessageController::class, 'destroy'])->name('youth.messages.destroy');
     Route::get('/calendar', [YouthPortalController::class, 'calendar'])->name('youth.calendar');
 
     Route::get('/prayer', [PublicSiteController::class, 'prayer'])->name('public.prayer');

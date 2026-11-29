@@ -53,7 +53,7 @@
             <div class="info-grid">
                 @if(!empty($event->contact_name))<div class="info-item"><span class="info-icon"><i class="fas fa-user"></i></span><div><small>Contact person</small><strong>{{ $event->contact_name }}</strong></div></div>@endif
                 @if(!empty($event->contact_phone))<div class="info-item"><span class="info-icon"><i class="fas fa-phone"></i></span><div><small>Phone</small><strong><a href="tel:{{ preg_replace('/[^0-9+]/', '', $event->contact_phone) }}">{{ $event->contact_phone }}</a></strong></div></div>@endif
-                @if(!empty($event->contact_email))<div class="info-item"><span class="info-icon"><i class="fas fa-envelope"></i></span><div><small>Email</small><strong><a href="mailto:{{ $event->contact_email }}">{{ $event->contact_email }}</a></strong></div></div>@endif
+                @if(!empty($event->contact_email))<div class="info-item"><span class="info-icon"><i class="fas fa-envelope"></i></span><div><small>Email</small><strong>@auth<a href="{{ route('youth.messages', ['compose' => 'event:'.$event->id, 'subject' => 'Question about '.$event->title]) }}">{{ $event->contact_email }}</a>@else<a href="mailto:{{ $event->contact_email }}">{{ $event->contact_email }}</a>@endauth</strong></div></div>@endif
             </div>
         </section>
         @endif
