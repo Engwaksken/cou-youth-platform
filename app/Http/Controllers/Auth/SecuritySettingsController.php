@@ -21,11 +21,15 @@ use Illuminate\View\View;
  */
 final class SecuritySettingsController extends Controller
 {
-    public function show(Request $request, SmsSender $sms): View
+    public function show(Request $request, SmsSender $sms): View|RedirectResponse
     {
         $user = $request->user();
 
-        return view($user->hasCmsAccess() ? 'admin.security' : 'youth.security', [
+        if (! $user->hasCmsAccess()) {
+            return redirect()->to(route('youth.profile').'#security');
+        }
+
+        return view('admin.security', [
             'user' => $user,
             'maskedPhone' => $user->phone ? $sms->mask((string) $user->phone) : null,
             'passkeys' => $user->passkeys()->latest()->get(),
@@ -53,6 +57,10 @@ final class SecuritySettingsController extends Controller
         ]);
 
         $request->user()->forceFill(['password' => Hash::make($data['password'])])->save();
+
+        if (! $request->user()->hasCmsAccess()) {
+            return redirect()->to(route('youth.profile').'#security')->with('success', 'Your password has been changed.');
+        }
 
         return back()->with('success', 'Your password has been changed.');
     }

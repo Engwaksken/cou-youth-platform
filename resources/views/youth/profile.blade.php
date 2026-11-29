@@ -13,6 +13,7 @@
         'privacy' => $errors->has('profile_public'),
     ];
     $openTab = array_key_first(array_filter($tabErrors)) ?? 'basics';
+    $securityErrors = $errors->hasAny(['current_password', 'password', 'password_confirmation']);
 @endphp
 <section class="profile-hero">
     <span class="big-avatar" aria-hidden="true">@if($photoUrl)<img src="{{ $photoUrl }}" alt="">@elseif($initials){{ $initials }}@else<i class="fas fa-user"></i>@endif</span>
@@ -26,6 +27,13 @@
     <div class="form-errors" role="alert"><strong>A couple of things to fix:</strong><ul>@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>
 @endif
 
+<div data-tabset class="account-tabset">
+    <div class="tabset-list" role="tablist" aria-label="Account settings">
+        <button type="button" role="tab" id="account-tab-profile" aria-controls="account-panel-profile" aria-selected="{{ $securityErrors ? 'false' : 'true' }}"><i class="fas fa-user" aria-hidden="true"></i> Profile</button>
+        <button type="button" role="tab" id="account-tab-security" aria-controls="security" aria-selected="{{ $securityErrors ? 'true' : 'false' }}"><i class="fas fa-shield-halved" aria-hidden="true"></i> Security</button>
+    </div>
+
+    <section class="tabset-panel" role="tabpanel" id="account-panel-profile" aria-labelledby="account-tab-profile">
 <form class="profile-form" method="POST" action="{{ route('youth.profile.update') }}" enctype="multipart/form-data">
     @csrf @method('PUT')
 
@@ -103,6 +111,12 @@
         <button class="btn btn-primary" type="submit"><i class="fas fa-check"></i> Save changes</button>
     </div>
 </form>
+    </section>
+
+    <section class="tabset-panel" role="tabpanel" id="security" aria-labelledby="account-tab-security">
+        @include('auth.partials.security-panel')
+    </section>
+</div>
 
 <script>
 document.addEventListener('DOMContentLoaded', () => {
@@ -133,6 +147,7 @@ document.addEventListener('DOMContentLoaded', () => {
 .profile-hero p{margin:0;color:var(--ink-soft);font-weight:600}
 .profile-form{max-width:52rem;display:grid;gap:18px}
 .profile-form [data-tabset]{min-width:0}
+.account-tabset>.tabset-list{margin-bottom:18px}.account-tabset>.tabset-panel[hidden]{display:none}.account-tabset>.tabset-panel{min-width:0}
 .form-block{padding:18px}
 .form-block h2{font-size:1.1rem;margin:0 0 4px}
 .form-block>p{margin:0 0 14px}

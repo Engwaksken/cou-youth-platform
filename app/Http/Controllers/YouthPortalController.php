@@ -20,6 +20,7 @@ use App\Support\ChurchOfUgandaDioceses;
 use App\Support\UserProfilePhoto;
 use App\Services\Engagement\DailyEngagementService;
 use App\Services\Safeguarding\AgeCategoryService;
+use App\Services\Sms\SmsSender;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
@@ -153,13 +154,22 @@ final class YouthPortalController extends Controller
         return redirect()->route('youth.dashboard')->with('success', $message);
     }
 
-    public function profile(Request $request): View
+    public function profile(Request $request, SmsSender $sms): View
     {
         $profile = YouthProfile::with(['organisationUnit', 'diocese'])->where('user_id', $request->user()->id)->first();
         $units = Schema::hasTable('organisation_units') ? $this->localChurchesByDiocese() : collect();
         $dioceses = ChurchOfUgandaDioceses::options();
 
-        return view('youth.profile', compact('profile', 'units', 'dioceses'));
+        return view('youth.profile', [
+            'profile' => $profile,
+            'units' => $units,
+            'dioceses' => $dioceses,
+            'user' => $request->user(),
+            'maskedPhone' => $request->user()->phone ? $sms->mask((string) $request->user()->phone) : null,
+            'passkeys' => $request->user()->passkeys()->latest()->get(),
+            'devices' => $request->user()->deviceCredentials()->latest()->get(),
+            'consent' => $profile?->age_category === 'teen' ? $request->user()->guardianConsent : null,
+        ]);
     }
 
     public function updateProfile(Request $request): RedirectResponse

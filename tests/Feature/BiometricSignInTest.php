@@ -124,7 +124,9 @@ class BiometricSignInTest extends TestCase
         $youth = User::factory()->create();
         DeviceCredential::create(['user_id' => $youth->id, 'device_id' => 'd1', 'name' => 'Tecno Spark', 'public_key' => 'x']);
 
-        $this->actingAs($youth)->get(route('account.security'))->assertOk()
+        $this->actingAs($youth)->get(route('account.security'))->assertRedirect(route('youth.profile').'#security');
+
+        $this->actingAs($youth)->get(route('youth.profile'))->assertOk()
             ->assertSee('Tecno Spark')->assertSee('Set up biometric sign-in')->assertSee('Mobile number')->assertSee('Change password');
 
         $admin = User::factory()->create();

@@ -21,7 +21,7 @@
 <script>
 document.addEventListener('DOMContentLoaded', () => {
     document.querySelectorAll('[data-tabset]').forEach(set => {
-        const tabs = [...set.querySelectorAll('[role=tab]')];
+        const tabs = [...set.querySelectorAll(':scope > .tabset-list [role=tab]')];
         const show = (tab, focus = false) => {
             tabs.forEach(t => {
                 const on = t === tab;
@@ -48,7 +48,9 @@ document.addEventListener('DOMContentLoaded', () => {
                 if (tab && panel.hidden) show(tab);
             }, true);
         }
-        show(tabs.find(t => t.getAttribute('aria-selected') === 'true') || tabs[0]);
+        const hash = decodeURIComponent(window.location.hash.slice(1));
+        const tabFromHash = tabs.find(t => t.getAttribute('aria-controls') === hash);
+        show(tabFromHash || tabs.find(t => t.getAttribute('aria-selected') === 'true') || tabs[0]);
     });
 });
 </script>

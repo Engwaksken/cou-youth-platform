@@ -198,7 +198,6 @@
 body .btn.btn-lg{min-height:46px;padding:10px 20px;font-size:.98rem}
 .home-hero{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.85fr);gap:32px;align-items:center;padding:16px 0 10px}
 .hello{display:inline-flex;align-items:center;gap:8px;font-weight:700;color:var(--ink-soft)}
-.hello::before{content:'';width:28px;height:3px;border-radius:3px;background:var(--coral)}
 .hero-copy h1{font-size:clamp(2.1rem,5vw,3.4rem);line-height:1.02;letter-spacing:-.04em;margin:10px 0 14px;font-weight:800}
 .hero-copy>p{font-size:1.05rem;color:var(--ink-soft);max-width:34rem;margin:0}
 .hero-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:26px}
