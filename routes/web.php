@@ -159,6 +159,12 @@ Route::middleware(['auth', 'cms.access', 'two-factor'])->prefix('admin')->name('
     Route::resource('content', ContentController::class)->except(['show', 'create', 'edit']);
     Route::resource('events', EventController::class)->except(['show', 'create', 'edit']);
     Route::put('events/{event}/registrations/{registration}/attendance', [EventController::class, 'updateAttendance'])->name('events.attendance.update');
+    Route::get('academy', [\App\Http\Controllers\Admin\AcademyController::class, 'index'])->name('academy.index');
+    Route::post('academy/tracks', [\App\Http\Controllers\Admin\AcademyController::class, 'storeTrack'])->name('academy.tracks.store');
+    Route::put('academy/tracks/{track}', [\App\Http\Controllers\Admin\AcademyController::class, 'updateTrack'])->name('academy.tracks.update');
+    Route::put('academy/certifications/{certification}', [\App\Http\Controllers\Admin\AcademyController::class, 'reviewCertification'])->name('academy.certifications.review');
+    Route::post('academy/mentorships', [\App\Http\Controllers\Admin\AcademyController::class, 'storeMentorship'])->name('academy.mentorships.store');
+    Route::put('academy/mentorships/{mentorship}', [\App\Http\Controllers\Admin\AcademyController::class, 'updateMentorship'])->name('academy.mentorships.update');
     Route::get('missions', [\App\Http\Controllers\Admin\MissionController::class, 'index'])->name('missions.index');
     Route::post('missions/teams', [\App\Http\Controllers\Admin\MissionController::class, 'store'])->name('missions.teams.store');
     Route::put('missions/teams/{team}', [\App\Http\Controllers\Admin\MissionController::class, 'update'])->name('missions.teams.update');

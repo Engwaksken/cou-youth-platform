@@ -9,8 +9,8 @@ use App\Models\Event;
 use App\Models\MissionTeam;
 use App\Models\MissionTeamMember;
 use App\Models\MissionUpdate;
-use App\Models\User;
 use App\Services\Access\HierarchyScopeService;
+use App\Support\MemberLookup;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -104,19 +104,14 @@ final class MissionController extends Controller
             'role' => ['required', Rule::in(MissionTeamMember::ROLES)],
         ]);
 
-        $identifier = trim($data['member']);
-        $phone = app(\App\Services\Auth\PhoneNumber::class)->tryNormalise($identifier);
-        $user = User::query()
-            ->where('email', strtolower($identifier))
-            ->when($phone !== null, fn ($q) => $q->orWhere('phone', $phone))
-            ->first();
+        $user = MemberLookup::find($data['member']);
 
         if (! $user) {
             return back()->withErrors(['member' => 'No member account matches that email or phone number.']);
         }
 
         // Same rule as events and groups: teens join activities only once a guardian has consented.
-        if (config('cou_auth.require_guardian_consent') && $user->needsGuardianConsent()) {
+        if (MemberLookup::blockedByGuardianConsent($user)) {
             return back()->withErrors(['member' => $user->name.' cannot join a mission team until their parent or guardian confirms consent.']);
         }
 

@@ -1,0 +1,239 @@
+<?php
+
+declare(strict_types=1);
+
+namespace App\Http\Controllers\Admin;
+
+use App\Http\Controllers\Controller;
+use App\Models\AcademyCertification;
+use App\Models\AcademyTrack;
+use App\Models\Course;
+use App\Models\Mentorship;
+use App\Services\Academy\AcademyProgress;
+use App\Services\Access\HierarchyScopeService;
+use App\Support\MemberLookup;
+use Illuminate\Http\RedirectResponse;
+use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\Rule;
+use Illuminate\View\View;
+
+/**
+ * Leadership academy: tracks (ordered courses ending in a signed-off certificate)
+ * and one-to-one mentorships assigned by administrators.
+ */
+final class AcademyController extends Controller
+{
+    public function __construct(
+        private readonly HierarchyScopeService $scope,
+        private readonly AcademyProgress $progress,
+    ) {}
+
+    public function index(Request $request): View
+    {
+        $user = $request->user();
+
+        $tracks = AcademyTrack::query()
+            ->tap(fn ($q) => $this->scope->scopeQuery($q, $user))
+            ->with(['courses', 'organisationUnit'])
+            ->withCount(['certifications as certified_count' => fn ($q) => $q->where('status', 'certified')])
+            ->orderBy('title')
+            ->get();
+
+        $pending = AcademyCertification::query()
+            ->with(['track.courses', 'user'])
+            ->whereIn('academy_track_id', $tracks->pluck('id'))
+            ->where('status', 'awaiting_signoff')
+            ->oldest('requested_at')
+            ->get()
+            ->each(fn (AcademyCertification $c) => $c->setAttribute('progress', $c->track && $c->user ? $this->progress->for($c->track, $c->user) : null));
+
+        $mentorships = Mentorship::query()
+            ->tap(fn ($q) => $this->scope->scopeQuery($q, $user))
+            ->with(['mentor', 'mentee', 'track', 'organisationUnit'])
+            ->withCount('checkins')
+            ->withMax('checkins', 'met_on')
+            ->orderByRaw("CASE status WHEN 'active' THEN 0 WHEN 'paused' THEN 1 ELSE 2 END")
+            ->latest()
+            ->paginate(20)
+            ->withQueryString();
+
+        $courses = Course::query()->orderBy('title')->limit(300)->get(['id', 'title', 'is_published']);
+
+        return view('admin.academy.index', [
+            'tracks' => $tracks,
+            'pending' => $pending,
+            'mentorships' => $mentorships,
+            'courses' => $courses,
+            'stats' => [
+                'tracks' => $tracks->count(),
+                'certified' => (int) $tracks->sum('certified_count'),
+                'pending' => $pending->count(),
+                'active_mentorships' => Mentorship::query()->tap(fn ($q) => $this->scope->scopeQuery($q, $user))->where('status', 'active')->count(),
+            ],
+        ]);
+    }
+
+    public function storeTrack(Request $request): RedirectResponse
+    {
+        $data = $this->validatedTrack($request);
+        $this->authoriseUnit($request, $data['organisation_unit_id'] ?? null);
+
+        DB::transaction(function () use ($data, $request): void {
+            $track = AcademyTrack::query()->create(collect($data)->except('course_ids')->all() + ['created_by' => $request->user()->id]);
+            $this->syncCourses($track, $data['course_ids'] ?? []);
+        });
+
+        return redirect()->route('admin.academy.index')->with('success', 'Leadership track created.');
+    }
+
+    public function updateTrack(Request $request, AcademyTrack $track): RedirectResponse
+    {
+        $this->authoriseUnit($request, $track->organisation_unit_id);
+        $data = $this->validatedTrack($request);
+        $this->authoriseUnit($request, $data['organisation_unit_id'] ?? null);
+
+        DB::transaction(function () use ($track, $data): void {
+            $track->update(collect($data)->except('course_ids')->all());
+            $this->syncCourses($track, $data['course_ids'] ?? []);
+        });
+
+        return back()->with('success', 'Leadership track updated.');
+    }
+
+    public function reviewCertification(Request $request, AcademyCertification $certification): RedirectResponse
+    {
+        $certification->loadMissing(['track', 'user']);
+        $this->authoriseUnit($request, $certification->track?->organisation_unit_id);
+
+        $data = $request->validate([
+            'decision' => ['required', Rule::in(['certify', 'decline'])],
+            'notes' => ['nullable', 'string', 'max:2000'],
+        ]);
+
+        if ($data['decision'] === 'certify') {
+            // Re-check at sign-off: courses or quizzes may have changed since the request.
+            if (! $certification->track || ! $certification->user || ! $this->progress->for($certification->track, $certification->user)['complete']) {
+                return back()->withErrors(['certification' => 'This member has not yet completed every course and quiz in the track.']);
+            }
+
+            $certification->update([
+                'status' => 'certified',
+                'signed_off_by' => $request->user()->id,
+                'signed_off_at' => now(),
+                'notes' => $data['notes'] ?? null,
+                'certificate_number' => sprintf('COU-LA-%s-%04d-%06d', now()->format('Y'), $certification->academy_track_id, $certification->user_id),
+            ]);
+
+            return back()->with('success', $certification->user->name.' is now certified.');
+        }
+
+        $certification->update([
+            'status' => 'declined',
+            'signed_off_by' => $request->user()->id,
+            'signed_off_at' => now(),
+            'notes' => $data['notes'] ?? null,
+        ]);
+
+        return back()->with('success', 'Certification request returned with your note.');
+    }
+
+    public function storeMentorship(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'mentor' => ['required', 'string', 'max:254'],
+            'mentee' => ['required', 'string', 'max:254'],
+            'organisation_unit_id' => ['nullable', 'exists:organisation_units,id'],
+            'academy_track_id' => ['nullable', 'exists:academy_tracks,id'],
+            'goals' => ['nullable', 'string', 'max:3000'],
+            'started_on' => ['nullable', 'date'],
+        ]);
+        $this->authoriseUnit($request, $data['organisation_unit_id'] ?? null);
+
+        $mentor = MemberLookup::find($data['mentor']);
+        $mentee = MemberLookup::find($data['mentee']);
+
+        $errors = [];
+        if (! $mentor) {
+            $errors['mentor'] = 'No account matches the mentor email or phone number.';
+        }
+        if (! $mentee) {
+            $errors['mentee'] = 'No account matches the mentee email or phone number.';
+        }
+        if ($mentor && $mentee && $mentor->is($mentee)) {
+            $errors['mentee'] = 'A member cannot mentor themselves.';
+        }
+        // Safeguarding: mentors must be adults, and teen mentees need guardian consent.
+        if ($mentor && $mentor->youthProfile?->age_category === 'teen') {
+            $errors['mentor'] = 'Mentors must be adults. '.$mentor->name.' is registered as a teen.';
+        }
+        if ($mentee && MemberLookup::blockedByGuardianConsent($mentee)) {
+            $errors['mentee'] = $mentee->name.' can be mentored once their parent or guardian confirms consent.';
+        }
+        if ($mentor && $mentee && Mentorship::query()->where('mentor_id', $mentor->id)->where('mentee_id', $mentee->id)->where('status', '!=', 'ended')->exists()) {
+            $errors['mentee'] = 'These two members are already paired.';
+        }
+        if ($errors !== []) {
+            return back()->withErrors($errors)->withInput();
+        }
+
+        Mentorship::query()->create([
+            'mentor_id' => $mentor->id,
+            'mentee_id' => $mentee->id,
+            'organisation_unit_id' => $data['organisation_unit_id'] ?? null,
+            'academy_track_id' => $data['academy_track_id'] ?? null,
+            'goals' => $data['goals'] ?? null,
+            'started_on' => $data['started_on'] ?? now()->toDateString(),
+            'status' => 'active',
+            'assigned_by' => $request->user()->id,
+        ]);
+
+        return back()->with('success', $mentor->name.' is now mentoring '.$mentee->name.'.');
+    }
+
+    public function updateMentorship(Request $request, Mentorship $mentorship): RedirectResponse
+    {
+        $this->authoriseUnit($request, $mentorship->organisation_unit_id);
+
+        $data = $request->validate([
+            'status' => ['required', Rule::in(Mentorship::STATUSES)],
+            'goals' => ['nullable', 'string', 'max:3000'],
+        ]);
+
+        $mentorship->update($data + [
+            'ended_on' => $data['status'] === 'ended' ? ($mentorship->ended_on ?? now()->toDateString()) : null,
+        ]);
+
+        return back()->with('success', 'Mentorship updated.');
+    }
+
+    /** @param list<int|string> $courseIds */
+    private function syncCourses(AcademyTrack $track, array $courseIds): void
+    {
+        $sync = [];
+        foreach (array_values(array_unique(array_map('intval', $courseIds))) as $index => $courseId) {
+            $sync[$courseId] = ['position' => $index + 1];
+        }
+        $track->courses()->sync($sync);
+    }
+
+    /** @return array<string, mixed> */
+    private function validatedTrack(Request $request): array
+    {
+        return $request->validate([
+            'title' => ['required', 'string', 'max:180'],
+            'description' => ['nullable', 'string', 'max:5000'],
+            'level' => ['required', Rule::in(array_keys(AcademyTrack::LEVELS))],
+            'organisation_unit_id' => ['nullable', 'exists:organisation_units,id'],
+            'is_published' => ['boolean'],
+            'course_ids' => ['nullable', 'array', 'max:30'],
+            'course_ids.*' => ['integer', 'exists:courses,id'],
+        ]);
+    }
+
+    private function authoriseUnit(Request $request, mixed $unitId): void
+    {
+        $normalised = $unitId === null || $unitId === '' ? null : (int) $unitId;
+        abort_unless($this->scope->canManage($request->user(), $normalised), 403);
+    }
+}

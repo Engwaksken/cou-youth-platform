@@ -30,6 +30,7 @@ class User extends Authenticatable implements PasskeyUser
         'local_church_admin',
         'content_manager',
         'events_manager',
+        'mission_coordinator',
         'safeguarding_officer',
         'finance_admin',
         'donations_manager',

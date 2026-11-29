@@ -31,6 +31,8 @@
         'Grow' => [
             ['youth.learning', 'youth.learning', 'fa-book-open', 'My learning'],
             ['youth.certificates', 'youth.certificates', 'fa-award', 'Certificates'],
+            ['youth.academy', 'youth.academy*', 'fa-graduation-cap', 'Leadership academy'],
+            ['youth.mentoring', 'youth.mentoring*', 'fa-handshake', 'Mentoring'],
             ['youth.annual-theme', 'youth.annual-theme', 'fa-book-bible', "This year's theme"],
         ],
         'Together' => [

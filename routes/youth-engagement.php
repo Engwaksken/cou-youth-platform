@@ -13,6 +13,11 @@ Route::middleware(['auth', 'phone.verified'])->group(function (): void {
     Route::get('/my-events', [YouthEngagementController::class, 'events'])->name('youth.events');
     Route::post('/my-events/{event}/register', [YouthEngagementController::class, 'registerEvent'])->middleware(['guardian.consent', 'throttle:event-registration'])->name('youth.events.register');
 
+    Route::get('/academy', [\App\Http\Controllers\AcademyPortalController::class, 'index'])->name('youth.academy');
+    Route::post('/academy/{track}/certificate', [\App\Http\Controllers\AcademyPortalController::class, 'requestCertification'])->middleware('throttle:10,1')->name('youth.academy.certify');
+    Route::get('/my-mentoring', [\App\Http\Controllers\AcademyPortalController::class, 'mentoring'])->name('youth.mentoring');
+    Route::post('/my-mentoring/{mentorship}/checkins', [\App\Http\Controllers\AcademyPortalController::class, 'logCheckin'])->middleware('throttle:20,1')->name('youth.mentoring.checkins.store');
+
     Route::get('/my-missions', [\App\Http\Controllers\MissionPortalController::class, 'mine'])->name('youth.missions');
     Route::post('/my-missions/{team}/updates', [\App\Http\Controllers\MissionPortalController::class, 'submit'])->middleware(['guardian.consent', 'throttle:10,1'])->name('youth.missions.updates.store');
 
