@@ -1,14 +1,12 @@
-{{-- Wider admin modals and tabbed modal forms (see components/admin/form-tabs). Included once by the admin layout. --}}
+{{-- Admin modal sizes and tabbed modal forms (see components/admin/form-tabs). Included once by the admin layout. --}}
 <style>
-/* Wider modals: fewer fields per row means more scrolling. */
-.modal-card{width:min(52rem,100%)}
-.modal-card.large{width:min(72rem,100%)}
+/* Standard dialog sizes. Forms show at most two fields per row; tabs keep long forms short. */
+.modal-card{width:min(40rem,100%)}
+.modal-card.large{width:min(48rem,100%)}
 .modal-card.small{width:min(28.75rem,100%)}
-@media(min-width:960px){
-    .modal-card.large .form-grid{grid-template-columns:repeat(3,minmax(0,1fr))}
-    .modal-card.large .form-grid>.span-2,.modal-card.large .form-grid>.span-full{grid-column:1/-1}
-}
-.form-grid>.span-full{grid-column:1/-1}
+.modal-card .form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}
+.form-grid>.span-2,.form-grid>.span-full{grid-column:1/-1}
+@media(max-width:600px){.modal-card .form-grid{grid-template-columns:1fr}}
 
 .form-tabs-list{display:flex;gap:4px;flex-wrap:wrap;margin:0 0 16px;padding:4px;border-radius:12px;background:var(--primary-soft,#f4f1fa);width:fit-content;max-width:100%}
 .form-tabs-list [role=tab]{position:relative;display:inline-flex;align-items:center;gap:6px;border:0;background:transparent;padding:8px 14px;border-radius:9px;font-weight:700;font-size:.8125rem;color:var(--muted,#667085);cursor:pointer;white-space:nowrap}

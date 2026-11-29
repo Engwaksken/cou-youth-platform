@@ -26,6 +26,7 @@
 
     // Youth menu. Each item: route, query params, route pattern for highlighting, icon, label.
     // Items marked 'soon' are planned features: shown greyed out, never as links.
+    // A link with a 'badge' opens a page that explains a feature still being built.
     $link = fn (string $route, string $icon, string $label, array $params = [], ?string $pattern = null) => compact('route', 'icon', 'label', 'params') + ['pattern' => $pattern ?? $route];
     $soon = fn (string $icon, string $label) => ['soon' => true, 'icon' => $icon, 'label' => $label];
 
@@ -42,7 +43,7 @@
             $link('youth.annual-theme', 'fa-star', "This year's theme"),
         ],
         'Connect' => [
-            $soon('fa-address-book', 'Youth Directory'),
+            $link('youth.directory', 'fa-address-book', 'Youth Directory') + ['badge' => 'Soon'],
             $link('youth.life-groups', 'fa-people-group', 'Life Groups', [], 'youth.life-groups*'),
             $link('public.churches', 'fa-people-roof', 'Fellowships', ['type' => 'fellowship']),
             $link('public.churches', 'fa-church', 'Church Locator'),
@@ -203,7 +204,7 @@
             .side-collapsed .nav-label{height:1px;padding:0;margin:12px 8px;overflow:hidden;color:transparent;background:color-mix(in srgb,var(--side-ink) 15%,transparent);pointer-events:none}
             .side-collapsed .nav-items{display:block!important}
             .side-collapsed .side-foot{display:none}
-            .side-collapsed .nav-soon{display:none}
+            .side-collapsed .nav-soon,.side-collapsed .side a .soon-pill{display:none}
             .side-collapsed .side .count{position:absolute;top:4px;right:6px;min-width:18px;height:18px;font-size:.62rem;padding:0 4px}
         }
         @media(max-width:800px){.side-toggle{display:none}}
@@ -274,6 +275,7 @@
                     @php($isActive = $activeItem === $group.'#'.$index)
                     <a href="{{ route($item['route'], $item['params']) }}" class="{{ $isActive ? 'active' : '' }}" data-tip="{{ $item['label'] }}" @if($isActive) aria-current="page" @endif>
                         <i class="fas {{ $item['icon'] }}" aria-hidden="true"></i> <span class="label">{{ $item['label'] }}</span>
+                        @if(! empty($item['badge']))<span class="soon-pill">{{ $item['badge'] }}</span>@endif
                         @if($item['route'] === 'youth.notifications' && $unreadCount)<span class="count">{{ $unreadCount > 9 ? '9+' : $unreadCount }}</span>@endif
                     </a>
                 @endif

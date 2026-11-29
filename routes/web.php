@@ -124,6 +124,8 @@ Route::middleware(['auth', 'phone.verified'])->group(function (): void {
     Route::get('/my-learning', [YouthPortalController::class, 'learning'])->name('youth.learning');
     Route::get('/media-services', [YouthPortalController::class, 'media'])->name('youth.media');
     Route::get('/annual-theme', [YouthPortalController::class, 'annualTheme'])->name('youth.annual-theme');
+    // Planned feature: the page explains what is coming; no member details are listed yet.
+    Route::view('/youth-directory', 'youth.directory')->name('youth.directory');
     Route::get('/calendar', [YouthPortalController::class, 'calendar'])->name('youth.calendar');
 
     Route::get('/prayer', [PublicSiteController::class, 'prayer'])->name('public.prayer');

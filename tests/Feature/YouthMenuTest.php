@@ -47,10 +47,23 @@ class YouthMenuTest extends TestCase
     {
         $side = $this->sidebar(route('youth.dashboard'));
 
-        foreach (['Youth Directory', 'Scholarships', 'Advocacy', 'Music', 'Podcasts', 'Pastoral Messages'] as $label) {
+        foreach (['Scholarships', 'Advocacy', 'Music', 'Podcasts', 'Pastoral Messages'] as $label) {
             $this->assertMatchesRegularExpression('/<span class="nav-soon"[^>]*>\s*<i[^>]*><\/i> <span class="label">'.preg_quote($label, '/').'<\/span><span class="soon-pill">Soon<\/span>/', $side);
             $this->assertDoesNotMatchRegularExpression('/<a [^>]*>\s*<i[^>]*><\/i> <span class="label">'.preg_quote($label, '/').'<\/span>/', $side);
         }
+    }
+
+    public function test_youth_directory_opens_a_coming_soon_page(): void
+    {
+        $side = $this->sidebar(route('youth.dashboard'));
+        $this->assertMatchesRegularExpression('/<a href="'.preg_quote(route('youth.directory'), '/').'"[^>]*>\s*<i[^>]*><\/i> <span class="label">Youth Directory<\/span>\s*<span class="soon-pill">Soon<\/span>/', $side);
+
+        $this->get(route('youth.directory'))
+            ->assertOk()
+            ->assertSee('Youth Directory')
+            ->assertSee('COMING SOON')
+            ->assertSee(route('youth.life-groups'), false);
+        $this->assertMatchesRegularExpression('/aria-current="page"\s*>\s*<i[^>]*><\/i> <span class="label">Youth Directory/', $this->sidebar(route('youth.directory')));
     }
 
     public function test_filtered_menu_links_point_at_real_filters(): void

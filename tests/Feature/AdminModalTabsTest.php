@@ -70,4 +70,14 @@ class AdminModalTabsTest extends TestCase
         $this->assertSame(count($matches[1]), count(array_unique($matches[1])), 'Each tab panel id must be unique.');
         $this->assertContains('event-new-basics', $matches[1]);
     }
+
+    public function test_admin_modals_use_standard_widths_and_at_most_two_columns(): void
+    {
+        $html = (string) $this->actingAs($this->admin())->get(route('admin.events.index'))->assertOk()->getContent();
+
+        $this->assertStringContainsString('.modal-card{width:min(40rem,100%)}', $html);
+        $this->assertStringContainsString('.modal-card.large{width:min(48rem,100%)}', $html);
+        $this->assertStringContainsString('.modal-card .form-grid{grid-template-columns:repeat(2,minmax(0,1fr))}', $html);
+        $this->assertStringNotContainsString('.form-grid{grid-template-columns:repeat(3', $html);
+    }
 }

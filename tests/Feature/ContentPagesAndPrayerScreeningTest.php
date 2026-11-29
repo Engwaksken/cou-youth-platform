@@ -89,6 +89,23 @@ class ContentPagesAndPrayerScreeningTest extends TestCase
         ])->assertSessionHasErrors('visibility');
     }
 
+    public function test_new_prayer_request_form_opens_in_a_modal(): void
+    {
+        $user = User::factory()->create();
+
+        $html = (string) $this->actingAs($user)->get(route('public.prayer'))
+            ->assertOk()
+            ->assertSee('New prayer request')
+            ->getContent();
+        $this->assertMatchesRegularExpression('/<dialog id="prayerDialog"[^>]*>(?:(?!<\/dialog>).)*action="'.preg_quote(route('public.prayer.store'), '/').'"/s', $html);
+        $this->assertDoesNotMatchRegularExpression('/<dialog id="prayerDialog"[^>]*data-open-on-load/', $html);
+
+        // A rejected form reopens the modal so the member keeps what they typed.
+        $this->from(route('public.prayer'))->post(route('public.prayer.store'), ['subject' => '', 'message' => 'Please pray'])
+            ->assertRedirect(route('public.prayer'));
+        $this->assertMatchesRegularExpression('/<dialog id="prayerDialog"[^>]*data-open-on-load/', (string) $this->get(route('public.prayer'))->assertSee('Please pray')->getContent());
+    }
+
     public function test_web_prayer_request_records_the_youths_church(): void
     {
         $unit = OrganisationUnit::query()->create(['name' => 'St Paul Parish', 'type' => 'parish']);
