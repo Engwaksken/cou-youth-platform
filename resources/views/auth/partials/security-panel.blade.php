@@ -27,6 +27,20 @@
 @endif
 
 <div class="sec-grid">
+    <section class="sec-card" aria-labelledby="sec-password">
+        <h2 id="sec-password"><i class="fas fa-key" aria-hidden="true"></i> Change password</h2>
+        <p>Choose a strong password you do not use elsewhere. You will stay signed in on this device.</p>
+        <form method="post" action="{{ route('account.security.password') }}" class="sec-password-form">
+            @csrf @method('PUT')
+            <label>Current password<input type="password" name="current_password" autocomplete="current-password" required></label>
+            @error('current_password')<p class="sec-status" role="alert">{{ $message }}</p>@enderror
+            <label>New password<input type="password" name="password" autocomplete="new-password" required><small>At least 8 characters with upper/lowercase letters and a number.</small></label>
+            @error('password')<p class="sec-status" role="alert">{{ $message }}</p>@enderror
+            <label>Confirm new password<input type="password" name="password_confirmation" autocomplete="new-password" required></label>
+            <button type="submit" class="btn btn-primary"><i class="fas fa-lock" aria-hidden="true"></i> Update password</button>
+        </form>
+    </section>
+
     <section class="sec-card" aria-labelledby="sec-phone">
         <h2 id="sec-phone"><i class="fas fa-mobile-screen-button" aria-hidden="true"></i> Mobile number</h2>
         <p>Used for sign-in codes and security alerts. One verified account per number.</p>
@@ -45,7 +59,7 @@
 
     <section class="sec-card" aria-labelledby="sec-passkeys">
         <h2 id="sec-passkeys"><i class="fas fa-fingerprint" aria-hidden="true"></i> Passkeys</h2>
-        <p>Sign in and confirm actions with your fingerprint, face or screen lock on this phone or computer. Your fingerprint and face never leave your device; we only store a public key.</p>
+        <p>Set up a passkey to sign in with this device’s fingerprint, face recognition or screen lock. Your biometric data never leaves your device; we only store a public key.</p>
 
         @if($passkeys->isEmpty())
             <p class="sec-empty">No passkeys yet.</p>
@@ -70,7 +84,7 @@
             <label for="passkeyName" class="sr-only" style="position:absolute;left:-9999px">Device name</label>
             <input id="passkeyName" type="text" maxlength="60" placeholder="Name this device, e.g. My phone">
             <button type="button" class="btn btn-primary" data-passkey="register" data-passkey-name="passkeyName" data-passkey-status="passkeyAddStatus">
-                <i class="fas fa-plus" aria-hidden="true"></i> Add a passkey
+                <i class="fas fa-fingerprint" aria-hidden="true"></i> Set up biometric sign-in
             </button>
         </div>
         <p class="sec-status" id="passkeyAddStatus" role="alert"></p>
@@ -121,5 +135,9 @@
         </section>
     @endif
 </div>
+
+<style>
+    .sec-password-form{display:grid;gap:12px;max-width:520px}.sec-password-form label{display:grid;gap:5px;font-weight:700;color:#344054}.sec-password-form input{min-height:42px;padding:8px 12px;border:1px solid #d0d5dd;border-radius:10px;font:inherit}.sec-password-form small{font-weight:400;color:#667085}.sec-password-form .btn{justify-self:start}
+</style>
 
 @include('partials.passkeys-js')

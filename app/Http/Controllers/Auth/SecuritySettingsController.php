@@ -11,6 +11,8 @@ use App\Services\Safeguarding\GuardianConsentRequests;
 use App\Services\Sms\SmsSender;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Hash;
+use Illuminate\Validation\Rules\Password;
 use Illuminate\View\View;
 
 /**
@@ -41,6 +43,18 @@ final class SecuritySettingsController extends Controller
         $audit->log('device_key.removed', 'identity', $deviceCredential, null, ['device' => $deviceCredential->name], $request->user()->id);
 
         return back()->with('success', 'That phone can no longer sign in with fingerprint or face.');
+    }
+
+    public function updatePassword(Request $request): RedirectResponse
+    {
+        $data = $request->validate([
+            'current_password' => ['required', 'current_password'],
+            'password' => ['required', 'confirmed', Password::defaults()],
+        ]);
+
+        $request->user()->forceFill(['password' => Hash::make($data['password'])])->save();
+
+        return back()->with('success', 'Your password has been changed.');
     }
 
     public function resendGuardianSms(Request $request, GuardianConsentRequests $requests): RedirectResponse

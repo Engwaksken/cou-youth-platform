@@ -8,6 +8,7 @@ use App\Models\DeviceCredential;
 use App\Models\User;
 use App\Models\UserOrganisationRole;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\Hash;
 use Tests\TestCase;
 
 /** Concept 8.2: fingerprint / face sign-in with a device-bound key in the mobile app. */
@@ -124,11 +125,37 @@ class BiometricSignInTest extends TestCase
         DeviceCredential::create(['user_id' => $youth->id, 'device_id' => 'd1', 'name' => 'Tecno Spark', 'public_key' => 'x']);
 
         $this->actingAs($youth)->get(route('account.security'))->assertOk()
-            ->assertSee('Tecno Spark')->assertSee('Add a passkey')->assertSee('Mobile number');
+            ->assertSee('Tecno Spark')->assertSee('Set up biometric sign-in')->assertSee('Mobile number')->assertSee('Change password');
 
         $admin = User::factory()->create();
         UserOrganisationRole::query()->create(['user_id' => $admin->id, 'role' => 'super_admin', 'is_active' => true]);
 
         $this->actingAs($admin)->get(route('account.security'))->assertOk()->assertSee('administrator account');
+    }
+
+    public function test_user_can_change_password_from_security_settings(): void
+    {
+        $user = User::factory()->create(['password' => 'OldPassword123!']);
+
+        $this->actingAs($user)->put(route('account.security.password'), [
+            'current_password' => 'OldPassword123!',
+            'password' => 'NewPassword456!',
+            'password_confirmation' => 'NewPassword456!',
+        ])->assertSessionHasNoErrors()->assertSessionHas('success', 'Your password has been changed.');
+
+        $this->assertTrue(Hash::check('NewPassword456!', $user->fresh()->password));
+    }
+
+    public function test_password_change_requires_the_current_password_and_confirmation(): void
+    {
+        $user = User::factory()->create(['password' => 'OldPassword123!']);
+
+        $this->actingAs($user)->put(route('account.security.password'), [
+            'current_password' => 'incorrect',
+            'password' => 'NewPassword456!',
+            'password_confirmation' => 'does-not-match',
+        ])->assertSessionHasErrors(['current_password', 'password']);
+
+        $this->assertTrue(Hash::check('OldPassword123!', $user->fresh()->password));
     }
 }

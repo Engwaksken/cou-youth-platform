@@ -93,6 +93,7 @@ Route::middleware('auth')->group(function (): void {
 
 Route::middleware(['auth', 'phone.verified', 'two-factor'])->group(function (): void {
     Route::get('/account/security', [SecuritySettingsController::class, 'show'])->name('account.security');
+    Route::put('/account/security/password', [SecuritySettingsController::class, 'updatePassword'])->middleware('throttle:5,1')->name('account.security.password');
     Route::delete('/account/security/devices/{deviceCredential}', [SecuritySettingsController::class, 'destroyDevice'])->middleware('step.up')->name('account.security.devices.destroy');
     Route::post('/account/security/guardian-sms', [SecuritySettingsController::class, 'resendGuardianSms'])->middleware('throttle:otp-request')->name('account.security.guardian-sms');
 });
