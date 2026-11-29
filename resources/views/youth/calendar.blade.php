@@ -12,10 +12,21 @@
 </div>
 
 <section class="tab-panel active" id="tab-events" role="tabpanel">
-    @php($missionOnly = request()->query('category') === 'mission')
+    @php($category = $category ?? null)
+    @php($level = $level ?? null)
+    @php($filtered = $category !== null || $level !== null)
     <nav class="event-filters" aria-label="Filter calendar events">
-        <a class="btn {{ $missionOnly ? 'btn-ghost' : 'btn-primary' }}" href="{{ route('youth.calendar') }}" @unless($missionOnly) aria-current="page" @endunless>All events</a>
-        <a class="btn {{ $missionOnly ? 'btn-primary' : 'btn-ghost' }}" href="{{ route('youth.calendar', ['category' => 'mission']) }}" @if($missionOnly) aria-current="page" @endif><i class="fas fa-hands-praying" aria-hidden="true"></i> Mission opportunities</a>
+        @foreach([
+            [[], 'All events', null],
+            [['level' => 'provincial'], 'Provincial', 'fa-landmark'],
+            [['level' => 'diocesan'], 'Diocesan', 'fa-church'],
+            [['level' => 'local'], 'Local', 'fa-location-dot'],
+            [['category' => 'mission'], 'Missions', 'fa-hands-praying'],
+            [['category' => 'training'], 'Training', 'fa-chalkboard-user'],
+        ] as [$params, $chipLabel, $chipIcon])
+            @php($on = ($params['level'] ?? null) === $level && ($params['category'] ?? null) === $category)
+            <a class="btn {{ $on ? 'btn-primary' : 'btn-ghost' }}" href="{{ route('youth.calendar', $params) }}" @if($on) aria-current="page" @endif>@if($chipIcon)<i class="fas {{ $chipIcon }}" aria-hidden="true"></i> @endif{{ $chipLabel }}</a>
+        @endforeach
     </nav>
     @php($lastMonth = null)
     <div class="calendar-list">
@@ -38,7 +49,7 @@
                 <i class="fas fa-arrow-right" aria-hidden="true"></i>
             </a>
         @empty
-            <div class="card empty-card"><span class="empty-emoji" aria-hidden="true"><i class="fas fa-calendar-days"></i></span><h3>{{ $missionOnly ? 'No mission events scheduled' : "The calendar's clear" }}</h3><p class="muted">New events show up here as soon as they're announced.</p></div>
+            <div class="card empty-card"><span class="empty-emoji" aria-hidden="true"><i class="fas fa-calendar-days"></i></span><h3>{{ $filtered ? 'No events match this filter' : "The calendar's clear" }}</h3><p class="muted">New events show up here as soon as they're announced.</p></div>
         @endforelse
     </div>
 </section>

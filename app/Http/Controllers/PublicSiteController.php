@@ -207,6 +207,11 @@ final class PublicSiteController extends Controller
     public function churches(Request $request): View
     {
         $query = ChurchLocation::query()->with('organisationUnit');
+        // "Fellowships" in the youth menu: locations whose church unit is a fellowship.
+        $unitType = $request->query('type') === 'fellowship' ? 'fellowship' : null;
+        if ($unitType) {
+            $query->whereHas('organisationUnit', fn ($unit) => $unit->where('type', $unitType));
+        }
         if ($request->filled('q')) {
             $search = trim((string) $request->query('q'));
             // The church's name lives on its organisation unit; church_locations has no name column.
@@ -241,7 +246,7 @@ final class PublicSiteController extends Controller
         }
 
         return view('public.churches', array_merge(
-            ['items' => $items, 'near' => $near],
+            ['items' => $items, 'near' => $near, 'unitType' => $unitType],
             $this->pageContent('churches'),
         ));
     }

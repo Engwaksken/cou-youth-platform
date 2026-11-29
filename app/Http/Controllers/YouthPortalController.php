@@ -408,13 +408,33 @@ final class YouthPortalController extends Controller
         return view('youth.annual-theme', compact('themes'));
     }
 
+    /** Event levels in the youth menu, by the type of church unit hosting the event. */
+    public const EVENT_LEVELS = [
+        'provincial' => ['province'],
+        'diocesan' => ['diocese'],
+        'local' => ['archdeaconry', 'parish', 'local_church', 'fellowship', 'chaplaincy', 'institution'],
+    ];
+
+    /** Event categories the youth menu can filter on (matched case-insensitively). */
+    public const EVENT_CATEGORIES = ['mission', 'training'];
+
     public function calendar(Request $request): View
     {
+        $category = in_array($request->query('category'), self::EVENT_CATEGORIES, true) ? (string) $request->query('category') : null;
+        $level = array_key_exists((string) $request->query('level'), self::EVENT_LEVELS) ? (string) $request->query('level') : null;
+
         $eventsQuery = Schema::hasTable('events')
             ? DB::table('events')
                 ->where('status', 'published')
                 ->where('starts_at', '>=', now()->startOfMonth()->subMonth())
-                ->when($request->query('category') === 'mission', fn ($query) => $query->where('category', 'mission'))
+                ->when($category, fn ($query) => $query->whereRaw('LOWER(TRIM(category)) = ?', [$category]))
+                ->when($level, function ($query) use ($level): void {
+                    $unitIds = DB::table('organisation_units')->whereIn('type', self::EVENT_LEVELS[$level])->select('id');
+                    // Events with no church unit belong to the whole Province.
+                    $level === 'provincial'
+                        ? $query->where(fn ($q) => $q->whereNull('organisation_unit_id')->orWhereIn('organisation_unit_id', $unitIds))
+                        : $query->whereIn('organisation_unit_id', $unitIds);
+                })
                 ->orderBy('starts_at')
                 ->limit(100)
             : null;
@@ -429,7 +449,7 @@ final class YouthPortalController extends Controller
                 ->get()
             : collect();
 
-        return view('youth.calendar', compact('events', 'services'));
+        return view('youth.calendar', compact('events', 'services', 'category', 'level'));
     }
 
     /** @return \Illuminate\Support\Collection<int, object> */

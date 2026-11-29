@@ -143,13 +143,15 @@ final class YouthPortalTest extends TestCase
     {
         $response = $this->actingAs(User::factory()->create())->get(route('youth.learning'))->assertOk();
 
-        foreach (['grow', 'together', 'watch-give', 'you'] as $group) {
+        foreach (['discipleship', 'connect', 'events', 'grow', 'serve', 'talent', 'media', 'news', 'profile'] as $group) {
             $response->assertSee('data-nav-toggle="'.$group.'" aria-expanded="true" aria-controls="nav-'.$group.'"', false)
                 ->assertSee('<div class="nav-items" id="nav-'.$group.'">', false);
         }
 
-        // The page being viewed (My learning, in "Grow") is never hidden by a saved fold.
-        $response->assertSee("k!=='grow'", false)
+        // The page being viewed (Courses, in "Discipleship") is never hidden by a saved fold,
+        // and with nothing saved yet every other section starts folded.
+        $response->assertSee("k!=='discipleship'", false)
+            ->assertSee('saved===null?', false)
             ->assertSee('data-side-toggle', false);
     }
 }

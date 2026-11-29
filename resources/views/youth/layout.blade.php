@@ -24,43 +24,113 @@
         $unreadCount = 0;
     }
 
+    // Youth menu. Each item: route, query params, route pattern for highlighting, icon, label.
+    // Items marked 'soon' are planned features: shown greyed out, never as links.
+    $link = fn (string $route, string $icon, string $label, array $params = [], ?string $pattern = null) => compact('route', 'icon', 'label', 'params') + ['pattern' => $pattern ?? $route];
+    $soon = fn (string $icon, string $label) => ['soon' => true, 'icon' => $icon, 'label' => $label];
+
     $nav = [
-        null => [
-            ['youth.dashboard', 'youth.dashboard', 'fa-house', 'Home'],
+        '' => [
+            $link('youth.dashboard', 'fa-house', 'Home'),
+        ],
+        'Discipleship' => [
+            $link('public.news', 'fa-book-bible', 'Bible', ['type' => 'bible_study']),
+            $link('public.news', 'fa-sun', 'Devotions', ['type' => 'devotion']),
+            $link('youth.learning', 'fa-book-open', 'Courses'),
+            $link('youth.life-groups', 'fa-people-group', 'Life Groups', [], 'youth.life-groups*'),
+            $link('public.prayer', 'fa-hands-praying', 'Prayer', [], 'public.prayer*'),
+            $link('youth.annual-theme', 'fa-star', "This year's theme"),
+        ],
+        'Connect' => [
+            $soon('fa-address-book', 'Youth Directory'),
+            $link('youth.life-groups', 'fa-people-group', 'Life Groups', [], 'youth.life-groups*'),
+            $link('public.churches', 'fa-people-roof', 'Fellowships', ['type' => 'fellowship']),
+            $link('public.churches', 'fa-church', 'Church Locator'),
+        ],
+        'Events' => [
+            $link('youth.calendar', 'fa-calendar-days', 'All events'),
+            $link('youth.calendar', 'fa-landmark', 'Provincial', ['level' => 'provincial']),
+            $link('youth.calendar', 'fa-church', 'Diocesan', ['level' => 'diocesan']),
+            $link('youth.calendar', 'fa-location-dot', 'Local', ['level' => 'local']),
+            $link('youth.calendar', 'fa-hands-praying', 'Missions', ['category' => 'mission']),
+            $link('youth.calendar', 'fa-chalkboard-user', 'Training', ['category' => 'training']),
         ],
         'Grow' => [
-            ['youth.learning', 'youth.learning', 'fa-book-open', 'My learning'],
-            ['youth.certificates', 'youth.certificates', 'fa-award', 'Certificates'],
-            ['youth.academy', 'youth.academy*', 'fa-graduation-cap', 'Leadership academy'],
-            ['youth.mentoring', 'youth.mentoring*', 'fa-handshake', 'Mentoring'],
-            ['youth.annual-theme', 'youth.annual-theme', 'fa-book-bible', "This year's theme"],
+            $link('youth.academy', 'fa-graduation-cap', 'Leadership', [], 'youth.academy*'),
+            $link('youth.mentoring', 'fa-handshake', 'Mentoring', [], 'youth.mentoring*'),
+            $soon('fa-screwdriver-wrench', 'Skills'),
+            $soon('fa-lightbulb', 'Entrepreneurship'),
+            $soon('fa-briefcase', 'Careers'),
+            $soon('fa-award', 'Scholarships'),
         ],
-        'Together' => [
-            ['youth.events', 'youth.events*', 'fa-ticket', 'My events'],
-            ['youth.missions', 'youth.missions*', 'fa-hands-praying', 'My missions'],
-            ['youth.calendar', 'youth.calendar', 'fa-calendar-days', 'Calendar'],
-            ['youth.life-groups', 'youth.life-groups*', 'fa-people-group', 'Life groups'],
-            ['public.prayer', 'public.prayer*', 'fa-hands-praying', 'Prayer'],
+        'Serve' => [
+            $link('youth.missions', 'fa-hands-praying', 'Missions', [], 'youth.missions*'),
+            $link('public.missions', 'fa-earth-africa', 'Outreach', [], 'public.missions*'),
+            $soon('fa-hand-holding-heart', 'Volunteering'),
+            $soon('fa-seedling', 'Community Transformation'),
+            $soon('fa-bullhorn', 'Advocacy'),
+            $link('youth.donations', 'fa-hand-holding-dollar', 'Give', [], 'youth.donations*'),
         ],
-        'Watch & give' => [
-            ['youth.media', 'youth.media', 'fa-circle-play', 'Watch & listen'],
-            ['youth.donations', 'youth.donations*', 'fa-hand-holding-heart', 'Give'],
+        'Talent' => [
+            $soon('fa-music', 'Music'),
+            $soon('fa-futbol', 'Sports'),
+            $soon('fa-palette', 'Arts'),
+            $soon('fa-camera', 'Media'),
+            $soon('fa-star', 'Other Talents'),
         ],
-        'You' => [
-            ['youth.profile', 'youth.profile*', 'fa-user', 'Profile'],
-            ['youth.notifications', 'youth.notifications', 'fa-bell', 'Updates'],
-            ['youth.surveys', 'youth.surveys*', 'fa-square-poll-vertical', 'Surveys'],
-            ['youth.feedback', 'youth.feedback*', 'fa-comment-dots', 'Send feedback'],
-            ['youth.notification-preferences', 'youth.notification-preferences*', 'fa-sliders', 'Settings'],
-            ['account.security', 'account.security', 'fa-shield-halved', 'Security'],
-            ['safeguarding.concerns.create', 'safeguarding.concerns.*', 'fa-hand', 'Report a concern'],
+        'Media' => [
+            $link('youth.media', 'fa-film', 'Videos', ['type' => 'video']),
+            $link('youth.media', 'fa-headphones', 'Audio', ['type' => 'audio']),
+            $link('youth.media', 'fa-file-lines', 'Documents', ['type' => 'document']),
+            $soon('fa-podcast', 'Podcasts'),
+        ],
+        'News' => [
+            $link('public.news', 'fa-bullhorn', 'Announcements', ['type' => 'announcement']),
+            $link('public.news', 'fa-newspaper', 'Youth News', ['type' => 'news']),
+            $soon('fa-envelope-open-text', 'Pastoral Messages'),
+        ],
+        'Profile' => [
+            $link('youth.profile', 'fa-user', 'My Profile', [], 'youth.profile*'),
+            $link('youth.life-groups', 'fa-people-group', 'My Groups', [], 'youth.life-groups*'),
+            $link('youth.learning', 'fa-book-open', 'My Courses'),
+            $link('youth.events', 'fa-ticket', 'My Events', [], 'youth.events*'),
+            $link('youth.certificates', 'fa-award', 'My Certificates'),
+            $link('youth.notifications', 'fa-bell', 'Updates'),
+            $link('youth.surveys', 'fa-square-poll-vertical', 'Surveys', [], 'youth.surveys*'),
+            $link('youth.feedback', 'fa-comment-dots', 'Send feedback', [], 'youth.feedback*'),
+            $link('youth.notification-preferences', 'fa-sliders', 'Settings', [], 'youth.notification-preferences*'),
+            $link('account.security', 'fa-shield-halved', 'Security'),
+            $link('safeguarding.concerns.create', 'fa-hand', 'Report a concern', [], 'safeguarding.concerns.*'),
         ],
     ];
+
+    // Query keys each route is filtered by in the menu, so "All events" isn't highlighted on "Training".
+    $filterKeys = [];
+    foreach ($nav as $groupLinks) {
+        foreach ($groupLinks as $item) {
+            if (empty($item['soon'])) {
+                $filterKeys[$item['route']] = array_unique(array_merge($filterKeys[$item['route']] ?? [], array_keys($item['params'])));
+            }
+        }
+    }
+
+    // Highlight only the first matching item (some pages appear under two headings).
     $currentGroup = '';
+    $activeItem = null;
     foreach ($nav as $groupName => $groupLinks) {
-        foreach ($groupLinks as $groupLink) {
-            if ($groupName && request()->routeIs($groupLink[1])) {
-                $currentGroup = \Illuminate\Support\Str::slug($groupName);
+        foreach ($groupLinks as $index => $item) {
+            if ($activeItem !== null || ! empty($item['soon']) || ! request()->routeIs($item['pattern'])) {
+                continue;
+            }
+            $matches = true;
+            foreach ($filterKeys[$item['route']] ?? [] as $key) {
+                if ((string) request()->query($key, '') !== (string) ($item['params'][$key] ?? '')) {
+                    $matches = false;
+                }
+            }
+            if ($matches) {
+                $activeItem = $groupName.'#'.$index;
+                $currentGroup = $groupName !== '' ? \Illuminate\Support\Str::slug($groupName) : '';
             }
         }
     }
@@ -73,7 +143,7 @@
     <meta name="csrf-token" content="{{ csrf_token() }}">
     <meta name="theme-color" content="{{ app(\App\Services\Branding\AppearanceService::class)->data()['background_color'] }}">
     <title>@yield('title', 'COU Youth')</title>
-    <script>try{if(localStorage.getItem('cou.sidebar')==='collapsed')document.documentElement.classList.add('side-collapsed');var g=(localStorage.getItem('cou.navgroups')||'').split(' ').filter(function(k){return k&&k!=={{ \Illuminate\Support\Js::from($currentGroup) }}});document.documentElement.setAttribute('data-nav-folded',g.join(' '))}catch(e){}</script>
+    <script>try{if(localStorage.getItem('cou.sidebar')==='collapsed')document.documentElement.classList.add('side-collapsed');var saved=localStorage.getItem('cou.navgroups');var g=(saved===null?{{ \Illuminate\Support\Js::from(collect(array_keys($nav))->filter()->map(fn ($k) => \Illuminate\Support\Str::slug($k))->implode(' ')) }}:saved).split(' ').filter(function(k){return k&&k!=={{ \Illuminate\Support\Js::from($currentGroup) }}});document.documentElement.setAttribute('data-nav-folded',g.join(' '))}catch(e){}</script>
     @vite(['resources/css/app.css', 'resources/js/app.js'])
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
     <style>
@@ -113,6 +183,9 @@
         .side a:hover i{color:var(--side-ink)}
         .side a.active{background:#fff;border-color:var(--edge-strong);color:var(--ink);font-weight:750;box-shadow:var(--pop)}
         .side a.active i{color:var(--primary)}
+        .nav-soon{display:flex;align-items:center;gap:12px;width:100%;padding:8px 12px;margin:1px 0;border-radius:14px;color:color-mix(in srgb,var(--side-ink) 45%,transparent);font-weight:600;font-size:.9rem;white-space:nowrap;cursor:default}
+        .nav-soon i{width:20px;flex:0 0 20px;text-align:center}
+        .soon-pill{margin-left:auto;padding:1px 8px;border-radius:999px;border:1px solid color-mix(in srgb,var(--side-ink) 25%,transparent);font-size:.66rem;font-weight:800;letter-spacing:.04em;text-transform:uppercase}
         .side .count{margin-left:auto;min-width:22px;height:22px;padding:0 6px;border-radius:999px;background:var(--coral);color:#fff;font-size:.72rem;font-weight:800;display:grid;place-items:center}
         .side-foot{margin:22px 4px 0;padding:14px;border-radius:16px;background:#fff;border:1.5px dashed var(--line);font-size:.86rem;color:var(--ink-soft)}
         .side-foot a{display:inline-flex;width:auto;padding:0;margin:6px 0 0;border:0;color:var(--primary);font-weight:700;background:none!important;box-shadow:none!important}
@@ -130,6 +203,7 @@
             .side-collapsed .nav-label{height:1px;padding:0;margin:12px 8px;overflow:hidden;color:transparent;background:color-mix(in srgb,var(--side-ink) 15%,transparent);pointer-events:none}
             .side-collapsed .nav-items{display:block!important}
             .side-collapsed .side-foot{display:none}
+            .side-collapsed .nav-soon{display:none}
             .side-collapsed .side .count{position:absolute;top:4px;right:6px;min-width:18px;height:18px;font-size:.62rem;padding:0 4px}
         }
         @media(max-width:800px){.side-toggle{display:none}}
@@ -191,11 +265,18 @@
             <button class="nav-label" type="button" data-nav-toggle="{{ $groupKey }}" aria-expanded="true" aria-controls="nav-{{ $groupKey }}"><span class="label">{{ $group }}</span><i class="fas fa-chevron-down" aria-hidden="true"></i></button>
             <div class="nav-items" id="nav-{{ $groupKey }}">
             @endif
-            @foreach($links as [$route, $pattern, $icon, $label])
-                <a href="{{ route($route) }}" class="{{ request()->routeIs($pattern) ? 'active' : '' }}" data-tip="{{ $label }}" @if(request()->routeIs($pattern)) aria-current="page" @endif>
-                    <i class="fas {{ $icon }}" aria-hidden="true"></i> <span class="label">{{ $label }}</span>
-                    @if($route === 'youth.notifications' && $unreadCount)<span class="count">{{ $unreadCount > 9 ? '9+' : $unreadCount }}</span>@endif
-                </a>
+            @foreach($links as $index => $item)
+                @if(! empty($item['soon']))
+                    <span class="nav-soon" aria-disabled="true" title="{{ $item['label'] }} is coming soon">
+                        <i class="fas {{ $item['icon'] }}" aria-hidden="true"></i> <span class="label">{{ $item['label'] }}</span><span class="soon-pill">Soon</span>
+                    </span>
+                @else
+                    @php($isActive = $activeItem === $group.'#'.$index)
+                    <a href="{{ route($item['route'], $item['params']) }}" class="{{ $isActive ? 'active' : '' }}" data-tip="{{ $item['label'] }}" @if($isActive) aria-current="page" @endif>
+                        <i class="fas {{ $item['icon'] }}" aria-hidden="true"></i> <span class="label">{{ $item['label'] }}</span>
+                        @if($item['route'] === 'youth.notifications' && $unreadCount)<span class="count">{{ $unreadCount > 9 ? '9+' : $unreadCount }}</span>@endif
+                    </a>
+                @endif
             @endforeach
             @if($group)
             </div>

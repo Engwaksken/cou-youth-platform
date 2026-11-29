@@ -66,7 +66,8 @@
 
 @include('partials.active-search', ['route' => 'public.churches'])
 
-@php $near = $near ?? null; @endphp
+@php $near = $near ?? null; $unitType = $unitType ?? null; @endphp
+@if($unitType === 'fellowship')<p class="near-status" role="status"><i class="fas fa-people-roof" aria-hidden="true"></i> Showing fellowships. <a href="{{ route('public.churches') }}">Show all churches</a></p>@endif
 <div class="near-me">
     @if($near)
         <p class="near-status" role="status"><i class="fas fa-location-crosshairs" aria-hidden="true"></i> Showing churches nearest to you. <a href="{{ route('public.churches') }}">Show all</a></p>
