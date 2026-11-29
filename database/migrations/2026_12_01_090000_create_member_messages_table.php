@@ -8,8 +8,26 @@ use Illuminate\Support\Facades\Schema;
 
 return new class extends Migration
 {
+    // Short names: MySQL limits identifiers to 64 characters.
+    private const INDEXES = [
+        'member_messages_inbox_idx' => ['recipient_user_id', 'recipient_deleted_at', 'created_at'],
+        'member_messages_sent_idx' => ['sender_id', 'sender_deleted_at', 'created_at'],
+    ];
+
     public function up(): void
     {
+        // A first run on MySQL could stop after creating the table (DDL is not rolled back);
+        // in that case only add what is missing.
+        if (Schema::hasTable('member_messages')) {
+            foreach (self::INDEXES as $name => $columns) {
+                if (! Schema::hasIndex('member_messages', $name)) {
+                    Schema::table('member_messages', fn (Blueprint $table) => $table->index($columns, $name));
+                }
+            }
+
+            return;
+        }
+
         Schema::create('member_messages', function (Blueprint $table): void {
             $table->id();
             $table->foreignId('sender_id')->constrained('users')->cascadeOnDelete();
@@ -28,8 +46,9 @@ return new class extends Migration
             $table->timestamp('recipient_deleted_at')->nullable();
             $table->timestamps();
 
-            $table->index(['recipient_user_id', 'recipient_deleted_at', 'created_at']);
-            $table->index(['sender_id', 'sender_deleted_at', 'created_at']);
+            foreach (self::INDEXES as $name => $columns) {
+                $table->index($columns, $name);
+            }
         });
     }
 
