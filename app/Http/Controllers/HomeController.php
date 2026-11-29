@@ -55,6 +55,10 @@ class HomeController extends Controller
                 $query->where('status', 'published');
             }
 
+            if (Schema::hasColumn('contents', 'published_at')) {
+                $query->where(fn ($q) => $q->whereNull('published_at')->orWhere('published_at', '<=', now()));
+            }
+
             if (Schema::hasColumn('contents', 'type')) {
                 $query->whereIn('type', ['news', 'announcement', 'devotion', 'opportunity']);
             }

@@ -63,7 +63,7 @@ final class SearchController extends Controller
                 'stories' => $this->group(
                     'contents',
                     fn () => Content::query()
-                        ->where('status', 'published')
+                        ->published()
                         ->where(fn (Builder $q) => $q->where('title', 'like', $like)->orWhere('summary', 'like', $like))
                         ->latest(),
                 ),

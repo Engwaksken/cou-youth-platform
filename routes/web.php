@@ -42,6 +42,7 @@ use Illuminate\Support\Facades\Route;
 
 Route::get('/', [HomeController::class, 'index'])->name('home');
 Route::get('/news', [PublicSiteController::class, 'news'])->name('public.news');
+Route::get('/news/{content:slug}', [PublicSiteController::class, 'newsShow'])->name('public.news.show');
 Route::get('/events', [PublicSiteController::class, 'events'])->name('public.events');
 Route::get('/events/{event}', [PublicSiteController::class, 'eventShow'])->name('public.events.show');
 Route::get('/courses', [PublicSiteController::class, 'courses'])->name('public.courses');
@@ -52,7 +53,7 @@ Route::get('/donate', [PublicSiteController::class, 'donate'])->name('public.don
 Route::get('/about', [PublicSiteController::class, 'about'])->name('public.about');
 Route::get('/search', \App\Http\Controllers\SearchController::class)->middleware('throttle:60,1')->name('public.search');
 Route::get('/e/{token}', [PublicSiteController::class, 'registerByToken'])->name('public.event.register');
-Route::post('/e/{token}', [PublicSiteController::class, 'storeRegistrationByToken'])->name('public.event.register.store');
+Route::post('/e/{token}', [PublicSiteController::class, 'storeRegistrationByToken'])->middleware(['throttle:event-registration', 'guardian.consent'])->name('public.event.register.store');
 
 // Parent/guardian consent page opened from the consent SMS (signed, expiring link + SMS code).
 Route::middleware(['signed', 'throttle:10,1'])->group(function (): void {

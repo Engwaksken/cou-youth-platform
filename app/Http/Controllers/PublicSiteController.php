@@ -15,8 +15,10 @@ use App\Models\LifeGroup;
 use App\Models\PageCard;
 use App\Models\PageSlide;
 use App\Models\PrayerRequest;
+use App\Services\Safeguarding\PrayerSafeguardingScreen;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -42,24 +44,75 @@ final class PublicSiteController extends Controller
         return compact('slides', 'cards');
     }
 
+    /** Content types shown publicly, with their public labels. */
+    public const PUBLIC_CONTENT_TYPES = [
+        'news' => 'News',
+        'announcement' => 'Announcements',
+        'devotion' => 'Devotions',
+        'bible_study' => 'Bible study',
+        'resource' => 'Resources',
+        'opportunity' => 'Opportunities',
+        'mission' => 'Missions',
+        'talent' => 'Talent',
+        'youth_business' => 'Youth businesses',
+    ];
+
     public function news(Request $request): View
     {
-        $query = Content::query()->where('status', 'published');
+        $query = Content::query()->published();
+        $type = (string) $request->query('type', '');
+        if (array_key_exists($type, self::PUBLIC_CONTENT_TYPES)) {
+            $query->where('type', $type);
+        } else {
+            $type = '';
+        }
         if ($request->filled('q')) {
             $search = trim((string) $request->query('q'));
             $query->where(fn ($q) => $q->where('title', 'like', "%{$search}%")
                 ->orWhere('summary', 'like', "%{$search}%"));
         }
 
+        $availableTypes = Content::query()->published()->distinct()->pluck('type')->all();
+
         return view('public.news', array_merge(
-            ['items' => $query->latest('published_at')->paginate(12)->withQueryString()],
+            [
+                'items' => $query->latest('published_at')->paginate(12)->withQueryString(),
+                'type' => $type,
+                'typeOptions' => array_intersect_key(self::PUBLIC_CONTENT_TYPES, array_flip($availableTypes)),
+            ],
             $this->pageContent('news'),
         ));
     }
 
+    public function newsShow(Content $content): View
+    {
+        abort_unless(Content::query()->published()->whereKey($content->getKey())->exists(), 404);
+
+        $content->loadMissing('organisationUnit');
+        $related = Content::query()->published()
+            ->whereKeyNot($content->getKey())
+            ->where('type', $content->type)
+            ->latest('published_at')
+            ->limit(3)
+            ->get();
+
+        $externalUrl = null;
+        if ($content->external_url && filter_var($content->external_url, FILTER_VALIDATE_URL)
+            && in_array(strtolower((string) parse_url($content->external_url, PHP_URL_SCHEME)), ['http', 'https'], true)) {
+            $externalUrl = $content->external_url;
+        }
+
+        return view('public.news-show', [
+            'content' => $content,
+            'related' => $related,
+            'externalUrl' => $externalUrl,
+            'typeLabel' => self::PUBLIC_CONTENT_TYPES[$content->type] ?? ucwords(str_replace('_', ' ', (string) $content->type)),
+        ]);
+    }
+
     public function events(Request $request): View
     {
-        $query = Event::query()->where('status', 'published');
+        $query = Event::query()->where('status', 'published')->withCount($this->activeRegistrationsCount());
         if ($request->query('category') === 'mission') {
             $query->where('category', 'mission');
         }
@@ -70,16 +123,19 @@ final class PublicSiteController extends Controller
         }
 
         return view('public.events', array_merge(
-            ['items' => $query->orderBy('starts_at')->paginate(12)->withQueryString()],
+            [
+                'items' => $query->orderBy('starts_at')->paginate(12)->withQueryString(),
+                'category' => $request->query('category') === 'mission' ? 'mission' : null,
+            ],
             $this->pageContent('events'),
         ));
     }
 
-    public function eventShow(Event $event): View
+    public function eventShow(Request $request, Event $event): View
     {
         abort_unless($event->status === 'published', 404);
 
-        $event->loadMissing('organisationUnit');
+        $event->loadMissing('organisationUnit')->loadCount($this->activeRegistrationsCount());
         $relatedEvents = Event::query()
             ->where('status', 'published')
             ->whereKeyNot($event->getKey())
@@ -88,7 +144,11 @@ final class PublicSiteController extends Controller
             ->limit(3)
             ->get();
 
-        return view('public.event-show', compact('event', 'relatedEvents'));
+        $existingRegistration = $request->user()
+            ? $event->registrations()->where('user_id', $request->user()->id)->first()
+            : null;
+
+        return view('public.event-show', compact('event', 'relatedEvents', 'existingRegistration'));
     }
 
     public function courses(Request $request): View
@@ -195,17 +255,22 @@ final class PublicSiteController extends Controller
         $data = $request->validate([
             'subject' => ['required', 'string', 'max:255'],
             'message' => ['required', 'string', 'max:5000'],
-            'visibility' => ['required', Rule::in(['private', 'pastoral_team', 'public_anonymous'])],
+            // No page shows public requests yet, so the web form only offers the two
+            // pastoral options instead of promising a public prayer wall.
+            'visibility' => ['required', Rule::in(['private', 'pastoral_team'])],
         ]);
+
+        $subject = trim($data['subject']);
+        $message = trim($data['message']);
 
         PrayerRequest::query()->create([
             'user_id' => $request->user()->id,
-            'organisation_unit_id' => null,
-            'subject' => trim($data['subject']),
-            'message' => trim($data['message']),
+            'organisation_unit_id' => $request->user()->youthProfile?->organisation_unit_id,
+            'subject' => $subject,
+            'message' => $message,
             'visibility' => $data['visibility'],
             'status' => 'submitted',
-            'requires_safeguarding_review' => false,
+            'requires_safeguarding_review' => app(PrayerSafeguardingScreen::class)->requiresReview($subject, $message),
             'assigned_to' => null,
         ]);
 
@@ -217,7 +282,7 @@ final class PublicSiteController extends Controller
         return view('public.about', $this->pageContent('about'));
     }
 
-    public function registerByToken(string $token): View|RedirectResponse
+    public function registerByToken(Request $request, string $token): View|RedirectResponse|Response
     {
         $event = Event::query()->where('qr_token', $token)->firstOrFail();
         abort_unless($event->status === 'published', 404);
@@ -227,16 +292,18 @@ final class PublicSiteController extends Controller
         }
 
         abort_unless($event->registration_required, 404);
-        abort_if($event->registration_deadline && now()->gt($event->registration_deadline), 410, 'Registration for this event has closed.');
 
-        if ($event->capacity) {
-            $used = $event->registrations()
-                ->whereIn('status', ['registered', 'confirmed', 'attended'])
-                ->count();
-            abort_if($used >= $event->capacity, 410, 'This event has reached capacity.');
-        }
+        $event->loadCount($this->activeRegistrationsCount());
+        $state = $event->registrationState();
+        $existingRegistration = $request->user()
+            ? $event->registrations()->where('user_id', $request->user()->id)->first()
+            : null;
 
-        return view('public.event-register', compact('event'));
+        // Closed or full events still render the page so visitors see why they cannot
+        // register, with 410 Gone kept as the status code.
+        $status = in_array($state, ['closed', 'full'], true) ? 410 : 200;
+
+        return response()->view('public.event-register', compact('event', 'state', 'existingRegistration'), $status);
     }
 
     public function storeRegistrationByToken(StoreEventRegistrationRequest $request, string $token): RedirectResponse
@@ -300,6 +367,12 @@ final class PublicSiteController extends Controller
         });
 
         return back()->with('success', 'Registration successful.');
+    }
+
+    /** @return array<string, \Closure> */
+    private function activeRegistrationsCount(): array
+    {
+        return ['registrations as active_registrations_count' => fn ($q) => $q->whereIn('status', Event::ACTIVE_REGISTRATION_STATUSES)];
     }
 
     private function safeExternalUrl(string $url): string

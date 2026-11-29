@@ -57,16 +57,38 @@
 
 @include('partials.active-search', ['route' => 'public.news'])
 
+@php $type = $type ?? ''; $typeOptions = $typeOptions ?? []; $searchQuery = request()->filled('q') ? ['q' => trim((string) request('q'))] : []; @endphp
+@if(count($typeOptions) > 1)
+<nav class="type-filters" aria-label="Filter by type">
+    <a class="filter-chip {{ $type === '' ? 'is-active' : '' }}" href="{{ route('public.news', $searchQuery) }}" @if($type === '') aria-current="page" @endif>All</a>
+    @foreach($typeOptions as $value => $label)
+        <a class="filter-chip {{ $type === $value ? 'is-active' : '' }}" href="{{ route('public.news', $searchQuery + ['type' => $value]) }}" @if($type === $value) aria-current="page" @endif>{{ $label }}</a>
+    @endforeach
+</nav>
+@endif
+
 
 <div class="grid">
     @forelse($items as $item)
         <article class="card">
-            <span class="badge">
-                {{ ucwords(str_replace('_', ' ', $item->type ?? 'update')) }}
-            </span>
+            <div class="news-badges">
+                <span class="badge">
+                    {{ ucwords(str_replace('_', ' ', $item->type ?? 'update')) }}
+                </span>
+
+                @if($item->is_official)
+                    <span class="badge badge-official" title="Published by authorised Church of Uganda staff as an official communication">
+                        <i class="fas fa-circle-check" aria-hidden="true"></i> Official Church communication
+                    </span>
+                @else
+                    <span class="badge badge-unofficial" title="Ministry content that is not an official Church statement">
+                        Not an official statement
+                    </span>
+                @endif
+            </div>
 
             <h3 style="margin-top:12px">
-                {{ $item->title }}
+                <a class="news-title-link" href="{{ route('public.news.show', $item) }}">{{ $item->title }}</a>
             </h3>
 
             <p class="muted">
@@ -78,6 +100,8 @@
                         )
                 }}
             </p>
+
+            <a class="news-read-more" href="{{ route('public.news.show', $item) }}" aria-label="Read {{ $item->title }}">Read more <i class="fas fa-arrow-right" aria-hidden="true"></i></a>
 
             <small class="muted">
                 {{
@@ -167,6 +191,67 @@
 
     .slide-body {
         padding: 18px;
+    }
+
+    .type-filters {
+        display: flex;
+        gap: 8px;
+        flex-wrap: wrap;
+        margin: 0 0 18px;
+    }
+
+    .filter-chip {
+        display: inline-flex;
+        align-items: center;
+        padding: 8px 14px;
+        border-radius: 999px;
+        border: 1px solid var(--border);
+        background: var(--surface);
+        color: var(--text);
+        font-weight: 800;
+        font-size: .9rem;
+    }
+
+    .filter-chip:hover {
+        border-color: var(--primary);
+        color: var(--primary);
+    }
+
+    .filter-chip.is-active {
+        background: var(--primary);
+        border-color: var(--primary);
+        color: #fff;
+    }
+
+    .news-title-link {
+        color: inherit;
+    }
+
+    .news-title-link:hover {
+        color: var(--primary);
+    }
+
+    .news-read-more {
+        display: inline-block;
+        color: var(--primary);
+        font-weight: 800;
+        margin: 4px 12px 0 0;
+    }
+
+    .news-badges {
+        display: flex;
+        gap: 6px;
+        flex-wrap: wrap;
+    }
+
+    .badge-official {
+        background: #dcfce7;
+        color: #166534;
+    }
+
+    .badge-unofficial {
+        background: #f2f4f7;
+        color: #475467;
     }
 
     .page-cards-grid {

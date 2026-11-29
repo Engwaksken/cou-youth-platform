@@ -73,7 +73,7 @@
                         </a>
                         @break
                     @case('stories')
-                        <a class="result" href="{{ route('public.news', ['q' => $item->title]) }}">
+                        <a class="result" href="{{ $item->slug ? route('public.news.show', $item) : route('public.news', ['q' => $item->title]) }}">
                             <span class="result-icon"><i class="fas fa-newspaper"></i></span>
                             <span class="result-copy"><strong>{{ $item->title }}</strong><small>{{ $item->summary ?: \Illuminate\Support\Str::limit(strip_tags($item->body ?? ''), 110) }}</small></span>
                         </a>

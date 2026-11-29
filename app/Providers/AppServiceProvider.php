@@ -81,6 +81,22 @@ class AppServiceProvider extends ServiceProvider
 
         RateLimiter::for('otp-verify', fn (Request $request): Limit => Limit::perMinute(10)
             ->by($this->requestIdentity($request, 'email')));
+
+        // Event sign-ups. Members are limited per account. Guests registering through an
+        // event's QR link are limited per contact detail, with a looser per-network ceiling
+        // so a room of people on one parish Wi-Fi can still register together.
+        RateLimiter::for('event-registration', function (Request $request): array {
+            if ($request->user()) {
+                return [Limit::perMinute(5)->by('event-reg:user:'.$request->user()->getAuthIdentifier())];
+            }
+
+            $contact = strtolower(trim((string) ($request->input('phone') ?: $request->input('email') ?: $request->input('name', ''))));
+
+            return [
+                Limit::perMinute(3)->by('event-reg:guest:'.sha1($contact).'|'.$request->ip()),
+                Limit::perMinute(20)->by('event-reg:ip:'.$request->ip()),
+            ];
+        });
     }
 
     private function requestIdentity(Request $request, string $field): string

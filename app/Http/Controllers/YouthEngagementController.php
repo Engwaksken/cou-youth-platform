@@ -107,12 +107,15 @@ final class YouthEngagementController extends Controller
             ->where('status', 'published')
             ->where('starts_at', '>=', now()->subHours(3))
             ->when($request->query('category') === 'mission', fn ($query) => $query->where('category', 'mission'))
+            ->withCount(['registrations as active_registrations_count' => fn ($q) => $q->whereIn('status', Event::ACTIVE_REGISTRATION_STATUSES)])
             ->whereNotIn('id', $registeredEventIds)
             ->orderBy('starts_at')
             ->limit(8)
             ->get();
 
-        return view('youth.events', compact('registrations', 'upcomingEvents'));
+        $category = $request->query('category') === 'mission' ? 'mission' : null;
+
+        return view('youth.events', compact('registrations', 'upcomingEvents', 'category'));
     }
 
     public function registerEvent(Request $request, Event $event): RedirectResponse

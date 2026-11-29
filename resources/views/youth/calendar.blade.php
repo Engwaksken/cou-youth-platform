@@ -12,6 +12,11 @@
 </div>
 
 <section class="tab-panel active" id="tab-events" role="tabpanel">
+    @php($missionOnly = request()->query('category') === 'mission')
+    <nav class="event-filters" aria-label="Filter calendar events">
+        <a class="btn {{ $missionOnly ? 'btn-ghost' : 'btn-primary' }}" href="{{ route('youth.calendar') }}" @unless($missionOnly) aria-current="page" @endunless>All events</a>
+        <a class="btn {{ $missionOnly ? 'btn-primary' : 'btn-ghost' }}" href="{{ route('youth.calendar', ['category' => 'mission']) }}" @if($missionOnly) aria-current="page" @endif><i class="fas fa-hands-praying" aria-hidden="true"></i> Mission opportunities</a>
+    </nav>
     @php($lastMonth = null)
     <div class="calendar-list">
         @forelse($events as $event)
@@ -23,13 +28,17 @@
             <a class="card calendar-item" href="{{ route('public.events.show', $event->id) }}">
                 <span class="date-tile"><b>{{ $starts->format('j') }}</b><small>{{ $starts->format('D') }}</small></span>
                 <span class="item-copy">
-                    <strong>{{ $event->title }}</strong>
+                    <strong>{{ $event->title }}@if(strtolower(trim((string) ($event->category ?? ''))) === 'mission') <span class="badge badge-sun">Mission</span>@endif</strong>
                     <small>{{ $starts->format('g:i A') }}@if(!empty($event->venue)), {{ $event->venue }}@endif</small>
+                    @if(!empty($event->registration_required) && !empty($event->registration_deadline))
+                        @php($deadline = \Illuminate\Support\Carbon::parse($event->registration_deadline))
+                        <small class="{{ $deadline->isPast() ? 'deadline-closed' : '' }}">{{ $deadline->isPast() ? 'Registration closed' : 'Register by '.$deadline->format('j M, g:i A') }}</small>
+                    @endif
                 </span>
                 <i class="fas fa-arrow-right" aria-hidden="true"></i>
             </a>
         @empty
-            <div class="card empty-card"><span class="empty-emoji" aria-hidden="true"><i class="fas fa-calendar-days"></i></span><h3>The calendar's clear</h3><p class="muted">New events show up here as soon as they're announced.</p></div>
+            <div class="card empty-card"><span class="empty-emoji" aria-hidden="true"><i class="fas fa-calendar-days"></i></span><h3>{{ $missionOnly ? 'No mission events scheduled' : "The calendar's clear" }}</h3><p class="muted">New events show up here as soon as they're announced.</p></div>
         @endforelse
     </div>
 </section>
@@ -58,6 +67,7 @@
 </section>
 
 <style>
+.event-filters{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 14px}.deadline-closed{color:#991b1b!important;font-weight:700}
 .calendar-tabs{display:flex;margin-bottom:18px;overflow-x:auto}
 .calendar-tabs .tab{display:inline-flex;align-items:center;gap:8px;padding:10px 16px;background:#fff;cursor:pointer;white-space:nowrap;border:1.5px solid var(--line)!important}
 .calendar-tabs .tab span{display:inline-grid;place-items:center;min-width:22px;height:22px;padding:0 6px;border-radius:999px;background:var(--paper-2);color:var(--ink);font-size:.75rem}

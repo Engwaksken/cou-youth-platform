@@ -60,7 +60,7 @@
 <section class="home-devotion" aria-labelledby="home-devotion-title">
     <div class="home-devotion-icon"><i class="fas fa-book-bible" aria-hidden="true"></i></div>
     <div><span>Take a moment with God</span><h2 id="home-devotion-title">{{ $dailyDevotion->title }}</h2><p>{{ $dailyDevotion->summary ?: \Illuminate\Support\Str::limit(strip_tags($dailyDevotion->body ?? ''), 180) }}</p></div>
-    <a class="btn" href="{{ route('public.news') }}">Read devotion <i class="fas fa-arrow-right"></i></a>
+    <a class="btn" href="{{ !empty($dailyDevotion->slug) ? route('public.news.show', $dailyDevotion->slug) : route('public.news') }}">Read devotion <i class="fas fa-arrow-right"></i></a>
 </section>
 @endif
 
@@ -152,7 +152,7 @@
         @foreach($latestNews->take(3) as $item)
             <article class="card story-card">
                 <span class="badge badge-sun">{{ ucwords(str_replace('_', ' ', $item->type ?? 'story')) }}</span>
-                <h3>{{ $item->title }}</h3>
+                <h3>@if(!empty($item->slug))<a href="{{ route('public.news.show', $item->slug) }}" style="color:inherit">{{ $item->title }}</a>@else{{ $item->title }}@endif</h3>
                 <p class="muted">{{ $item->summary ?: \Illuminate\Support\Str::limit(strip_tags($item->body ?? ''), 130) }}</p>
             </article>
         @endforeach
