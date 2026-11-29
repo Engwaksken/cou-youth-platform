@@ -57,11 +57,12 @@
                     @foreach($dioceses as $diocese)<option value="{{ $diocese->id }}" @selected((string) old('diocese_id', $profile?->diocese_id) === (string) $diocese->id)>{{ $diocese->name }}</option>@endforeach
                 </select>
             </label>
-            <label>Your church
-                <select name="organisation_unit_id">
-                    <option value="">Choose your church</option>
-                    @foreach($units as $unit)<option value="{{ $unit->id }}" @selected((string) old('organisation_unit_id', $profile?->organisation_unit_id) === (string) $unit->id)>{{ $unit->name }}</option>@endforeach
+            <label>Your local church
+                <select name="organisation_unit_id" id="profile-local-church">
+                    <option value="">Choose your local church</option>
+                    @foreach($units as $unit)<option value="{{ $unit->id }}" data-diocese="{{ $unit->diocese_id }}" @selected((string) old('organisation_unit_id', $profile?->organisation_unit_id) === (string) $unit->id)>{{ $unit->name }}</option>@endforeach
                 </select>
+                <small>Churches are filtered by the diocese you selected.</small>
             </label>
             <label class="span-2">School, college or work
                 <input type="text" name="school_institution" maxlength="190" value="{{ old('school_institution', $profile?->school_institution) }}" placeholder="e.g. Makerere University, Gayaza High School, or where you work">
@@ -102,6 +103,26 @@
         <button class="btn btn-primary" type="submit"><i class="fas fa-check"></i> Save changes</button>
     </div>
 </form>
+
+<script>
+document.addEventListener('DOMContentLoaded', () => {
+    const diocese = document.querySelector('[name="diocese_id"]');
+    const church = document.getElementById('profile-local-church');
+    if (!diocese || !church) return;
+    const filterChurches = reset => {
+        const selectedDiocese = diocese.value;
+        if (reset) church.value = '';
+        [...church.options].forEach(option => {
+            if (!option.value) return;
+            option.hidden = option.dataset.diocese !== selectedDiocese;
+            option.disabled = option.hidden;
+        });
+        if (church.selectedOptions[0]?.disabled) church.value = '';
+    };
+    filterChurches(false);
+    diocese.addEventListener('change', () => filterChurches(true));
+});
+</script>
 
 <style>
 .profile-hero{display:flex;align-items:center;gap:16px;margin:2px 0 18px}

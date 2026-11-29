@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Models\LifeGroup;
+use App\Models\OrganisationUnit;
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Tests\TestCase;
@@ -60,6 +61,29 @@ final class YouthPortalTest extends TestCase
             'school_institution' => 'Uganda Christian University',
             'profile_public' => true,
         ]);
+    }
+
+    public function test_profile_church_choices_are_local_churches_in_the_selected_diocese(): void
+    {
+        $user = User::factory()->create();
+        $dioceseId = $this->dioceseId();
+        $otherDiocese = OrganisationUnit::create(['type' => 'diocese', 'name' => 'Test Other Diocese', 'is_active' => true]);
+        $localChurch = OrganisationUnit::create(['parent_id' => $dioceseId, 'type' => 'local_church', 'name' => 'St Mark Local Church', 'is_active' => true]);
+        $otherChurch = OrganisationUnit::create(['parent_id' => $otherDiocese->id, 'type' => 'local_church', 'name' => 'St Luke Local Church', 'is_active' => true]);
+
+        $this->actingAs($user)->get('/profile')->assertOk()
+            ->assertSee('Your local church')
+            ->assertSee('value="'.$localChurch->id.'" data-diocese="'.$dioceseId.'"', false)
+            ->assertSee('St Mark Local Church')
+            ->assertSee('value="'.$otherChurch->id.'" data-diocese="'.$otherDiocese->id.'"', false)
+            ->assertSee('St Luke Local Church')
+            ->assertSee("option.dataset.diocese !== selectedDiocese", false);
+
+        $this->from('/profile')->put('/profile', [
+            'diocese_id' => $dioceseId,
+            'organisation_unit_id' => $otherChurch->id,
+            'date_of_birth' => '2003-04-15',
+        ])->assertRedirect('/profile')->assertSessionHasErrors('organisation_unit_id');
     }
 
     public function test_youth_can_join_and_leave_an_active_life_group(): void

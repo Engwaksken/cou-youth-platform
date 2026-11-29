@@ -25,6 +25,7 @@ use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
+use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 use InvalidArgumentException;
@@ -155,9 +156,7 @@ final class YouthPortalController extends Controller
     public function profile(Request $request): View
     {
         $profile = YouthProfile::with(['organisationUnit', 'diocese'])->where('user_id', $request->user()->id)->first();
-        $units = Schema::hasTable('organisation_units')
-            ? DB::table('organisation_units')->where('is_active', true)->orderBy('name')->get(['id', 'name'])
-            : collect();
+        $units = Schema::hasTable('organisation_units') ? $this->localChurchesByDiocese() : collect();
         $dioceses = ChurchOfUgandaDioceses::options();
 
         return view('youth.profile', compact('profile', 'units', 'dioceses'));
@@ -167,7 +166,7 @@ final class YouthPortalController extends Controller
     {
         $data = $request->validate([
             'date_of_birth' => ['required', 'date', 'before:today'],
-            'organisation_unit_id' => ['nullable', 'exists:organisation_units,id'],
+            'organisation_unit_id' => ['nullable', Rule::exists('organisation_units', 'id')->where('type', 'local_church')->where('is_active', true)],
             'diocese_id' => ['required', 'integer', ChurchOfUgandaDioceses::existsRule()],
             'school_institution' => ['nullable', 'string', 'max:190'],
             'interests' => ['nullable', 'string', 'max:2000'],
@@ -177,6 +176,15 @@ final class YouthPortalController extends Controller
             'profile_public' => ['sometimes', 'boolean'],
             ...UserProfilePhoto::rules(),
         ], [], ['diocese_id' => 'diocese']);
+
+        if (! empty($data['organisation_unit_id'])) {
+            $church = $this->localChurchesByDiocese()->firstWhere('id', (int) $data['organisation_unit_id']);
+            if (! $church || (int) $church->diocese_id !== (int) $data['diocese_id']) {
+                throw ValidationException::withMessages([
+                    'organisation_unit_id' => 'Choose a local church in your selected diocese.',
+                ]);
+            }
+        }
 
         try {
             $data['age_category'] = $this->ages->resolve($data['date_of_birth']);
@@ -405,5 +413,37 @@ final class YouthPortalController extends Controller
             : collect();
 
         return view('youth.calendar', compact('events', 'services'));
+    }
+
+    /** @return \Illuminate\Support\Collection<int, object> */
+    private function localChurchesByDiocese(): \Illuminate\Support\Collection
+    {
+        $units = DB::table('organisation_units')
+            ->where('is_active', true)
+            ->get(['id', 'parent_id', 'type', 'name'])
+            ->keyBy('id');
+
+        $dioceseFor = static function ($unit) use ($units): ?int {
+            $seen = [];
+            while ($unit && ! isset($seen[$unit->id])) {
+                $seen[$unit->id] = true;
+                if ($unit->type === 'diocese') {
+                    return (int) $unit->id;
+                }
+                $unit = $unit->parent_id ? $units->get($unit->parent_id) : null;
+            }
+
+            return null;
+        };
+
+        return $units->filter(fn ($unit) => $unit->type === 'local_church')
+            ->map(fn ($unit) => (object) [
+                'id' => (int) $unit->id,
+                'name' => $unit->name,
+                'diocese_id' => $dioceseFor($unit),
+            ])
+            ->filter(fn ($unit) => $unit->diocese_id !== null)
+            ->sortBy('name')
+            ->values();
     }
 }
