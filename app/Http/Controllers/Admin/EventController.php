@@ -98,6 +98,7 @@ final class EventController extends Controller
                 $event->organisation_unit_id,
                 $event->target_age_categories,
                 $request->user()->id,
+                'events',
             );
         }
 
@@ -143,6 +144,7 @@ final class EventController extends Controller
                 $event->organisation_unit_id,
                 $event->target_age_categories,
                 $request->user()->id,
+                'events',
             );
         }
 
@@ -189,6 +191,7 @@ final class EventController extends Controller
                 $unitId,
                 $ages,
                 $request->user()->id,
+                'events',
             );
         }
 

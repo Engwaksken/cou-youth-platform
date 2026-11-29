@@ -26,6 +26,7 @@ class MediaAssetController extends Controller
             $query->where(function ($builder) use ($search): void {
                 $builder->where('title', 'like', "%{$search}%")
                     ->orWhere('alt_text', 'like', "%{$search}%")
+                    ->orWhere('description', 'like', "%{$search}%")
                     ->orWhere('mime_type', 'like', "%{$search}%");
             });
         }
@@ -55,10 +56,13 @@ class MediaAssetController extends Controller
         $media = MediaAsset::create([
             'title' => $data['title'],
             'type' => $data['type'],
+            'category' => $data['category'] ?? null,
+            'description' => $data['description'] ?? null,
             'alt_text' => $data['alt_text'] ?? null,
-            'file_path' => $path,
-            'mime_type' => $file->getMimeType(),
-            'file_size' => $file->getSize(),
+            'path' => $path,
+            'mime_type' => (string) $file->getMimeType(),
+            'size_bytes' => (int) $file->getSize(),
+            'uploaded_by' => $request->user()->id,
             'is_published' => $request->boolean('is_published'),
         ]);
 
@@ -82,6 +86,8 @@ class MediaAssetController extends Controller
         $attributes = [
             'title' => $data['title'],
             'type' => $data['type'],
+            'category' => $data['category'] ?? null,
+            'description' => $data['description'] ?? null,
             'alt_text' => $data['alt_text'] ?? null,
             'is_published' => $request->boolean('is_published'),
         ];
@@ -89,11 +95,11 @@ class MediaAssetController extends Controller
         if ($request->hasFile('file')) {
             $file = $request->file('file');
             $path = $file->store('media', 'public');
-            if ($media->file_path) Storage::disk('public')->delete($media->file_path);
+            if ($media->path) Storage::disk('public')->delete($media->path);
             $attributes += [
-                'file_path' => $path,
-                'mime_type' => $file->getMimeType(),
-                'file_size' => $file->getSize(),
+                'path' => $path,
+                'mime_type' => (string) $file->getMimeType(),
+                'size_bytes' => (int) $file->getSize(),
             ];
         }
 
@@ -117,7 +123,7 @@ class MediaAssetController extends Controller
     {
         $title = $media->title;
         $wasPublished = (bool) $media->is_published;
-        if ($media->file_path) Storage::disk('public')->delete($media->file_path);
+        if ($media->path) Storage::disk('public')->delete($media->path);
         $media->delete();
 
         if ($wasPublished) {
@@ -140,6 +146,8 @@ class MediaAssetController extends Controller
             'title' => ['required', 'string', 'max:190'],
             'type' => ['required', Rule::in(['image', 'audio', 'video', 'document'])],
             'alt_text' => ['nullable', 'string', 'max:255'],
+            'category' => ['nullable', Rule::in(array_keys(MediaAsset::CATEGORIES))],
+            'description' => ['nullable', 'string', 'max:2000'],
             'is_published' => ['sometimes', 'boolean'],
         ]);
 

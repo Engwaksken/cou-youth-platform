@@ -34,10 +34,11 @@
         <h2>What</h2>
         @foreach([
             'events' => ['Events', 'New events, reminders and changes.', 'fa-ticket'],
-            'discipleship' => ['Courses & Bible study', 'New courses and nudges to keep going.', 'fa-book-open'],
+            'discipleship' => ['Courses & leadership', 'New courses, Bible study, and leadership academy updates.', 'fa-book-open'],
             'opportunities' => ['Opportunities', 'Ways to serve, lead and get involved.', 'fa-lightbulb'],
             'life_groups' => ['Life groups', 'News from the groups you belong to.', 'fa-people-group'],
             'donations' => ['Giving', 'Receipts and updates on what your giving supports.', 'fa-hand-holding-heart'],
+            'missions' => ['Missions', 'Mission team news and updates on stories you share.', 'fa-hands-praying'],
         ] as $field => [$label, $help, $icon])
             <label class="toggle-row">
                 <span class="toggle-icon" aria-hidden="true"><i class="fas {{ $icon }}"></i></span>

@@ -66,6 +66,17 @@
 
 @include('partials.active-search', ['route' => 'public.churches'])
 
+@php $near = $near ?? null; @endphp
+<div class="near-me">
+    @if($near)
+        <p class="near-status" role="status"><i class="fas fa-location-crosshairs" aria-hidden="true"></i> Showing churches nearest to you. <a href="{{ route('public.churches') }}">Show all</a></p>
+    @else
+        <button type="button" class="btn btn-primary" id="near-me-btn"><i class="fas fa-location-crosshairs" aria-hidden="true"></i> Churches near me</button>
+        <small class="muted">Uses your location once to sort the list. It isn't saved.</small>
+        <p class="muted near-error" id="near-me-error" role="alert" hidden></p>
+    @endif
+</div>
+
 
 <div class="grid church-grid">
     @forelse($items as $church)
@@ -107,6 +118,10 @@
             <h3>
                 {{ $churchName }}
             </h3>
+
+            @if(isset($church->distance_km))
+                <p class="church-distance"><i class="fas fa-route" aria-hidden="true"></i> About {{ $church->distance_km < 1 ? 'less than 1' : number_format($church->distance_km, $church->distance_km < 10 ? 1 : 0) }} km away</p>
+            @endif
 
             @if(
                 !empty($church->organisationUnit?->name)
@@ -253,6 +268,28 @@
     </section>
 @endif
 
+
+<script>
+(function () {
+    var btn = document.getElementById('near-me-btn');
+    if (!btn) return;
+    var err = document.getElementById('near-me-error');
+    function fail(message) { err.textContent = message; err.hidden = false; btn.disabled = false; }
+    btn.addEventListener('click', function () {
+        if (!('geolocation' in navigator)) { fail('Your browser cannot share your location. Try searching by name instead.'); return; }
+        btn.disabled = true;
+        navigator.geolocation.getCurrentPosition(function (pos) {
+            var url = new URL(window.location.href);
+            url.searchParams.set('lat', pos.coords.latitude.toFixed(2));
+            url.searchParams.set('lng', pos.coords.longitude.toFixed(2));
+            url.searchParams.delete('page');
+            window.location.assign(url.toString());
+        }, function () {
+            fail('We could not get your location. Check your browser permissions, or search by name instead.');
+        }, { enableHighAccuracy: false, timeout: 10000, maximumAge: 600000 });
+    });
+})();
+</script>
 
 <style>
     .slides-banner {
@@ -425,6 +462,7 @@
             width: 100%;
         }
     }
+.near-me{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 18px}.near-status{margin:0;font-weight:700}.near-error{width:100%;margin:0;color:#991b1b}.church-distance{font-weight:800;color:var(--primary);margin:4px 0}
 </style>
 
 @endsection

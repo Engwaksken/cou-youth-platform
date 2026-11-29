@@ -203,6 +203,7 @@ final class YouthEngagementController extends Controller
             'opportunities',
             'donations',
             'life_groups',
+            'missions',
         ];
 
         $data = [];

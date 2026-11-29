@@ -19,7 +19,8 @@ class NotificationController extends Controller
 
     public function index(Request $request)
     {
-        $base = PlatformNotification::query();
+        // Personal notifications (mission and academy updates to named members) aren't broadcasts.
+        $base = PlatformNotification::query()->where('audience', '!=', 'direct');
         $this->scope->scopeQuery($base, $request->user());
 
         $query = (clone $base)->with('organisationUnit')->latest();
@@ -95,6 +96,7 @@ class NotificationController extends Controller
             'age_category' => 'required|in:teen,youth,young_adult,all',
             'action_url' => ['nullable', 'string', 'max:255', 'regex:/^(\/|https:\/\/[^\s]+)$/'],
             'scheduled_at' => 'nullable|date',
+            'topic' => ['nullable', \Illuminate\Validation\Rule::in(array_keys(PlatformNotification::TOPICS))],
         ]);
     }
 

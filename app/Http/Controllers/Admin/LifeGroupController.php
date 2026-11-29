@@ -72,6 +72,7 @@ final class LifeGroupController extends Controller
             $group->organisation_unit_id,
             'all',
             $request->user()?->id,
+            'life_groups',
         );
 
         return back()->with('success', 'Life Group created successfully.');
@@ -93,6 +94,7 @@ final class LifeGroupController extends Controller
                 $lifeGroup->organisation_unit_id,
                 'all',
                 $request->user()?->id,
+                'life_groups',
             );
         }
 
@@ -111,6 +113,7 @@ final class LifeGroupController extends Controller
             $lifeGroup->organisation_unit_id,
             'all',
             $request->user()?->id,
+            'life_groups',
         );
 
         return back()->with('success', 'Life Group deactivated.');

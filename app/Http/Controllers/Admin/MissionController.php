@@ -10,6 +10,7 @@ use App\Models\MissionTeam;
 use App\Models\MissionTeamMember;
 use App\Models\MissionUpdate;
 use App\Services\Access\HierarchyScopeService;
+use App\Services\Notifications\PlatformUpdateNotificationService;
 use App\Support\MemberLookup;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -22,7 +23,10 @@ use Illuminate\View\View;
  */
 final class MissionController extends Controller
 {
-    public function __construct(private readonly HierarchyScopeService $scope) {}
+    public function __construct(
+        private readonly HierarchyScopeService $scope,
+        private readonly PlatformUpdateNotificationService $notifications,
+    ) {}
 
     public function index(Request $request): View
     {
@@ -115,10 +119,21 @@ final class MissionController extends Controller
             return back()->withErrors(['member' => $user->name.' cannot join a mission team until their parent or guardian confirms consent.']);
         }
 
-        MissionTeamMember::query()->updateOrCreate(
+        $membership = MissionTeamMember::query()->updateOrCreate(
             ['mission_team_id' => $team->id, 'user_id' => $user->id],
             ['role' => $data['role'], 'assigned_by' => $request->user()->id],
         );
+
+        if ($membership->wasRecentlyCreated) {
+            $this->notifications->notifyUsers(
+                [$user->id],
+                'You have joined '.$team->name,
+                'You are now part of this mission team. Open My missions for the team details and to share stories.',
+                route('youth.missions'),
+                'missions',
+                $request->user()->id,
+            );
+        }
 
         return back()->with('success', $user->name.' added to '.$team->name.'.');
     }
@@ -146,6 +161,20 @@ final class MissionController extends Controller
         $update->update($data + ['reviewed_by' => $request->user()->id, 'reviewed_at' => now()]);
 
         $label = $update->kind === 'story' ? 'Story' : 'Report';
+
+        if ($update->user_id) {
+            $approved = $data['status'] === 'approved';
+            $this->notifications->notifyUsers(
+                [$update->user_id],
+                $label.($approved ? ' approved: ' : ' returned: ').$update->title,
+                $approved
+                    ? ($update->kind === 'story' ? 'Your story is now on the team page. Thank you for sharing!' : 'Your coordinators have received your report. Thank you!')
+                    : 'A coordinator has returned this to you'.(! empty($data['review_notes']) ? ' with a note: '.$data['review_notes'] : '.'),
+                $approved && $update->kind === 'story' ? route('public.missions.show', $update->mission_team_id) : route('youth.missions'),
+                'missions',
+                $request->user()->id,
+            );
+        }
 
         return back()->with('success', $label.($data['status'] === 'approved' ? ' approved.' : ' returned to the team.'));
     }

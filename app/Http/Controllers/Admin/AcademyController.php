@@ -11,6 +11,7 @@ use App\Models\Course;
 use App\Models\Mentorship;
 use App\Services\Academy\AcademyProgress;
 use App\Services\Access\HierarchyScopeService;
+use App\Services\Notifications\PlatformUpdateNotificationService;
 use App\Support\MemberLookup;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -27,6 +28,7 @@ final class AcademyController extends Controller
     public function __construct(
         private readonly HierarchyScopeService $scope,
         private readonly AcademyProgress $progress,
+        private readonly PlatformUpdateNotificationService $notifications,
     ) {}
 
     public function index(Request $request): View
@@ -125,6 +127,15 @@ final class AcademyController extends Controller
                 'certificate_number' => sprintf('COU-LA-%s-%04d-%06d', now()->format('Y'), $certification->academy_track_id, $certification->user_id),
             ]);
 
+            $this->notifications->notifyUsers(
+                [$certification->user_id],
+                'You are certified: '.$certification->track->title,
+                'Congratulations! A leader has signed off your leadership certificate ('.$certification->certificate_number.').',
+                route('youth.academy'),
+                'discipleship',
+                $request->user()->id,
+            );
+
             return back()->with('success', $certification->user->name.' is now certified.');
         }
 
@@ -134,6 +145,15 @@ final class AcademyController extends Controller
             'signed_off_at' => now(),
             'notes' => $data['notes'] ?? null,
         ]);
+
+        $this->notifications->notifyUsers(
+            [$certification->user_id],
+            'Certificate request returned: '.($certification->track?->title ?? 'Leadership track'),
+            'A leader has looked at your request'.(! empty($data['notes']) ? ' and left a note: '.$data['notes'] : '.').' Open the academy to see what to do next.',
+            route('youth.academy'),
+            'discipleship',
+            $request->user()->id,
+        );
 
         return back()->with('success', 'Certification request returned with your note.');
     }
@@ -187,6 +207,9 @@ final class AcademyController extends Controller
             'status' => 'active',
             'assigned_by' => $request->user()->id,
         ]);
+
+        $this->notifications->notifyUsers([$mentor->id], 'New mentee: '.$mentee->name, 'You have been asked to mentor '.$mentee->name.'. Open Mentoring to see their goals.', route('youth.mentoring'), 'discipleship', $request->user()->id);
+        $this->notifications->notifyUsers([$mentee->id], 'Meet your mentor: '.$mentor->name, $mentor->name.' will be mentoring you. Open Mentoring to see your goals.', route('youth.mentoring'), 'discipleship', $request->user()->id);
 
         return back()->with('success', $mentor->name.' is now mentoring '.$mentee->name.'.');
     }

@@ -22,6 +22,7 @@ Route::middleware(['auth', 'phone.verified'])->group(function (): void {
 
     Route::get('/academy', [\App\Http\Controllers\AcademyPortalController::class, 'index'])->name('youth.academy');
     Route::post('/academy/{track}/certificate', [\App\Http\Controllers\AcademyPortalController::class, 'requestCertification'])->middleware('throttle:10,1')->name('youth.academy.certify');
+    Route::get('/academy/certificates/{certification}', [\App\Http\Controllers\AcademyPortalController::class, 'certificate'])->name('youth.academy.certificate');
     Route::get('/my-mentoring', [\App\Http\Controllers\AcademyPortalController::class, 'mentoring'])->name('youth.mentoring');
     Route::post('/my-mentoring/{mentorship}/checkins', [\App\Http\Controllers\AcademyPortalController::class, 'logCheckin'])->middleware('throttle:20,1')->name('youth.mentoring.checkins.store');
 

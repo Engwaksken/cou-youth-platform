@@ -68,10 +68,11 @@ final class ContentController extends Controller
             $this->updates->notifyYouth(
                 'New '.str_replace('_', ' ', $content->type).': '.$content->title,
                 $content->summary ?: 'New content has been published on the Church of Uganda Youth Platform.',
-                route('public.news'),
+                route('public.news.show', $content),
                 $content->organisation_unit_id,
                 $content->target_age_categories,
                 $request->user()->id,
+                $this->notificationTopic($content->type),
             );
         }
 
@@ -100,10 +101,11 @@ final class ContentController extends Controller
             $this->updates->notifyYouth(
                 'Updated '.str_replace('_', ' ', $content->type).': '.$content->title,
                 $content->summary ?: 'Published content has been updated. Open the platform to view the latest information.',
-                route('public.news'),
+                route('public.news.show', $content),
                 $content->organisation_unit_id,
                 $content->target_age_categories,
                 $request->user()->id,
+                $this->notificationTopic($content->type),
             );
         }
 
@@ -130,6 +132,17 @@ final class ContentController extends Controller
         $this->authoriseUnit($request, $content->organisation_unit_id);
         $content->delete();
         return back()->with('success', 'Content deleted.');
+    }
+
+    /** Which notification preference a content type falls under; null for general news. */
+    private function notificationTopic(?string $type): ?string
+    {
+        return match ($type) {
+            'devotion', 'bible_study', 'resource' => 'discipleship',
+            'opportunity', 'talent', 'youth_business' => 'opportunities',
+            'mission' => 'missions',
+            default => null,
+        };
     }
 
     private function authoriseUnit(Request $request, mixed $unitId): void

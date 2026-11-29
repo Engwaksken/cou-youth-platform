@@ -25,7 +25,6 @@
         .brand span{display:block;margin-top:5px;color:var(--muted);font-size:0.875rem}
         .heading{text-align:center;margin-bottom:22px}
         h1{margin:0;font-size:1.75rem;line-height:1.15}
-        .subtitle{color:var(--muted);margin:8px auto 0;line-height:1.55;max-width:21.25rem;text-align:center}
         .form-group{margin-bottom:17px}
         label{display:block;margin-bottom:7px;font-weight:700;color:#344054;font-size:0.875rem}
         input[type=email],input[type=password]{width:100%;min-height:50px;padding:12px 14px;border:1px solid var(--border);border-radius:10px;font-size:0.9375rem;color:var(--text);outline:none;transition:border-color .2s ease,box-shadow .2s ease}
@@ -61,7 +60,6 @@
 
             <div class="heading">
                 <h1 id="admin-login-title">Login</h1>
-                <div class="subtitle">For authorised Church of Uganda Youth Platform administrators.</div>
             </div>
 
             @if ($errors->any())

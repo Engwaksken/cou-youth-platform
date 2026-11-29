@@ -375,10 +375,16 @@ final class YouthPortalController extends Controller
         return view('youth.learning', compact('enrolments', 'availableCourses'));
     }
 
-    public function media(): View
+    public function media(Request $request): View
     {
+        $filters = [
+            'q' => trim((string) $request->query('q', '')),
+            'type' => array_key_exists((string) $request->query('type'), MediaAsset::TYPES) ? (string) $request->query('type') : '',
+            'category' => array_key_exists((string) $request->query('category'), MediaAsset::CATEGORIES) ? (string) $request->query('category') : '',
+        ];
+
         $media = Schema::hasTable('media_assets')
-            ? MediaAsset::query()->where('is_published', true)->latest()->paginate(12)
+            ? MediaAsset::query()->library($filters['q'], $filters['type'] ?: null, $filters['category'] ?: null)->latest()->paginate(12)->withQueryString()
             : new LengthAwarePaginator([], 0, 12, 1, ['path' => request()->url(), 'query' => request()->query()]);
 
         $services = Schema::hasTable('online_services')
@@ -390,7 +396,7 @@ final class YouthPortalController extends Controller
                 ->get()
             : collect();
 
-        return view('youth.media', compact('media', 'services'));
+        return view('youth.media', compact('media', 'services', 'filters'));
     }
 
     public function annualTheme(): View

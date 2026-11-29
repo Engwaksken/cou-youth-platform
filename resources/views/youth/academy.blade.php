@@ -43,6 +43,7 @@
         <div class="track-foot">
             @if($cert?->status === 'certified')
                 <p class="cert-ok"><i class="fas fa-award" aria-hidden="true"></i> Certified {{ $cert->signed_off_at?->format('j M Y') }} · Certificate {{ $cert->certificate_number }}</p>
+                <a class="btn" href="{{ route('youth.academy.certificate', $cert) }}"><i class="fas fa-print"></i> View &amp; print certificate</a>
             @elseif($cert?->status === 'awaiting_signoff')
                 <p class="muted"><i class="fas fa-hourglass-half" aria-hidden="true"></i> Waiting for a leader to sign off your certificate.</p>
             @elseif($p['complete'])

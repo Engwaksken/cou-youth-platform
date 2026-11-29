@@ -125,6 +125,7 @@ class DonationController extends Controller
                 null,
                 'all',
                 $request->user()?->id,
+                'donations',
             );
         }
 
@@ -161,6 +162,7 @@ class DonationController extends Controller
                 null,
                 'all',
                 $request->user()?->id,
+                'donations',
             );
         }
 
@@ -187,6 +189,7 @@ class DonationController extends Controller
                 null,
                 'all',
                 $request->user()?->id,
+                'donations',
             );
         }
 

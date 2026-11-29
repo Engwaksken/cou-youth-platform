@@ -85,6 +85,7 @@ final class CourseController extends Controller
                 $course->organisation_unit_id,
                 $course->age_category,
                 $request->user()?->id,
+                'discipleship',
             );
         }
 
@@ -112,6 +113,7 @@ final class CourseController extends Controller
                 $course->organisation_unit_id,
                 $course->age_category,
                 $request->user()?->id,
+                'discipleship',
             );
         }
 
@@ -140,6 +142,7 @@ final class CourseController extends Controller
                 $unitId,
                 $ageCategory,
                 $request->user()?->id,
+                'discipleship',
             );
         }
 
@@ -171,6 +174,7 @@ final class CourseController extends Controller
                 $course->organisation_unit_id,
                 $course->age_category,
                 $request->user()?->id,
+                'discipleship',
             );
         }
 

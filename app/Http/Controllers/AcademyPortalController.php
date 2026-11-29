@@ -62,6 +62,21 @@ final class AcademyPortalController extends Controller
         return back()->with('success', 'Well done! A leader will review your work and sign off your certificate.');
     }
 
+    /** Printable certificate, or a PDF with ?download=1. Only the certified member can open it. */
+    public function certificate(Request $request, AcademyCertification $certification): \Symfony\Component\HttpFoundation\Response
+    {
+        abort_unless($certification->user_id === $request->user()->id && $certification->status === 'certified', 404);
+        $certification->load(['user', 'signer', 'track.courses']);
+
+        if ($request->boolean('download')) {
+            $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('certificates.leadership', ['certification' => $certification, 'forPdf' => true])->setPaper('a4', 'landscape');
+
+            return $pdf->download($certification->certificate_number.'.pdf');
+        }
+
+        return response()->view('certificates.leadership', ['certification' => $certification]);
+    }
+
     public function mentoring(Request $request): View
     {
         $user = $request->user();

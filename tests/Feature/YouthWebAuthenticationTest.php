@@ -25,7 +25,7 @@ class YouthWebAuthenticationTest extends TestCase
         $this->get('/admin/login')
             ->assertOk()
             ->assertSee('Login')
-            ->assertSee('For authorised Church of Uganda Youth Platform administrators.')
+            ->assertDontSee('For authorised Church of Uganda Youth Platform administrators.')
             ->assertDontSee('Create youth account')
             ->assertDontSee('CMS Login');
     }

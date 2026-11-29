@@ -214,8 +214,34 @@ final class PublicSiteController extends Controller
                 ->orWhereHas('organisationUnit', fn ($unit) => $unit->where('name', 'like', "%{$search}%")));
         }
 
+        // "Near me": the browser sends rounded coordinates (about 1 km), used only to sort
+        // this page and never stored.
+        $near = null;
+        $lat = filter_var($request->query('lat'), FILTER_VALIDATE_FLOAT);
+        $lng = filter_var($request->query('lng'), FILTER_VALIDATE_FLOAT);
+        if ($lat !== false && $lng !== false && $lat >= -90 && $lat <= 90 && $lng >= -180 && $lng <= 180) {
+            $near = ['lat' => round($lat, 2), 'lng' => round($lng, 2)];
+            $scale = cos(deg2rad($near['lat']));
+            // Equirectangular approximation: accurate enough to rank nearby churches.
+            $query->whereNotNull('latitude')->whereNotNull('longitude')
+                ->orderByRaw(
+                    '((latitude - ?) * (latitude - ?)) + (((longitude - ?) * ?) * ((longitude - ?) * ?))',
+                    [$near['lat'], $near['lat'], $near['lng'], $scale, $near['lng'], $scale],
+                );
+        } else {
+            $query->latest();
+        }
+
+        $items = $query->paginate(12)->withQueryString();
+        if ($near !== null) {
+            $items->getCollection()->each(fn (ChurchLocation $church) => $church->setAttribute(
+                'distance_km',
+                $this->distanceKm($near['lat'], $near['lng'], (float) $church->latitude, (float) $church->longitude),
+            ));
+        }
+
         return view('public.churches', array_merge(
-            ['items' => $query->latest()->paginate(12)->withQueryString()],
+            ['items' => $items, 'near' => $near],
             $this->pageContent('churches'),
         ));
     }
@@ -367,6 +393,15 @@ final class PublicSiteController extends Controller
         });
 
         return back()->with('success', 'Registration successful.');
+    }
+
+    private function distanceKm(float $lat1, float $lng1, float $lat2, float $lng2): float
+    {
+        $dLat = deg2rad($lat2 - $lat1);
+        $dLng = deg2rad($lng2 - $lng1);
+        $a = sin($dLat / 2) ** 2 + cos(deg2rad($lat1)) * cos(deg2rad($lat2)) * sin($dLng / 2) ** 2;
+
+        return round(6371 * 2 * atan2(sqrt($a), sqrt(1 - $a)), 1);
     }
 
     /** @return array<string, \Closure> */
