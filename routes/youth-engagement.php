@@ -13,6 +13,13 @@ Route::middleware(['auth', 'phone.verified'])->group(function (): void {
     Route::get('/my-events', [YouthEngagementController::class, 'events'])->name('youth.events');
     Route::post('/my-events/{event}/register', [YouthEngagementController::class, 'registerEvent'])->middleware(['guardian.consent', 'throttle:event-registration'])->name('youth.events.register');
 
+    Route::get('/surveys', [\App\Http\Controllers\SurveyPortalController::class, 'index'])->name('youth.surveys');
+    Route::get('/surveys/{survey}', [\App\Http\Controllers\SurveyPortalController::class, 'show'])->name('youth.surveys.show');
+    Route::post('/surveys/{survey}', [\App\Http\Controllers\SurveyPortalController::class, 'submit'])->middleware(['guardian.consent', 'throttle:10,1'])->name('youth.surveys.submit');
+    // Feedback stays open to everyone signed in, including teens awaiting consent: it may carry a concern.
+    Route::get('/feedback', [\App\Http\Controllers\SurveyPortalController::class, 'feedback'])->name('youth.feedback');
+    Route::post('/feedback', [\App\Http\Controllers\SurveyPortalController::class, 'storeFeedback'])->middleware('throttle:5,1')->name('youth.feedback.store');
+
     Route::get('/academy', [\App\Http\Controllers\AcademyPortalController::class, 'index'])->name('youth.academy');
     Route::post('/academy/{track}/certificate', [\App\Http\Controllers\AcademyPortalController::class, 'requestCertification'])->middleware('throttle:10,1')->name('youth.academy.certify');
     Route::get('/my-mentoring', [\App\Http\Controllers\AcademyPortalController::class, 'mentoring'])->name('youth.mentoring');

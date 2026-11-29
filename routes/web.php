@@ -159,6 +159,12 @@ Route::middleware(['auth', 'cms.access', 'two-factor'])->prefix('admin')->name('
     Route::resource('content', ContentController::class)->except(['show', 'create', 'edit']);
     Route::resource('events', EventController::class)->except(['show', 'create', 'edit']);
     Route::put('events/{event}/registrations/{registration}/attendance', [EventController::class, 'updateAttendance'])->name('events.attendance.update');
+    Route::get('surveys', [\App\Http\Controllers\Admin\SurveyController::class, 'index'])->name('surveys.index');
+    Route::post('surveys', [\App\Http\Controllers\Admin\SurveyController::class, 'store'])->name('surveys.store');
+    Route::put('surveys/{survey}', [\App\Http\Controllers\Admin\SurveyController::class, 'update'])->name('surveys.update');
+    Route::get('surveys/{survey}/results', [\App\Http\Controllers\Admin\SurveyController::class, 'results'])->name('surveys.results');
+    Route::get('feedback', [\App\Http\Controllers\Admin\FeedbackController::class, 'index'])->name('feedback.index');
+    Route::put('feedback/{feedback}', [\App\Http\Controllers\Admin\FeedbackController::class, 'update'])->name('feedback.update');
     Route::get('academy', [\App\Http\Controllers\Admin\AcademyController::class, 'index'])->name('academy.index');
     Route::post('academy/tracks', [\App\Http\Controllers\Admin\AcademyController::class, 'storeTrack'])->name('academy.tracks.store');
     Route::put('academy/tracks/{track}', [\App\Http\Controllers\Admin\AcademyController::class, 'updateTrack'])->name('academy.tracks.update');

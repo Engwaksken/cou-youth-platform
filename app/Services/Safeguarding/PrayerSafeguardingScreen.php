@@ -12,23 +12,25 @@ namespace App\Services\Safeguarding;
 final class PrayerSafeguardingScreen
 {
     /** @var list<string> */
+    // Stems on purpose: "abus" catches abuse, abused, abusing and abusive. A false
+    // positive only costs a pastoral review, while a miss can cost far more.
     private const KEYWORDS = [
-        'abuse',
-        'abused',
-        'suicide',
-        'suicidal',
+        'abus',
+        'suicid',
         'kill myself',
         'end my life',
         'self harm',
         'self-harm',
         'hurt myself',
+        'hurting myself',
         'cutting myself',
-        'violence',
+        'violen',
         'beaten',
+        'beating me',
         'rape',
-        'raped',
         'molest',
         'defile',
+        'touched me',
     ];
 
     public function requiresReview(string ...$texts): bool

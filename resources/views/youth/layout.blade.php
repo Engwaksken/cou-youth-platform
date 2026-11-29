@@ -49,6 +49,8 @@
         'You' => [
             ['youth.profile', 'youth.profile*', 'fa-user', 'Profile'],
             ['youth.notifications', 'youth.notifications', 'fa-bell', 'Updates'],
+            ['youth.surveys', 'youth.surveys*', 'fa-square-poll-vertical', 'Surveys'],
+            ['youth.feedback', 'youth.feedback*', 'fa-comment-dots', 'Send feedback'],
             ['youth.notification-preferences', 'youth.notification-preferences*', 'fa-sliders', 'Settings'],
             ['account.security', 'account.security', 'fa-shield-halved', 'Security'],
             ['safeguarding.concerns.create', 'safeguarding.concerns.*', 'fa-hand', 'Report a concern'],
