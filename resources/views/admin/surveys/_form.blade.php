@@ -12,7 +12,7 @@
     <label>Audience<select name="audience_age_category">@foreach(\App\Models\Survey::AUDIENCES as $value => $label)<option value="{{ $value }}" @selected(($survey?->audience_age_category ?? 'all') === $value)>{{ $label }}</option>@endforeach</select></label>
     <label>Opens<input name="opens_at" type="datetime-local" value="{{ $dt($survey?->opens_at) }}"></label>
     <label>Closes<input name="closes_at" type="datetime-local" value="{{ $dt($survey?->closes_at) }}"></label>
-    <label>Church unit ID<input name="organisation_unit_id" type="number" value="{{ $survey?->organisation_unit_id }}" placeholder="Blank for all church"></label>
+    <x-admin.unit-select :selected="$survey?->organisation_unit_id" />
     <label class="checkbox"><input type="hidden" name="is_anonymous" value="0"><input type="checkbox" name="is_anonymous" value="1" @checked($survey ? $survey->is_anonymous : true) @disabled($locked)> Anonymous (answers not linked to names)</label>
     @if($locked)<input type="hidden" name="is_anonymous" value="{{ $survey->is_anonymous ? 1 : 0 }}">@endif
 </div>

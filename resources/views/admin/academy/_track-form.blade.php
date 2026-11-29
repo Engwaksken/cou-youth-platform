@@ -3,7 +3,7 @@
 <div class="form-grid">
     <label>Title<input name="title" value="{{ $track?->title }}" required maxlength="180" placeholder="e.g. Servant Leadership Foundations"></label>
     <label>Level<select name="level">@foreach(\App\Models\AcademyTrack::LEVELS as $value => $label)<option value="{{ $value }}" @selected(($track?->level ?? 'foundation') === $value)>{{ $label }}</option>@endforeach</select></label>
-    <label>Church unit ID<input name="organisation_unit_id" type="number" value="{{ $track?->organisation_unit_id }}" placeholder="Blank for all church"></label>
+    <x-admin.unit-select :selected="$track?->organisation_unit_id" />
     <label class="checkbox"><input type="hidden" name="is_published" value="0"><input type="checkbox" name="is_published" value="1" @checked($track?->is_published)> Published to youth</label>
     <label class="span-2">Description<textarea name="description" rows="3" maxlength="5000">{{ $track?->description }}</textarea></label>
     <div class="span-2">

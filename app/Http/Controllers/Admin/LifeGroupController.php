@@ -24,7 +24,7 @@ final class LifeGroupController extends Controller
         $base = LifeGroup::query();
         $this->scope->scopeQuery($base, $request->user());
 
-        $query = (clone $base)->with('organisationUnit')->withCount('members');
+        $query = (clone $base)->with(['organisationUnit', 'leader'])->withCount('members');
         $search = trim((string) $request->query('q', ''));
         $status = (string) $request->query('status', 'active');
 

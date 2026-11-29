@@ -107,7 +107,7 @@
         <div class="form-grid">
             <label class="span-2">Mentor (email or phone)<input name="mentor" value="{{ old('mentor') }}" required maxlength="254"></label>
             <label class="span-2">Mentee (email or phone)<input name="mentee" value="{{ old('mentee') }}" required maxlength="254"></label>
-            <label>Church unit ID<input name="organisation_unit_id" type="number" value="{{ old('organisation_unit_id') }}" placeholder="Blank for all church"></label>
+            <x-admin.unit-select :selected="old('organisation_unit_id')" />
             <label>Start date<input name="started_on" type="date" value="{{ old('started_on', now()->toDateString()) }}"></label>
             <label class="span-2">Track (optional)<select name="academy_track_id"><option value="">None</option>@foreach($tracks as $track)<option value="{{ $track->id }}">{{ $track->title }}</option>@endforeach</select></label>
             <label class="span-2">Goals<textarea name="goals" rows="3" maxlength="3000">{{ old('goals') }}</textarea></label>

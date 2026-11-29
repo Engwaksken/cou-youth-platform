@@ -11,7 +11,7 @@
     <label>Start date/time<input name="starts_at" type="datetime-local" value="{{ $dt($event?->starts_at) }}" required></label>
     <label>End date/time<input name="ends_at" type="datetime-local" value="{{ $dt($event?->ends_at) }}"></label>
     <label>Status<select name="status">@foreach(['draft','published','cancelled','completed'] as $status)<option value="{{ $status }}" @selected(($event?->status ?? 'draft') === $status)>{{ ucfirst($status) }}</option>@endforeach</select></label>
-    <label>Church unit ID<input name="organisation_unit_id" type="number" value="{{ $event?->organisation_unit_id }}" placeholder="Blank for all church"></label>
+    <x-admin.unit-select :selected="$event?->organisation_unit_id" />
     <label>Theme<input name="theme" value="{{ $event?->theme }}" maxlength="200" placeholder="e.g. Rooted in Faith"></label>
     <label>Speaker<input name="speaker" value="{{ $event?->speaker }}" maxlength="160" placeholder="e.g. John Doe"></label>
     <label>Organizer<input name="organizer" value="{{ $event?->organizer }}" maxlength="160" placeholder="e.g. Youth Ministry"></label>

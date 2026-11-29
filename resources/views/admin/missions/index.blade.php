@@ -40,7 +40,7 @@
             <tbody>
             @forelse($teams as $team)
                 <tr>
-                    <td><strong>{{ $team->name }}</strong><small>{{ $team->location ?: 'Location to be confirmed' }}@if($team->event) · {{ $team->event->title }}@endif</small></td>
+                    <td><strong>{{ $team->name }}</strong><small>{{ $team->location ?: 'Location to be confirmed' }}@if($team->event) · {{ $team->event->title }}@endif @if($team->coordinator) · Coordinator: {{ $team->coordinator->name }}@endif</small></td>
                     <td>{{ $team->starts_on?->format('d M Y') ?: '—' }}@if($team->ends_on)<small>to {{ $team->ends_on->format('d M Y') }}</small>@endif</td>
                     <td>{{ $team->organisationUnit?->name ?: 'All Church' }}</td>
                     <td>{{ $team->members_count }}</td>
