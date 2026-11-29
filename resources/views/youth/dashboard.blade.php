@@ -171,6 +171,15 @@
         </section>
         @endif
 
+        @if($dailyDevotion)
+        <section class="card panel devotion-panel" aria-labelledby="devotion-title" style="order:3">
+            <p class="verse-tag" id="devotion-title"><i class="fas fa-sun" aria-hidden="true"></i> Daily devotion</p>
+            <h2>{{ $dailyDevotion->title }}</h2>
+            @if($dailyDevotion->summary)<p>{{ $dailyDevotion->summary }}</p>@else<p>{{ Str::limit(strip_tags($dailyDevotion->body), 150) }}</p>@endif
+            <a class="btn btn-sm" href="{{ route('public.news') }}">Read devotion <i class="fas fa-arrow-right"></i></a>
+        </section>
+        @endif
+
         {{-- Updates --}}
         <section class="card panel" data-collapsible="team" style="order:5">
             <div class="panel-head">
@@ -228,6 +237,14 @@
             <span class="theme-year">{{ $currentTheme->year }} theme</span>
             <strong>{{ $currentTheme->theme }}</strong>
             @if(!empty($currentTheme->scripture_reference))<small><i class="fas fa-book-bible" aria-hidden="true"></i> {{ $currentTheme->scripture_reference }}</small>@endif
+        </a>
+        @endif
+        @if($featuredOpportunity)
+        <a class="card panel opportunity-link" href="{{ route('public.news') }}" style="order:8">
+            <span class="theme-year"><i class="fas fa-wand-magic-sparkles"></i> Featured opportunity</span>
+            <strong>{{ $featuredOpportunity->title }}</strong>
+            @if($featuredOpportunity->summary)<small>{{ Str::limit($featuredOpportunity->summary, 120) }}</small>@endif
+            <span class="opportunity-cta">Explore opportunity <i class="fas fa-arrow-right"></i></span>
         </a>
         @endif
     </div>
@@ -326,6 +343,8 @@ body .btn.btn-sm{min-height:34px!important;padding:5px 14px;font-size:.84rem}
 .verse cite{display:block;margin-top:8px;font-style:normal;font-weight:800;font-size:.88rem;color:var(--sun)}
 .verse cite small{font-weight:600;color:rgba(255,255,255,.65);margin-left:4px}
 .verse-actions{display:flex;gap:8px}
+.devotion-panel h2{font-size:1.08rem;margin:10px 0 5px}.devotion-panel>p:not(.verse-tag){color:var(--ink-soft);margin:0 0 12px}.devotion-panel .btn{align-self:flex-start}
+.opportunity-link{display:flex;flex-direction:column;gap:7px;background:var(--leaf-soft)!important}.opportunity-link strong{font-size:1.02rem}.opportunity-link small{color:var(--ink-soft)}.opportunity-cta{font-weight:800;color:var(--primary);font-size:.85rem}
 body .verse .btn{background:#fff;border-color:#fff;color:var(--ink)}
 body .verse .btn:hover,body .verse .btn:focus-visible{background:var(--sun);border-color:var(--sun);color:var(--ink)}
 body .verse .btn.btn-ghost{background:transparent;border-color:rgba(255,255,255,.45);color:#fff}

@@ -8,6 +8,7 @@
     $cards = $cards ?? collect();
     $verse = app(\App\Services\Engagement\DailyEngagementService::class)->verseOfTheDay();
     $nextEvent = $upcomingEvents->first();
+    $dailyDevotion = $latestNews->firstWhere('type', 'devotion');
 @endphp
 
 <section class="home-hero">
@@ -55,6 +56,14 @@
     </div>
 </section>
 
+@if($dailyDevotion)
+<section class="home-devotion" aria-labelledby="home-devotion-title">
+    <div class="home-devotion-icon"><i class="fas fa-book-bible" aria-hidden="true"></i></div>
+    <div><span>Take a moment with God</span><h2 id="home-devotion-title">{{ $dailyDevotion->title }}</h2><p>{{ $dailyDevotion->summary ?: \Illuminate\Support\Str::limit(strip_tags($dailyDevotion->body ?? ''), 180) }}</p></div>
+    <a class="btn" href="{{ route('public.news') }}">Read devotion <i class="fas fa-arrow-right"></i></a>
+</section>
+@endif
+
 @if($slides->isNotEmpty())
 <section class="slides-banner" aria-label="Featured highlights">
     @foreach($slides as $slide)
@@ -94,6 +103,12 @@
             <h3>@pageText('home.path_churches_title')</h3>
             <p>@pageText('home.path_churches_body')</p>
             <span class="path-go">@pageText('home.path_churches_link') <i class="fas fa-arrow-right"></i></span>
+        </a>
+        <a class="path p-sky" href="{{ route('public.prayer') }}">
+            <span class="path-icon"><i class="fas fa-hands-praying"></i></span>
+            <h3>Prayer &amp; support</h3>
+            <p>Share a prayer request or find pastoral support in a safe space.</p>
+            <span class="path-go">Find support <i class="fas fa-arrow-right"></i></span>
         </a>
     </div>
 </section>
@@ -189,6 +204,9 @@ body .btn.btn-lg{min-height:46px;padding:10px 20px;font-size:.98rem}
 .hero-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:26px}
 .proof{display:flex;gap:8px 22px;flex-wrap:wrap;margin:26px 0 0;color:var(--muted);font-weight:600}
 .proof b{font-family:var(--font-display);font-size:1.25rem;color:var(--ink);margin-right:3px}
+.home-devotion{display:flex;align-items:center;gap:16px;margin-top:28px;padding:18px 22px;border:var(--bw) solid var(--edge);border-radius:var(--r-card);background:var(--leaf-soft)}
+.home-devotion-icon{width:46px;height:46px;flex:0 0 46px;display:grid;place-items:center;border-radius:14px;background:#fff;color:var(--primary);font-size:1.2rem}
+.home-devotion>div:nth-child(2){flex:1;min-width:0}.home-devotion span{font-weight:800;color:var(--primary);font-size:.8rem}.home-devotion h2{margin:2px 0;font-size:1.08rem}.home-devotion p{margin:0;color:var(--ink-soft)}
 
 .collage{position:relative;min-height:340px}
 .sticker{position:absolute;background:#fff;border:var(--bw) solid var(--edge);border-radius:22px;box-shadow:var(--pop)}
@@ -223,6 +241,7 @@ body .btn.btn-lg{min-height:46px;padding:10px 20px;font-size:.98rem}
 .path-icon{width:42px;height:42px;border-radius:13px;display:grid;place-items:center;background:#fff;border:var(--bw) solid var(--edge);font-size:1.25rem;color:var(--ink)}
 .path-go{margin-top:auto;font-weight:800}
 .p-sun{background:var(--sun-soft)}.p-leaf{background:var(--leaf-soft)}.p-coral{background:var(--coral-soft)}
+.p-sky{background:var(--sky-soft)}
 
 .annual-theme{display:grid;grid-template-columns:minmax(0,.8fr) minmax(0,1.2fr);margin-top:40px;border-radius:var(--r-card);overflow:hidden;background:var(--ink);color:#fff}
 .annual-theme:not(:has(.annual-theme-media)){grid-template-columns:1fr}
@@ -258,6 +277,7 @@ body .btn.join-btn:hover{background:#000;color:#fff}
     .annual-theme{grid-template-columns:1fr}.annual-theme-media img{max-height:260px;min-height:0}
 }
 @media(max-width:640px){
+    .home-devotion{align-items:flex-start;flex-wrap:wrap}.home-devotion .btn{margin-left:62px}
     .collage{min-height:330px}
     .s-verse{left:0;right:4%;padding:18px}.s-verse p{font-size:1.1rem}
     .hero-actions .btn{flex:1 1 100%}

@@ -6,6 +6,7 @@ namespace App\Http\Controllers;
 
 use App\Models\Course;
 use App\Models\CourseEnrolment;
+use App\Models\Content;
 use App\Models\Event;
 use App\Models\EventRegistration;
 use App\Models\GuardianConsent;
@@ -16,6 +17,7 @@ use App\Models\MediaAsset;
 use App\Models\PlatformNotificationReceipt;
 use App\Models\YouthProfile;
 use App\Support\ChurchOfUgandaDioceses;
+use App\Support\UserProfilePhoto;
 use App\Services\Engagement\DailyEngagementService;
 use App\Services\Safeguarding\AgeCategoryService;
 use Illuminate\Http\RedirectResponse;
@@ -89,6 +91,13 @@ final class YouthPortalController extends Controller
             ->limit(4)
             ->get();
 
+        $dailyDevotion = Schema::hasTable('contents')
+            ? Content::query()->where('status', 'published')->where('type', 'devotion')->latest('published_at')->first()
+            : null;
+        $featuredOpportunity = Schema::hasTable('contents')
+            ? Content::query()->where('status', 'published')->where('type', 'opportunity')->latest('published_at')->first()
+            : null;
+
         $currentTheme = Schema::hasTable('annual_themes')
             ? DB::table('annual_themes')
                 ->where('is_published', true)
@@ -110,6 +119,8 @@ final class YouthPortalController extends Controller
             'registeredEventIds' => $registeredEventIds,
             'services' => $services,
             'notifications' => $notifications,
+            'dailyDevotion' => $dailyDevotion,
+            'featuredOpportunity' => $featuredOpportunity,
             'currentTheme' => $currentTheme,
             'greeting' => $daily->greeting(),
             'streak' => $daily->streak($user),
@@ -164,6 +175,7 @@ final class YouthPortalController extends Controller
             'skills' => ['nullable', 'string', 'max:2000'],
             'ministry_interests' => ['nullable', 'string', 'max:2000'],
             'profile_public' => ['sometimes', 'boolean'],
+            ...UserProfilePhoto::rules(),
         ], [], ['diocese_id' => 'diocese']);
 
         try {
@@ -195,6 +207,8 @@ final class YouthPortalController extends Controller
             ['user_id' => $request->user()->id],
             $data,
         );
+
+        UserProfilePhoto::updateUser($request->user(), array_intersect_key($data, array_flip(['photo', 'remove_photo'])));
 
         return back()->with('success', 'Your youth profile has been updated.');
     }

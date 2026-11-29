@@ -5,16 +5,17 @@
     $ageLabels = ['teen' => 'Teens', 'youth' => 'Youth', 'young_adult' => 'Young adults'];
     $initials = \Illuminate\Support\Str::of(auth()->user()->name)->trim()->explode(' ')->filter()->take(2)
         ->map(fn ($part) => mb_strtoupper(mb_substr($part, 0, 1)))->implode('');
+    $photoUrl = auth()->user()->photoUrl();
     // Open the tab that has a problem after a failed save.
     $tabErrors = [
-        'basics' => $errors->hasAny(['date_of_birth', 'diocese_id', 'organisation_unit_id', 'school_institution']),
+        'basics' => $errors->hasAny(['date_of_birth', 'diocese_id', 'organisation_unit_id', 'school_institution', 'photo', 'remove_photo']),
         'interests' => $errors->hasAny(['interests', 'talents', 'skills', 'ministry_interests']),
         'privacy' => $errors->has('profile_public'),
     ];
     $openTab = array_key_first(array_filter($tabErrors)) ?? 'basics';
 @endphp
 <section class="profile-hero">
-    <span class="big-avatar" aria-hidden="true">@if($initials){{ $initials }}@else<i class="fas fa-user"></i>@endif</span>
+    <span class="big-avatar" aria-hidden="true">@if($photoUrl)<img src="{{ $photoUrl }}" alt="">@elseif($initials){{ $initials }}@else<i class="fas fa-user"></i>@endif</span>
     <div>
         <h1>All about <span class="scribble">you</span></h1>
         <p>{{ auth()->user()->name }}@if($profile?->age_category), {{ $ageLabels[$profile->age_category] ?? ucfirst(str_replace('_', ' ', $profile->age_category)) }}@endif @if($profile?->organisationUnit), {{ $profile->organisationUnit->name }}@endif @if($profile?->diocese), {{ $profile->diocese->name }}@endif</p>
@@ -25,7 +26,7 @@
     <div class="form-errors" role="alert"><strong>A couple of things to fix:</strong><ul>@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>
 @endif
 
-<form class="profile-form" method="POST" action="{{ route('youth.profile.update') }}">
+<form class="profile-form" method="POST" action="{{ route('youth.profile.update') }}" enctype="multipart/form-data">
     @csrf @method('PUT')
 
     <div data-tabset>
@@ -41,6 +42,11 @@
     <section class="card form-block tabset-panel" role="tabpanel" id="profile-basics" aria-labelledby="profile-tab-basics">
         <h2>The basics</h2>
         <div class="form-grid">
+            <label class="span-2">Profile photograph <span class="optional">(optional)</span>
+                <input type="file" name="photo" accept="image/jpeg,image/png,image/webp">
+                <small>JPG, PNG or WebP, up to 2 MB. Your photo is only shown where your profile is visible.</small>
+                @if($photoUrl)<span class="remove-photo"><input type="checkbox" name="remove_photo" value="1"> Remove my current photo</span>@endif
+            </label>
             <label>Birthday
                 <input type="date" name="date_of_birth" value="{{ old('date_of_birth', optional($profile?->date_of_birth)->format('Y-m-d')) }}" required>
                 <small>We use this to show you the right age group. It's never shown publicly.</small>
@@ -100,6 +106,8 @@
 <style>
 .profile-hero{display:flex;align-items:center;gap:16px;margin:2px 0 18px}
 .big-avatar{width:60px;height:60px;flex:0 0 60px;border-radius:20px;display:grid;place-items:center;background:var(--sun);border:var(--bw) solid var(--edge);font-family:var(--font-display);font-size:1.4rem;font-weight:800;color:var(--ink);transform:rotate(calc(-5deg * var(--tilt)));box-shadow:var(--pop)}
+.big-avatar img{width:100%;height:100%;object-fit:cover;border-radius:inherit}
+.optional{font-size:.82rem;color:var(--muted);font-weight:500}.remove-photo{display:flex;flex-direction:row!important;align-items:center;gap:8px;font-size:.85rem}.remove-photo input{width:auto}
 .profile-hero h1{font-size:clamp(1.6rem,3.6vw,2.3rem);margin:0 0 4px;letter-spacing:-.035em;line-height:1.05}
 .profile-hero p{margin:0;color:var(--ink-soft);font-weight:600}
 .profile-form{max-width:52rem;display:grid;gap:18px}
