@@ -45,6 +45,7 @@ final class EnsureCmsModuleAccess
         'admin.organisation-units.*',
         'admin.content.*',
         'admin.events.*',
+        'admin.missions.*',
         'admin.life-groups.*',
         'admin.courses.*',
         'admin.quizzes.*',
@@ -80,6 +81,7 @@ final class EnsureCmsModuleAccess
         'events_manager' => [
             'admin.dashboard',
             'admin.events.*',
+            'admin.missions.*',
         ],
         'safeguarding_officer' => [
             'admin.dashboard',

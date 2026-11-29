@@ -35,6 +35,7 @@
         ],
         'Together' => [
             ['youth.events', 'youth.events*', 'fa-ticket', 'My events'],
+            ['youth.missions', 'youth.missions*', 'fa-hands-praying', 'My missions'],
             ['youth.calendar', 'youth.calendar', 'fa-calendar-days', 'Calendar'],
             ['youth.life-groups', 'youth.life-groups*', 'fa-people-group', 'Life groups'],
             ['public.prayer', 'public.prayer*', 'fa-hands-praying', 'Prayer'],

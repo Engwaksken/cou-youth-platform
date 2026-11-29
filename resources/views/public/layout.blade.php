@@ -95,7 +95,7 @@ body>.container{flex:1}
 </a>
 <button class="mobile-menu-toggle" id="mobileMenuToggle" type="button" aria-label="Open navigation menu" aria-controls="mainNav" aria-expanded="false"><i class="fas fa-bars" aria-hidden="true"></i></button>
 <div class="nav-links">
-@foreach([['public.news','public.news*','Stories'],['public.events','public.events*','Events'],['public.courses','public.courses*','Courses'],['public.life-groups','public.life-groups*','Life groups'],['public.churches','public.churches*','Find a church'],['public.donate','public.donate*','Give'],['public.about','public.about','About']] as [$navRoute, $navPattern, $navLabel])<a href="{{ route($navRoute) }}" @if(request()->routeIs($navPattern)) aria-current="page" @endif>{{ $navLabel }}</a>@endforeach
+@foreach([['public.news','public.news*','Stories'],['public.events','public.events*','Events'],['public.missions','public.missions*','Missions'],['public.courses','public.courses*','Courses'],['public.life-groups','public.life-groups*','Life groups'],['public.churches','public.churches*','Find a church'],['public.donate','public.donate*','Give'],['public.about','public.about','About']] as [$navRoute, $navPattern, $navLabel])<a href="{{ route($navRoute) }}" @if(request()->routeIs($navPattern)) aria-current="page" @endif>{{ $navLabel }}</a>@endforeach
 </div>
 @include('partials.header-search')
 <div class="auth-actions">@auth<a class="btn btn-sun" href="{{ route('youth.dashboard') }}"><i class="fas fa-house"></i> My space</a><form method="post" action="{{ route('logout') }}">@csrf<button class="btn btn-ghost" type="submit">Log out</button></form>@else<a class="btn btn-ghost" href="{{ route('login') }}">Log in</a><a class="btn btn-sun" href="{{ route('register') }}">Join free</a>@endauth</div>

@@ -45,6 +45,8 @@ Route::get('/news', [PublicSiteController::class, 'news'])->name('public.news');
 Route::get('/news/{content:slug}', [PublicSiteController::class, 'newsShow'])->name('public.news.show');
 Route::get('/events', [PublicSiteController::class, 'events'])->name('public.events');
 Route::get('/events/{event}', [PublicSiteController::class, 'eventShow'])->name('public.events.show');
+Route::get('/missions', [\App\Http\Controllers\MissionPortalController::class, 'index'])->name('public.missions');
+Route::get('/missions/{team}', [\App\Http\Controllers\MissionPortalController::class, 'show'])->whereNumber('team')->name('public.missions.show');
 Route::get('/courses', [PublicSiteController::class, 'courses'])->name('public.courses');
 Route::get('/courses/{course}', [PublicSiteController::class, 'courseShow'])->name('public.courses.show');
 Route::get('/life-groups', [PublicSiteController::class, 'lifeGroups'])->name('public.life-groups');
@@ -157,6 +159,12 @@ Route::middleware(['auth', 'cms.access', 'two-factor'])->prefix('admin')->name('
     Route::resource('content', ContentController::class)->except(['show', 'create', 'edit']);
     Route::resource('events', EventController::class)->except(['show', 'create', 'edit']);
     Route::put('events/{event}/registrations/{registration}/attendance', [EventController::class, 'updateAttendance'])->name('events.attendance.update');
+    Route::get('missions', [\App\Http\Controllers\Admin\MissionController::class, 'index'])->name('missions.index');
+    Route::post('missions/teams', [\App\Http\Controllers\Admin\MissionController::class, 'store'])->name('missions.teams.store');
+    Route::put('missions/teams/{team}', [\App\Http\Controllers\Admin\MissionController::class, 'update'])->name('missions.teams.update');
+    Route::post('missions/teams/{team}/members', [\App\Http\Controllers\Admin\MissionController::class, 'addMember'])->name('missions.members.store');
+    Route::delete('missions/teams/{team}/members/{member}', [\App\Http\Controllers\Admin\MissionController::class, 'removeMember'])->name('missions.members.destroy');
+    Route::put('missions/updates/{update}/review', [\App\Http\Controllers\Admin\MissionController::class, 'review'])->name('missions.updates.review');
     Route::resource('life-groups', LifeGroupController::class)->except(['show', 'create', 'edit']);
     Route::resource('courses', CourseController::class)->except(['show', 'create', 'edit']);
 
