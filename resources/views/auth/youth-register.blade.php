@@ -63,9 +63,10 @@
                         </div>
 
                         <div class="form-field">
-                            <label for="phone">Mobile number</label>
-                            <input id="phone" class="field" type="tel" name="phone" value="{{ old('phone') }}" placeholder="e.g. 0772 123456" @if(config('cou_auth.require_phone_verification')) required @endif autocomplete="tel">
-                            <small>We will text you a 6-digit code to verify it.</small>
+                            @php($phoneOnly = config('cou_auth.require_phone_verification') && (array) config('cou_auth.verification.channels') === ['phone'])
+                            <label for="phone">Mobile number @unless($phoneOnly)<span style="font-weight:400;opacity:.7">(optional)</span>@endunless</label>
+                            <input id="phone" class="field" type="tel" name="phone" value="{{ old('phone') }}" placeholder="e.g. 0772 123456" @if($phoneOnly) required @endif autocomplete="tel">
+                            <small>{{ config('cou_auth.verification.default_channel') === 'phone' || $phoneOnly ? 'We will text you a 6-digit code to verify it.' : "We'll email you a code to verify your account. You can verify this number later too." }}</small>
                         </div>
 
                         <div class="form-field">

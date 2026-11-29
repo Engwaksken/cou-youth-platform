@@ -15,24 +15,20 @@ use Illuminate\Validation\Rules\Password;
 
 class AuthRecoveryController extends Controller
 {
-    public function requestEmailVerification(Request $request, VerificationService $verification)
+    public function requestEmailVerification(Request $request, \App\Services\Auth\EmailVerification $emails)
     {
-        $verification->issue($request->user(), 'email_verification');
+        abort_unless(in_array('email', (array) config('cou_auth.verification.channels', ['email', 'phone']), true), 404);
+        $emails->send($request->user());
 
         return response()->json(['message' => 'Verification code sent.']);
     }
 
-    public function verifyEmail(Request $request, VerificationService $verification)
+    public function verifyEmail(Request $request, \App\Services\Auth\EmailVerification $emails)
     {
         $data = $request->validate(['code' => ['required', 'digits:6']]);
-        $user = $request->user();
-        $verification->verify($user, 'email_verification', $data['code']);
+        $emails->confirm($request->user(), $data['code']);
 
-        if (method_exists($user, 'markEmailAsVerified')) {
-            $user->markEmailAsVerified();
-        }
-
-        return response()->json(['message' => 'Email verified successfully.']);
+        return response()->json(['message' => 'Email verified successfully.', 'verified' => true]);
     }
 
     public function requestPasswordReset(Request $request, VerificationService $verification)

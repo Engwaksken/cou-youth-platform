@@ -108,7 +108,10 @@ class RegistrationController extends Controller
         $followUp = app(RegistrationFollowUp::class)->run($result['user'], $phone);
         $result['verification'] = [
             'phone_verification_required' => (bool) config('cou_auth.require_phone_verification'),
+            'verification_required' => (bool) config('cou_auth.require_phone_verification'),
+            'code_channel' => $followUp['code_channel'],
             'phone_code_sent' => $followUp['phone_code_sent'],
+            'email_code_sent' => $followUp['email_code_sent'],
             'guardian_sms_sent' => $followUp['guardian_sms_sent'],
         ];
 

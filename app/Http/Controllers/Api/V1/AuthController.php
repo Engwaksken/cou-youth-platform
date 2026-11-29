@@ -90,6 +90,8 @@ class AuthController extends Controller
                 'name' => $user->name,
                 'email' => $user->email,
                 'phone_verified' => $user->hasVerifiedPhone(),
+                'email_verified' => $user->hasVerifiedEmailAddress(),
+                'verified' => $user->hasVerifiedContact(),
             ],
         ];
     }
@@ -195,7 +197,11 @@ class AuthController extends Controller
             'youth_profile' => $profile,
             'verification' => [
                 'phone_verified' => $request->user()->hasVerifiedPhone(),
+                'email_verified' => $request->user()->hasVerifiedEmailAddress(),
+                'verified' => $request->user()->hasVerifiedContact(),
                 'phone_verification_required' => (bool) config('cou_auth.require_phone_verification'),
+                'verification_channels' => config('cou_auth.verification.channels'),
+                'default_channel' => config('cou_auth.verification.default_channel'),
                 'biometric_devices' => $request->user()->deviceCredentials()->count(),
             ],
             'safeguarding' => [

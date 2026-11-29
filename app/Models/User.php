@@ -107,6 +107,17 @@ class User extends Authenticatable implements PasskeyUser
         return $this->phone_verified_at !== null && filled($this->phone);
     }
 
+    public function hasVerifiedEmailAddress(): bool
+    {
+        return $this->email_verified_at !== null && filled($this->email);
+    }
+
+    /** A member is verified once they confirm either their email address or their mobile number. */
+    public function hasVerifiedContact(): bool
+    {
+        return $this->hasVerifiedEmailAddress() || $this->hasVerifiedPhone();
+    }
+
     /**
      * Teens (12-17) need an approved guardian consent before they can join
      * groups, register for events, post prayer requests or make payments.

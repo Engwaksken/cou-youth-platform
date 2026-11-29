@@ -54,7 +54,7 @@ final class VerificationService
      */
     public function issueSms(User $user, string $purpose, string $phone, ?int $minutes = null, ?Closure $message = null): void
     {
-        $this->guardAgainstFlooding($user, $purpose);
+        $this->ensureCanSend($user, $purpose);
 
         $minutes ??= (int) config('cou_auth.otp.sms_minutes', 5);
         $code = $this->createCode($user, $purpose, 'sms', $phone, $minutes);
@@ -125,7 +125,8 @@ final class VerificationService
         return max(0, $wait - $elapsed);
     }
 
-    private function guardAgainstFlooding(User $user, string $purpose): void
+    /** Throws when a code for this purpose was sent too recently or too often this hour. */
+    public function ensureCanSend(User $user, string $purpose): void
     {
         $wait = $this->secondsUntilResend($user, $purpose);
         if ($wait > 0) {

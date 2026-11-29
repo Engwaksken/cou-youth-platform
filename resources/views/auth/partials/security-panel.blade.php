@@ -41,6 +41,22 @@
         </form>
     </section>
 
+    <section class="sec-card" aria-labelledby="sec-email">
+        <h2 id="sec-email"><i class="fas fa-envelope" aria-hidden="true"></i> Email address</h2>
+        <p>Verifying your email or your mobile number unlocks the full portal. Codes are sent here when you have no verified number.</p>
+        <div class="sec-item">
+            <div>
+                <strong>{{ \App\Http\Controllers\Auth\AccountVerificationController::maskEmail((string) $user->email) }}</strong>
+                @if($user->hasVerifiedEmailAddress())
+                    <span class="sec-badge ok"><i class="fas fa-circle-check" aria-hidden="true"></i> Verified {{ $user->email_verified_at->format('d M Y') }}</span>
+                @else
+                    <span class="sec-badge warn"><i class="fas fa-triangle-exclamation" aria-hidden="true"></i> Not verified</span>
+                @endif
+            </div>
+            @unless($user->hasVerifiedEmailAddress())<a class="btn btn-light" href="{{ route('verify.show', ['method' => 'email']) }}">Verify email</a>@endunless
+        </div>
+    </section>
+
     <section class="sec-card" aria-labelledby="sec-phone">
         <h2 id="sec-phone"><i class="fas fa-mobile-screen-button" aria-hidden="true"></i> Mobile number</h2>
         <p>Used for sign-in codes and security alerts. One verified account per number.</p>
@@ -53,7 +69,7 @@
                     <span class="sec-badge warn"><i class="fas fa-triangle-exclamation" aria-hidden="true"></i> Not verified</span>
                 @endif
             </div>
-            <a class="btn btn-light" href="{{ route('phone.verify', ['change' => 1]) }}">{{ $user->hasVerifiedPhone() ? 'Change number' : 'Verify number' }}</a>
+            <a class="btn btn-light" href="{{ $user->hasVerifiedPhone() ? route('verify.show', ['change' => 1]) : route('verify.show', ['method' => 'phone']) }}">{{ $user->hasVerifiedPhone() ? 'Change number' : 'Verify number' }}</a>
         </div>
     </section>
 

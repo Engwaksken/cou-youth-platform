@@ -78,16 +78,16 @@ class IdentityVerificationTest extends TestCase
         return $user;
     }
 
-    public function test_unverified_youth_is_sent_to_phone_verification_and_can_verify_by_sms(): void
+    public function test_unverified_youth_is_sent_to_verification_and_can_verify_by_sms(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->unverified()->create();
 
-        $this->actingAs($user)->get(route('youth.dashboard'))->assertRedirect(route('phone.verify'));
+        $this->actingAs($user)->get(route('youth.dashboard'))->assertRedirect(route('verify.show'));
 
-        $this->post(route('phone.verify.send'), ['phone' => '0772 123 456'])->assertRedirect(route('phone.verify'));
+        $this->post(route('verify.phone.send'), ['phone' => '0772 123 456'])->assertRedirect(route('verify.show', ['method' => 'phone']));
         $this->assertSame('256772123456', $this->sms[0]['to']);
 
-        $this->post(route('phone.verify.check'), ['code' => $this->lastCode()])->assertRedirect(route('youth.dashboard'));
+        $this->post(route('verify.phone.check'), ['code' => $this->lastCode()])->assertRedirect(route('youth.dashboard'));
 
         $user->refresh();
         $this->assertSame('256772123456', $user->phone);
@@ -96,7 +96,7 @@ class IdentityVerificationTest extends TestCase
         $this->assertDatabaseHas('audit_logs', ['action' => 'phone.verified', 'user_id' => $user->id]);
     }
 
-    public function test_web_sign_up_requires_a_phone_and_goes_straight_to_the_code_screen(): void
+    public function test_web_sign_up_emails_a_code_by_default_and_the_phone_is_optional(): void
     {
         $payload = [
             'name' => 'New Member',
@@ -107,23 +107,46 @@ class IdentityVerificationTest extends TestCase
             'diocese_id' => $this->dioceseId(),
         ];
 
-        $this->post(route('register.store'), $payload)->assertSessionHasErrors('phone');
-        $this->assertGuest();
+        $this->post(route('register.store'), $payload)->assertRedirect(route('verify.show', ['method' => 'email']));
+        $this->assertCount(0, $this->sms, 'No SMS is sent when email is the default.');
 
-        $this->post(route('register.store'), $payload + ['phone' => '0772 123456'])->assertRedirect(route('phone.verify'));
+        $this->get(route('verify.show', ['method' => 'email']))->assertOk()->assertSee('Enter your code')->assertSee('ne***@example.com');
+        $code = \App\Models\VerificationCode::query()->latest('id')->firstOrFail();
+        $this->assertSame('email', $code->channel);
+    }
+
+    public function test_web_sign_up_texts_a_code_when_phone_is_the_default(): void
+    {
+        config(['cou_auth.verification.default_channel' => 'phone']);
+
+        $this->post(route('register.store'), [
+            'name' => 'Phone Member', 'email' => 'phone@example.com', 'password' => 'Password123!', 'password_confirmation' => 'Password123!',
+            'date_of_birth' => now()->subYears(20)->toDateString(), 'diocese_id' => $this->dioceseId(), 'phone' => '0772 123456',
+        ])->assertRedirect(route('verify.show', ['method' => 'phone']));
         $this->assertSame('256772123456', $this->sms[0]['to']);
 
-        $this->get(route('phone.verify'))->assertOk()->assertSee('Enter your code')->assertSee('Resend code');
-        $this->post(route('phone.verify.check'), ['code' => $this->lastCode()])->assertRedirect(route('youth.dashboard'));
-        $this->assertNotNull(User::query()->where('email', 'new@example.com')->value('phone_verified_at'));
+        $this->get(route('verify.show', ['method' => 'phone']))->assertOk()->assertSee('Enter your code')->assertSee('Resend code');
+        $this->post(route('verify.phone.check'), ['code' => $this->lastCode()])->assertRedirect(route('youth.dashboard'));
+        $this->assertNotNull(User::query()->where('email', 'phone@example.com')->value('phone_verified_at'));
+    }
+
+    public function test_sign_up_requires_a_phone_only_when_phone_is_the_only_method(): void
+    {
+        config(['cou_auth.verification.channels' => ['phone'], 'cou_auth.verification.default_channel' => 'phone']);
+
+        $this->post(route('register.store'), [
+            'name' => 'No Phone', 'email' => 'nophone@example.com', 'password' => 'Password123!', 'password_confirmation' => 'Password123!',
+            'date_of_birth' => now()->subYears(20)->toDateString(), 'diocese_id' => $this->dioceseId(),
+        ])->assertSessionHasErrors('phone');
+        $this->assertGuest();
     }
 
     public function test_changing_a_verified_number_needs_a_fresh_check_first(): void
     {
         $user = $this->verifiedYouth();
 
-        $this->actingAs($user)->get(route('phone.verify', ['change' => 1]))->assertOk()->assertSee('Change your phone');
-        $this->post(route('phone.verify.send'), ['phone' => '0701999888'])
+        $this->actingAs($user)->get(route('verify.show', ['change' => 1]))->assertOk()->assertSee('Change your phone');
+        $this->post(route('verify.phone.send'), ['phone' => '0701999888'])
             ->assertRedirect(route('two-factor.challenge', ['confirm' => 1]));
         $this->assertCount(0, $this->sms);
 
@@ -131,22 +154,22 @@ class IdentityVerificationTest extends TestCase
         $this->assertSame('256772000111', end($this->sms)['to']);
         $this->post(route('two-factor.verify', ['confirm' => 1]), ['code' => $this->lastCode()]);
 
-        $this->post(route('phone.verify.send'), ['phone' => '0701999888'])->assertRedirect(route('phone.verify'));
+        $this->post(route('verify.phone.send'), ['phone' => '0701999888'])->assertRedirect(route('verify.show', ['method' => 'phone']));
         $this->assertSame('256701999888', end($this->sms)['to']);
     }
 
     public function test_a_code_stops_working_after_five_wrong_attempts(): void
     {
         $user = User::factory()->create();
-        $this->actingAs($user)->post(route('phone.verify.send'), ['phone' => '0772123456']);
+        $this->actingAs($user)->post(route('verify.phone.send'), ['phone' => '0772123456']);
         $code = $this->lastCode();
         $wrong = $code === '000000' ? '111111' : '000000';
 
         for ($i = 0; $i < 5; $i++) {
-            $this->post(route('phone.verify.check'), ['code' => $wrong])->assertSessionHasErrors('code');
+            $this->post(route('verify.phone.check'), ['code' => $wrong])->assertSessionHasErrors('code');
         }
 
-        $this->post(route('phone.verify.check'), ['code' => $code])->assertSessionHasErrors('code');
+        $this->post(route('verify.phone.check'), ['code' => $code])->assertSessionHasErrors('code');
         $this->assertNull($user->fresh()->phone_verified_at);
     }
 
@@ -155,15 +178,15 @@ class IdentityVerificationTest extends TestCase
         User::factory()->create(['phone' => '256772123456', 'phone_verified_at' => now()]);
         $user = User::factory()->create();
 
-        $this->actingAs($user)->post(route('phone.verify.send'), ['phone' => '0772123456'])->assertSessionHasErrors('phone');
+        $this->actingAs($user)->post(route('verify.phone.send'), ['phone' => '0772123456'])->assertSessionHasErrors('phone');
         $this->assertCount(0, $this->sms);
 
-        $this->post(route('phone.verify.send'), ['phone' => '0701999888'])->assertSessionHasNoErrors();
-        $this->post(route('phone.verify.send'), ['phone' => '0701999888'])->assertSessionHasErrors('code');
+        $this->post(route('verify.phone.send'), ['phone' => '0701999888'])->assertSessionHasNoErrors();
+        $this->post(route('verify.phone.send'), ['phone' => '0701999888'])->assertSessionHasErrors('code');
         $this->assertCount(1, $this->sms);
 
         $this->travel(61)->seconds();
-        $this->post(route('phone.verify.send'), ['phone' => '0701999888'])->assertSessionHasNoErrors();
+        $this->post(route('verify.phone.send'), ['phone' => '0701999888'])->assertSessionHasNoErrors();
         $this->assertCount(2, $this->sms);
     }
 
@@ -257,11 +280,14 @@ class IdentityVerificationTest extends TestCase
             'guardian_phone' => '0701 300400',
             'guardian_confirmed' => true,
         ])->assertCreated()
-            ->assertJsonPath('data.verification.phone_code_sent', true)
+            ->assertJsonPath('data.verification.code_channel', 'email')
+            ->assertJsonPath('data.verification.email_code_sent', true)
+            ->assertJsonPath('data.verification.phone_code_sent', false)
             ->assertJsonPath('data.verification.guardian_sms_sent', true);
 
-        $this->assertSame(['256772100200', '256701300400'], array_column($this->sms, 'to'));
-        $guardianSms = $this->sms[1]['message'];
+        // The teen verifies by email (the default); only the guardian is texted.
+        $this->assertSame(['256701300400'], array_column($this->sms, 'to'));
+        $guardianSms = $this->sms[0]['message'];
         preg_match('#(https?://\S+/guardian/consent/\S+)#', $guardianSms, $link);
         preg_match('/code (\d{6})/', $guardianSms, $code);
 
@@ -323,7 +349,7 @@ class IdentityVerificationTest extends TestCase
 
     public function test_api_phone_verification_gates_interactive_endpoints(): void
     {
-        $user = User::factory()->create();
+        $user = User::factory()->unverified()->create();
         $group = LifeGroup::create(['name' => 'Young Adults', 'member_limit' => 12, 'is_active' => true]);
         $this->actingAs($user, 'sanctum');
 

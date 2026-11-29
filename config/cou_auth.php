@@ -17,8 +17,19 @@
 
 return [
 
-    // Youth accounts must verify a mobile number by SMS OTP before using the portal.
+    // Youth accounts must verify their email address or mobile number with a one-time code
+    // before using the portal. (The key keeps its old name so existing .env files still work.)
     'require_phone_verification' => (bool) env('COU_REQUIRE_PHONE_VERIFICATION', true),
+
+    'verification' => [
+        // Method offered first on the verify screen: "email" or "phone".
+        'default_channel' => env('COU_VERIFY_DEFAULT_CHANNEL', 'email') === 'phone' ? 'phone' : 'email',
+        // Methods members may choose from.
+        'channels' => array_values(array_intersect(
+            ['email', 'phone'],
+            array_map('trim', explode(',', (string) env('COU_VERIFY_CHANNELS', 'email,phone'))),
+        )) ?: ['email', 'phone'],
+    ],
 
     // Accounts with an active CMS role must pass a second factor after their password.
     'admin_two_factor' => (bool) env('COU_ADMIN_TWO_FACTOR', true),

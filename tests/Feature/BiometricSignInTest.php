@@ -114,7 +114,7 @@ class BiometricSignInTest extends TestCase
         config(['cou_auth.require_phone_verification' => true]);
         [, $public] = $this->deviceKey();
 
-        $this->actingAs(User::factory()->create(), 'sanctum')
+        $this->actingAs(User::factory()->unverified()->create(), 'sanctum')
             ->postJson('/api/v1/auth/biometric/devices', ['device_id' => 'a', 'name' => 'Phone', 'public_key' => $public])
             ->assertForbidden()->assertJsonPath('code', 'phone_unverified');
     }

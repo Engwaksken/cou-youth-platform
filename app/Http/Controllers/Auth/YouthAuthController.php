@@ -83,7 +83,8 @@ final class YouthAuthController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'max:150'],
             'email' => ['required', 'email', 'max:190', 'unique:users,email'],
-            'phone' => [config('cou_auth.require_phone_verification') ? 'required' : 'nullable', 'string', 'max:40'],
+            // A phone is only required when SMS is the sole way to verify an account.
+            'phone' => [config('cou_auth.require_phone_verification') && (array) config('cou_auth.verification.channels') === ['phone'] ? 'required' : 'nullable', 'string', 'max:40'],
             'password' => ['required', 'confirmed', Password::min(8)->mixedCase()->numbers()],
             'date_of_birth' => ['required', 'date', 'before:today'],
             'diocese_id' => ['required', 'integer', ChurchOfUgandaDioceses::existsRule()],
@@ -150,10 +151,17 @@ final class YouthAuthController extends Controller
 
         $followUp = app(RegistrationFollowUp::class)->run($user, $phone);
 
-        if ($followUp['phone_code_sent']) {
-            $request->session()->put('phone_verification.pending', $followUp['phone']);
+        if ($followUp['code_channel'] === 'email') {
+            $request->session()->put(AccountVerificationController::PENDING_KEY, ['channel' => 'email']);
 
-            return redirect()->route('phone.verify')
+            return redirect()->route('verify.show', ['method' => 'email'])
+                ->with('success', 'Your youth account has been created. Enter the 6-digit code we emailed you to verify your account.');
+        }
+
+        if ($followUp['code_channel'] === 'phone') {
+            $request->session()->put(AccountVerificationController::PENDING_KEY, ['channel' => 'phone', 'phone' => $followUp['phone']]);
+
+            return redirect()->route('verify.show', ['method' => 'phone'])
                 ->with('success', 'Your youth account has been created. Enter the 6-digit code we sent by SMS to verify your phone.');
         }
 

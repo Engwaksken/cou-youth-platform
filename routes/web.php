@@ -30,7 +30,7 @@ use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\UserOrganisationRoleController;
 use App\Http\Controllers\Api\V1\ChatbotController as YouthAssistantController;
 use App\Http\Controllers\Auth\AdminAuthController;
-use App\Http\Controllers\Auth\PhoneVerificationController;
+use App\Http\Controllers\Auth\AccountVerificationController;
 use App\Http\Controllers\Auth\SecuritySettingsController;
 use App\Http\Controllers\Auth\TwoFactorController;
 use App\Http\Controllers\GuardianConsentConfirmationController;
@@ -80,10 +80,15 @@ Route::middleware('guest')->group(function (): void {
 Route::middleware('auth')->group(function (): void {
     Route::post('/logout', [YouthAuthController::class, 'logout'])->name('logout');
 
-    Route::get('/verify-phone', [PhoneVerificationController::class, 'show'])->name('phone.verify');
-    Route::post('/verify-phone/send', [PhoneVerificationController::class, 'send'])->middleware('throttle:otp-request')->name('phone.verify.send');
-    Route::post('/verify-phone', [PhoneVerificationController::class, 'verify'])->middleware('throttle:otp-verify')->name('phone.verify.check');
-    Route::post('/verify-phone/restart', [PhoneVerificationController::class, 'restart'])->name('phone.verify.restart');
+    // Verify the account by email (default) or mobile number.
+    Route::get('/verify', [AccountVerificationController::class, 'show'])->name('verify.show');
+    Route::post('/verify/email/send', [AccountVerificationController::class, 'sendEmail'])->middleware('throttle:otp-request')->name('verify.email.send');
+    Route::post('/verify/email', [AccountVerificationController::class, 'verifyEmail'])->middleware('throttle:otp-verify')->name('verify.email.check');
+    Route::post('/verify/phone/send', [AccountVerificationController::class, 'sendPhone'])->middleware('throttle:otp-request')->name('verify.phone.send');
+    Route::post('/verify/phone', [AccountVerificationController::class, 'verifyPhone'])->middleware('throttle:otp-verify')->name('verify.phone.check');
+    Route::post('/verify/restart', [AccountVerificationController::class, 'restart'])->name('verify.restart');
+    // Old address, kept for links already sent or bookmarked.
+    Route::get('/verify-phone', fn (\Illuminate\Http\Request $request) => redirect()->route('verify.show', array_filter(['method' => 'phone', 'change' => $request->boolean('change') ? 1 : null])))->name('phone.verify');
 
     // A child in danger must never be blocked by phone verification, so this sits outside phone.verified.
     Route::get('/report-a-concern', [\App\Http\Controllers\SafeguardingConcernController::class, 'create'])->name('safeguarding.concerns.create');
