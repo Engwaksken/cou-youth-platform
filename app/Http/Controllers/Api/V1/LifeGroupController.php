@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Models\LifeGroup;
 use App\Models\LifeGroupMember;
+use App\Models\User;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -34,6 +35,12 @@ final class LifeGroupController extends Controller
         $member = DB::transaction(function () use ($lifeGroup, $userId): LifeGroupMember {
             $lockedGroup = LifeGroup::query()->whereKey($lifeGroup->id)->lockForUpdate()->firstOrFail();
             abort_unless($lockedGroup->is_active, 404);
+
+            if (User::query()->find($userId)?->youthProfile?->age_category === 'teen' && ! $lockedGroup->hasAdultLeader()) {
+                throw ValidationException::withMessages([
+                    'life_group' => 'This group needs an adult leader before teens can join. Ask your youth leader.',
+                ]);
+            }
 
             $existing = LifeGroupMember::query()
                 ->where('life_group_id', $lockedGroup->id)

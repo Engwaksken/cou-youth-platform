@@ -32,5 +32,11 @@
         <env name="PULSE_ENABLED" value="false"/>
         <env name="TELESCOPE_ENABLED" value="false"/>
         <env name="NIGHTWATCH_ENABLED" value="false"/>
+        <!-- Identity checks are off by default in tests; IdentityVerification* tests switch them on. -->
+        <env name="COU_REQUIRE_PHONE_VERIFICATION" value="false"/>
+        <env name="COU_ADMIN_TWO_FACTOR" value="false"/>
+        <env name="COU_STEP_UP_ENABLED" value="false"/>
+        <env name="COU_REQUIRE_GUARDIAN_CONSENT" value="false"/>
+        <env name="COU_SMS_DRIVER" value="log"/>
     </php>
 </phpunit>

@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Models\GuardianConsent;
 use App\Models\YouthProfile;
 use App\Services\Access\HierarchyScopeService;
+use App\Services\Audit\AuditService;
 use Illuminate\Http\Request;
 
 final class GuardianConsentController extends Controller
@@ -38,7 +39,7 @@ final class GuardianConsentController extends Controller
             'total' => (clone $base)->count(),
             'pending' => (clone $base)->where('status', 'pending')->count(),
             'approved' => (clone $base)->where('status', 'approved')->count(),
-            'rejected' => (clone $base)->where('status', 'rejected')->count(),
+            'declined' => (clone $base)->where('status', 'declined')->count(),
         ];
         $chart = (clone $base)->selectRaw('status, COUNT(*) as total')->groupBy('status')->pluck('total', 'status');
 
@@ -54,9 +55,11 @@ final class GuardianConsentController extends Controller
         $this->authoriseConsent($request, $guardianConsent);
         $guardianConsent->update([
             'status' => 'approved',
+            'verification_method' => 'in_person',
             'verified_by' => $request->user()->id,
             'verified_at' => now(),
         ]);
+        app(AuditService::class)->log('guardian_consent.approved_in_person', 'safeguarding', $guardianConsent);
 
         return back()->with('success', 'Guardian consent approved.');
     }
@@ -65,12 +68,13 @@ final class GuardianConsentController extends Controller
     {
         $this->authoriseConsent($request, $guardianConsent);
         $guardianConsent->update([
-            'status' => 'rejected',
+            'status' => 'declined',
             'verified_by' => $request->user()->id,
             'verified_at' => now(),
         ]);
+        app(AuditService::class)->log('guardian_consent.declined', 'safeguarding', $guardianConsent);
 
-        return back()->with('success', 'Guardian consent rejected.');
+        return back()->with('success', 'Guardian consent declined.');
     }
 
     private function scopedQuery(Request $request)

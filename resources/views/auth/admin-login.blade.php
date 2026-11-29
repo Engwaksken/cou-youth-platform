@@ -93,6 +93,8 @@
 
                 <button type="submit" class="submit-btn"><i class="fas fa-right-to-bracket" aria-hidden="true"></i> Sign In</button>
             </form>
+            <button type="button" class="btn-passkey" data-passkey="login" data-passkey-status="passkeyStatus" style="width:100%;margin-top:12px;min-height:46px;border:1px solid var(--primary);border-radius:10px;background:#fff;color:var(--primary);font:inherit;font-weight:700;cursor:pointer"><i class="fas fa-fingerprint" aria-hidden="true"></i> Sign in with a passkey</button>
+            <p id="passkeyStatus" role="alert" style="margin:8px 0 0;color:#b42318;font-size:.85rem;text-align:center;min-height:1em"></p>
         </section>
     </main>
 
@@ -118,5 +120,6 @@
             });
         })();
     </script>
+@include('partials.passkeys-js')
 </body>
 </html>

@@ -47,6 +47,8 @@
             ['youth.profile', 'youth.profile*', 'fa-user', 'Profile'],
             ['youth.notifications', 'youth.notifications', 'fa-bell', 'Updates'],
             ['youth.notification-preferences', 'youth.notification-preferences*', 'fa-sliders', 'Settings'],
+            ['account.security', 'account.security', 'fa-shield-halved', 'Security'],
+            ['safeguarding.concerns.create', 'safeguarding.concerns.*', 'fa-hand', 'Report a concern'],
         ],
     ];
     $currentGroup = '';
@@ -203,7 +205,7 @@
     </aside>
     <div class="mobile-nav-backdrop" data-mobile-nav-backdrop aria-hidden="true"></div>
     <div class="portal-content">
-        <main class="main" id="main-content">@if(session('success'))<div class="flash" role="status">{{ session('success') }}</div>@endif @yield('youth_content')</main>
+        <main class="main" id="main-content">@if(session('success'))<div class="flash" role="status">{{ session('success') }}</div>@endif @if(session('error'))<div class="flash" role="alert" style="background:#fef2f2;color:#991b1b">{{ session('error') }}</div>@endif @if(config('cou_auth.require_guardian_consent') && auth()->user()?->needsGuardianConsent())<div class="flash" role="status" style="background:#fffaeb;color:#7a2e0e"><strong>Waiting for your parent or guardian.</strong> Groups, events, prayer posts and giving open once they confirm consent by SMS. <a href="{{ route('account.security') }}">Check or resend</a></div>@endif @yield('youth_content')</main>
     </div>
 </div>
 <nav class="tabbar" aria-label="Quick navigation">

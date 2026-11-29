@@ -29,6 +29,9 @@
                 @if($group->meeting_location)<li><i class="fas fa-location-dot"></i> {{ $group->meeting_location }}</li>@endif
                 <li><i class="fas fa-user-group"></i> {{ $group->members_count }} {{ $group->members_count === 1 ? 'person' : 'people' }} so far</li>
             </ul>
+            @if(in_array($group->id, $ledIds ?? [], true))
+                <a class="btn btn-ghost" style="margin-top:auto;margin-bottom:8px" href="{{ route('life-groups.meetings.index', $group) }}"><i class="fas fa-clipboard-check"></i> Meetings &amp; attendance</a>
+            @endif
             @if($joined)
                 <form method="POST" action="{{ route('youth.life-groups.leave', $group) }}">@csrf @method('DELETE')<button class="btn btn-ghost" type="submit">Leave group</button></form>
             @else

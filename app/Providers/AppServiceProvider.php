@@ -21,6 +21,10 @@ class AppServiceProvider extends ServiceProvider
     public function register(): void
     {
         $this->app->scoped(PageText::class);
+
+        // A passkey check counts as two-step sign-in and as a fresh step-up confirmation.
+        $this->app->singleton(\Laravel\Passkeys\Contracts\PasskeyLoginResponse::class, \App\Http\Responses\PasskeyLoginRedirect::class);
+        $this->app->singleton(\Laravel\Passkeys\Contracts\PasskeyConfirmationResponse::class, \App\Http\Responses\PasskeyConfirmationRedirect::class);
     }
 
     /**
@@ -81,6 +85,12 @@ class AppServiceProvider extends ServiceProvider
 
     private function requestIdentity(Request $request, string $field): string
     {
+        // Signed-in requests (phone verification, two-step, step-up) are limited per account,
+        // so members sharing one network (a school or parish Wi-Fi) do not block each other.
+        if ($request->user()) {
+            return 'user:'.$request->user()->getAuthIdentifier();
+        }
+
         $value = strtolower(trim((string) $request->input($field, '')));
 
         return ($value !== '' ? $value : 'anonymous').'|'.$request->ip();

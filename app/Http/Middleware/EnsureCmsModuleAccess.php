@@ -84,6 +84,7 @@ final class EnsureCmsModuleAccess
         'safeguarding_officer' => [
             'admin.dashboard',
             'admin.guardian-consents.*',
+            'admin.safeguarding-concerns.*',
             'admin.prayer.*',
             'admin.moderation.*',
             'admin.comments.*',

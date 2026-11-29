@@ -55,6 +55,9 @@ final class ContentController extends Controller
     {
         $data = $this->validated($request);
         $this->authoriseUnit($request, $data['organisation_unit_id'] ?? null);
+        if ($redirect = $this->officialPublishingCheck($request, $data)) {
+            return $redirect;
+        }
         $data['created_by'] = $request->user()->id;
         $data['slug'] = $this->uniqueSlug($data['title']);
         if (($data['status'] ?? 'draft') === 'published') $data['published_at'] = now();
@@ -80,6 +83,9 @@ final class ContentController extends Controller
         $this->authoriseUnit($request, $content->organisation_unit_id);
         $data = $this->validated($request);
         $this->authoriseUnit($request, $data['organisation_unit_id'] ?? null);
+        if ($redirect = $this->officialPublishingCheck($request, $data)) {
+            return $redirect;
+        }
 
         if (($data['title'] ?? null) !== $content->title) {
             $data['slug'] = $this->uniqueSlug($data['title'], $content->id);
@@ -102,6 +108,21 @@ final class ContentController extends Controller
         }
 
         return back()->with('success', 'Content updated successfully.');
+    }
+
+    /**
+     * Publishing official Church communication needs a fresh OTP or passkey
+     * check (concept 8.4, module 5).
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function officialPublishingCheck(Request $request, array $data): ?\Illuminate\Http\RedirectResponse
+    {
+        if (empty($data['is_official']) || ($data['status'] ?? null) !== 'published') {
+            return null;
+        }
+
+        return app(\App\Services\Auth\IdentityConfirmation::class)->stepUpRedirect($request);
     }
 
     public function destroy(Request $request, Content $content)

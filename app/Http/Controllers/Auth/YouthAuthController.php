@@ -8,6 +8,8 @@ use App\Http\Controllers\Controller;
 use App\Models\GuardianConsent;
 use App\Models\User;
 use App\Models\YouthProfile;
+use App\Services\Auth\PhoneNumber;
+use App\Services\Auth\RegistrationFollowUp;
 use App\Services\Auth\VerificationService;
 use App\Services\Safeguarding\AgeCategoryService;
 use App\Support\ChurchOfUgandaDioceses;
@@ -17,6 +19,7 @@ use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rules\Password;
+use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
 final class YouthAuthController extends Controller
@@ -31,9 +34,19 @@ final class YouthAuthController extends Controller
     public function login(Request $request): RedirectResponse
     {
         $credentials = $request->validate([
-            'email' => ['required', 'email'],
+            // Email address or verified mobile number.
+            'email' => ['required', 'string', 'max:190'],
             'password' => ['required', 'string'],
         ]);
+
+        $phone = app(PhoneNumber::class)->tryNormalise($credentials['email']);
+        if ($phone !== null) {
+            $credentials = ['phone' => $phone, 'password' => $credentials['password'], fn ($query) => $query->whereNotNull('phone_verified_at')];
+        } elseif (! filter_var($credentials['email'], FILTER_VALIDATE_EMAIL)) {
+            return back()->withInput($request->only('email'))->withErrors([
+                'email' => 'Enter your email address or verified mobile number.',
+            ]);
+        }
 
         if (! Auth::attempt($credentials, $request->boolean('remember'))) {
             return back()->withInput($request->only('email'))->withErrors([
@@ -70,6 +83,7 @@ final class YouthAuthController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'max:150'],
             'email' => ['required', 'email', 'max:190', 'unique:users,email'],
+            'phone' => [config('cou_auth.require_phone_verification') ? 'required' : 'nullable', 'string', 'max:40'],
             'password' => ['required', 'confirmed', Password::min(8)->mixedCase()->numbers()],
             'date_of_birth' => ['required', 'date', 'before:today'],
             'diocese_id' => ['required', 'integer', ChurchOfUgandaDioceses::existsRule()],
@@ -96,10 +110,13 @@ final class YouthAuthController extends Controller
             ])->validate();
         }
 
-        $user = DB::transaction(function () use ($data, $category): User {
+        $phone = $this->checkPhones($data);
+
+        $user = DB::transaction(function () use ($data, $category, $phone): User {
             $user = User::create([
                 'name' => $data['name'],
                 'email' => $data['email'],
+                'phone' => $phone,
                 'password' => Hash::make($data['password']),
             ]);
 
@@ -131,7 +148,38 @@ final class YouthAuthController extends Controller
         Auth::login($user);
         $request->session()->regenerate();
 
+        $followUp = app(RegistrationFollowUp::class)->run($user, $phone);
+
+        if ($followUp['phone_code_sent']) {
+            $request->session()->put('phone_verification.pending', $followUp['phone']);
+
+            return redirect()->route('phone.verify')
+                ->with('success', 'Your youth account has been created. Enter the 6-digit code we sent by SMS to verify your phone.');
+        }
+
         return redirect()->route('youth.dashboard')->with('success', 'Your youth account has been created successfully.');
+    }
+
+    /**
+     * Normalise the member's and guardian's numbers and make sure they differ.
+     *
+     * @param  array<string, mixed>  $data
+     */
+    private function checkPhones(array $data): ?string
+    {
+        $phones = app(PhoneNumber::class);
+        $phone = filled($data['phone'] ?? null) ? $phones->normalise((string) $data['phone']) : null;
+
+        if ($phone && filled($data['guardian_phone'] ?? null)) {
+            $guardianPhone = $phones->normalise((string) $data['guardian_phone'], 'guardian_phone');
+            if ($guardianPhone === $phone) {
+                throw ValidationException::withMessages([
+                    'guardian_phone' => ["Your parent or guardian's number must be different from your own."],
+                ]);
+            }
+        }
+
+        return $phone;
     }
 
     public function showForgot(): View

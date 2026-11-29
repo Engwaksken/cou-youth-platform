@@ -52,6 +52,7 @@ final class LifeGroupController extends Controller
                 'active' => (clone $base)->where('is_active', true)->count(),
                 'inactive' => (clone $base)->where('is_active', false)->count(),
                 'members' => LifeGroupMember::query()->whereIn('life_group_id', $groupIds)->count(),
+                'meetings' => \App\Models\LifeGroupMeeting::query()->whereIn('life_group_id', (clone $base)->select('id'))->where('held_on', '>=', now()->subDays(30)->toDateString())->count(),
             ],
             'filters' => ['q' => $search, 'status' => $status],
         ]);

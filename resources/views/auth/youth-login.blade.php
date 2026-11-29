@@ -38,16 +38,16 @@
                 @csrf
 
                 <div class="auth-field">
-                    <label for="email">Email address</label>
+                    <label for="email">Email or mobile number</label>
                     <div class="auth-input-wrap">
                         <i class="fas fa-envelope" aria-hidden="true"></i>
                         <input
                             id="email"
-                            type="email"
+                            type="text"
                             name="email"
                             value="{{ old('email') }}"
-                            autocomplete="email"
-                            placeholder="you@example.com"
+                            autocomplete="username"
+                            placeholder="you@example.com or 0772 123456"
                             required
                             autofocus
                         >
@@ -92,6 +92,12 @@
                     <span>Sign In</span>
                 </button>
             </form>
+
+            <button type="button" class="auth-secondary-action auth-passkey" data-passkey="login" data-passkey-status="passkeyStatus" style="width:100%;margin-top:12px;cursor:pointer;font:inherit">
+                <i class="fas fa-fingerprint" aria-hidden="true"></i>
+                <span>Sign in with fingerprint or face</span>
+            </button>
+            <p id="passkeyStatus" role="alert" style="margin:8px 0 0;color:#b42318;font-size:.88rem;text-align:center;min-height:1em"></p>
 
             <div class="auth-divider" aria-hidden="true">
                 <span>First time here?</span>
@@ -300,6 +306,7 @@
     }
 
     .auth-card a.auth-secondary-action,
+    .auth-card .auth-passkey,
     .auth-card a.auth-secondary-action:visited {
         min-height: var(--control-height);
         display: flex;
@@ -389,4 +396,5 @@
         });
     });
 </script>
+@include('partials.passkeys-js')
 @endsection

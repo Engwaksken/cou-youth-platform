@@ -7,6 +7,7 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Models\GuardianConsent;
 use App\Models\YouthProfile;
+use App\Services\Safeguarding\GuardianConsentRequests;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -31,7 +32,7 @@ class GuardianConsentController extends Controller
         ]);
     }
 
-    public function store(Request $request): JsonResponse
+    public function store(Request $request, GuardianConsentRequests $requests): JsonResponse
     {
         $profile = YouthProfile::query()
             ->where('user_id', $request->user()->id)
@@ -63,6 +64,7 @@ class GuardianConsentController extends Controller
             ['user_id' => $request->user()->id],
             $data + [
                 'status' => 'pending',
+                'verification_method' => null,
                 'consented_at' => now(),
                 'verified_by' => null,
                 'verified_at' => null,
@@ -73,9 +75,29 @@ class GuardianConsentController extends Controller
             $profile->update(['safeguarding_verified' => false]);
         }
 
+        $requests->send($consent);
+
         return response()->json([
-            'message' => 'Guardian consent was submitted for safeguarding review.',
+            'message' => 'We sent your parent or guardian an SMS with a link and code to confirm consent.',
             'consent' => $consent->fresh(),
         ], 201);
+    }
+
+    /** POST /v1/guardian-consent/resend: text the guardian the consent link and code again. */
+    public function resend(Request $request, GuardianConsentRequests $requests): JsonResponse
+    {
+        $consent = GuardianConsent::query()
+            ->where('user_id', $request->user()->id)
+            ->where('status', 'pending')
+            ->latest('id')
+            ->first();
+
+        if (! $consent) {
+            return response()->json(['message' => 'There is no consent request waiting for your guardian.'], 422);
+        }
+
+        $requests->send($consent);
+
+        return response()->json(['message' => 'We sent the consent SMS to your guardian again.']);
     }
 }

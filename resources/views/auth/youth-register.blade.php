@@ -63,6 +63,12 @@
                         </div>
 
                         <div class="form-field">
+                            <label for="phone">Mobile number</label>
+                            <input id="phone" class="field" type="tel" name="phone" value="{{ old('phone') }}" placeholder="e.g. 0772 123456" @if(config('cou_auth.require_phone_verification')) required @endif autocomplete="tel">
+                            <small>We will text you a 6-digit code to verify it.</small>
+                        </div>
+
+                        <div class="form-field">
                             <label for="password">Password</label>
                             <input id="password" class="field" type="password" name="password" placeholder="8+ characters, with a capital and a number" required autocomplete="new-password">
                             <small>Use at least 8 characters with upper/lowercase letters and a number.</small>
@@ -138,7 +144,8 @@
 
                         <div class="form-field">
                             <label for="guardian_phone">Guardian phone</label>
-                            <input id="guardian_phone" class="field" name="guardian_phone" value="{{ old('guardian_phone') }}" placeholder="e.g. +256 7XX XXX XXX" autocomplete="tel">
+                            <input id="guardian_phone" class="field" type="tel" name="guardian_phone" value="{{ old('guardian_phone') }}" placeholder="e.g. +256 7XX XXX XXX" autocomplete="tel">
+                            <small>We will text them a link and code to confirm consent.</small>
                         </div>
 
                         <div class="form-field">
@@ -476,7 +483,7 @@
             }
         });
 
-        @if($errors->has('password'))
+        @if($errors->has('password') || $errors->has('phone') || $errors->has('email'))
             activatePanel('account-panel');
         @elseif($errors->has('guardian_name') || $errors->has('guardian_relationship') || $errors->has('guardian_phone') || $errors->has('guardian_email') || $errors->has('guardian_confirmed'))
             activatePanel('guardian-panel');

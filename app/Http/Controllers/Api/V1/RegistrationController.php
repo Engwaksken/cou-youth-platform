@@ -10,7 +10,10 @@ use App\Models\User;
 use App\Models\YouthProfile;
 use App\Services\Safeguarding\AgeCategoryService;
 use App\Support\ChurchOfUgandaDioceses;
+use App\Services\Auth\PhoneNumber;
+use App\Services\Auth\RegistrationFollowUp;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rules\Password;
@@ -26,6 +29,8 @@ class RegistrationController extends Controller
         $data = $request->validate([
             'name' => ['required', 'string', 'max:150'],
             'email' => ['required', 'email', 'unique:users,email'],
+            // Optional here so older mobile app builds keep working; they verify later via /auth/phone/request.
+            'phone' => ['nullable', 'string', 'max:40'],
             'password' => ['required', 'confirmed', Password::min(8)->mixedCase()->numbers()],
             'date_of_birth' => ['required', 'date', 'before:today'],
             'organisation_unit_id' => ['nullable', 'exists:organisation_units,id'],
@@ -55,10 +60,20 @@ class RegistrationController extends Controller
             ])->validate();
         }
 
-        $result = DB::transaction(function () use ($data, $category): array {
+        $phones = app(PhoneNumber::class);
+        $phone = filled($data['phone'] ?? null) ? $phones->normalise((string) $data['phone']) : null;
+        if ($phone && filled($data['guardian_phone'] ?? null)
+            && $phones->normalise((string) $data['guardian_phone'], 'guardian_phone') === $phone) {
+            throw ValidationException::withMessages([
+                'guardian_phone' => ["Your parent or guardian's number must be different from your own."],
+            ]);
+        }
+
+        $result = DB::transaction(function () use ($data, $category, $phone): array {
             $user = User::create([
                 'name' => $data['name'],
                 'email' => $data['email'],
+                'phone' => $phone,
                 'password' => Hash::make($data['password']),
             ]);
 
@@ -89,6 +104,13 @@ class RegistrationController extends Controller
 
             return compact('user', 'token', 'category');
         });
+
+        $followUp = app(RegistrationFollowUp::class)->run($result['user'], $phone);
+        $result['verification'] = [
+            'phone_verification_required' => (bool) config('cou_auth.require_phone_verification'),
+            'phone_code_sent' => $followUp['phone_code_sent'],
+            'guardian_sms_sent' => $followUp['guardian_sms_sent'],
+        ];
 
         return response()->json([
             'message' => $category === 'teen'

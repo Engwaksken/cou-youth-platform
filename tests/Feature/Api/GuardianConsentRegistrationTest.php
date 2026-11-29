@@ -57,7 +57,7 @@ class GuardianConsentRegistrationTest extends TestCase
             'user_id' => $userId,
             'guardian_name' => 'Parent Member',
             'relationship' => 'Parent',
-            'guardian_phone' => '+256700000000',
+            'guardian_phone' => '256700000000',
             'status' => 'pending',
         ]);
 

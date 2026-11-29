@@ -8,6 +8,10 @@ use App\Http\Controllers\Controller;
 use App\Models\GuardianConsent;
 use App\Models\User;
 use App\Models\YouthProfile;
+use App\Services\Audit\AuditService;
+use App\Services\Auth\ApiTwoFactor;
+use App\Services\Auth\IdentityConfirmation;
+use App\Services\Auth\PhoneNumber;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
@@ -16,15 +20,16 @@ use Illuminate\Validation\ValidationException;
 
 class AuthController extends Controller
 {
-    public function login(Request $request)
+    public function login(Request $request, PhoneNumber $phones, ApiTwoFactor $twoFactor)
     {
         $data = $request->validate([
-            'email' => ['required', 'email'],
+            // "email" also accepts a verified mobile number, e.g. 0772123456.
+            'email' => ['required', 'string', 'max:190'],
             'password' => ['required', 'string'],
             'device_name' => ['nullable', 'string', 'max:120'],
         ]);
 
-        $user = User::query()->where('email', $data['email'])->first();
+        $user = $this->findByLogin($data['email'], $phones);
 
         if (! $user || ! Hash::check($data['password'], $user->password)) {
             throw ValidationException::withMessages([
@@ -32,23 +37,61 @@ class AuthController extends Controller
             ]);
         }
 
-        if (! method_exists($user, 'createToken')) {
-            return response()->json([
-                'message' => 'Laravel Sanctum is required for mobile authentication.',
-            ], 500);
+        if (app(IdentityConfirmation::class)->twoFactorRequiredFor($user)) {
+            return response()->json($twoFactor->start($user, (string) ($data['device_name'] ?? 'mobile')), 202);
         }
 
-        $user->tokens()->where('name', 'mobile')->delete();
-        $token = $user->createToken('mobile')->plainTextToken;
+        return response()->json($this->issueToken($user));
+    }
 
-        return response()->json([
-            'token' => $token,
+    /** POST /v1/auth/two-factor/verify {challenge, code} */
+    public function verifyTwoFactor(Request $request, ApiTwoFactor $twoFactor, AuditService $audit)
+    {
+        $data = $request->validate([
+            'challenge' => ['required', 'string'],
+            'code' => ['required', 'digits:6'],
+        ]);
+
+        [$user] = $twoFactor->complete($data['challenge'], $data['code']);
+        $audit->log('two_factor.passed', 'identity', $user, null, ['method' => 'otp', 'channel' => 'api'], $user->id);
+
+        return response()->json($this->issueToken($user));
+    }
+
+    /** POST /v1/auth/two-factor/resend {challenge} */
+    public function resendTwoFactor(Request $request, ApiTwoFactor $twoFactor)
+    {
+        $data = $request->validate(['challenge' => ['required', 'string']]);
+        $twoFactor->resend($data['challenge']);
+
+        return response()->json(['message' => 'A new code has been sent.']);
+    }
+
+    private function findByLogin(string $login, PhoneNumber $phones): ?User
+    {
+        $phone = $phones->tryNormalise($login);
+
+        if ($phone !== null) {
+            return User::query()->where('phone', $phone)->whereNotNull('phone_verified_at')->first();
+        }
+
+        return User::query()->where('email', $login)->first();
+    }
+
+    /** @return array{token: string, user: array<string, mixed>} */
+    private function issueToken(User $user): array
+    {
+        $user->tokens()->where('name', 'mobile')->delete();
+
+        return [
+            'token' => $user->createToken('mobile')->plainTextToken,
             'user' => [
                 'id' => $user->id,
                 'name' => $user->name,
                 'email' => $user->email,
+                'phone_verified' => $user->hasVerifiedPhone(),
             ],
-        ]);
+        ];
     }
 
     public function logout(Request $request)
@@ -150,8 +193,14 @@ class AuthController extends Controller
         $response = [
             'user' => $request->user()->fresh(),
             'youth_profile' => $profile,
+            'verification' => [
+                'phone_verified' => $request->user()->hasVerifiedPhone(),
+                'phone_verification_required' => (bool) config('cou_auth.require_phone_verification'),
+                'biometric_devices' => $request->user()->deviceCredentials()->count(),
+            ],
             'safeguarding' => [
                 'guardian_consent_required' => $profile?->age_category === 'teen',
+                'limited_mode' => (bool) config('cou_auth.require_guardian_consent') && $request->user()->needsGuardianConsent(),
                 'guardian_consent_status' => $guardianConsent?->status,
                 'guardian_consent_submitted_at' => $guardianConsent?->consented_at,
                 'safeguarding_verified' => (bool) ($profile?->safeguarding_verified ?? false),

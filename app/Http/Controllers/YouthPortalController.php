@@ -11,6 +11,7 @@ use App\Models\EventRegistration;
 use App\Models\GuardianConsent;
 use App\Models\LifeGroup;
 use App\Models\LifeGroupMember;
+use App\Models\User;
 use App\Models\MediaAsset;
 use App\Models\PlatformNotificationReceipt;
 use App\Models\YouthProfile;
@@ -214,7 +215,14 @@ final class YouthPortalController extends Controller
             ->pluck('life_group_id')
             ->all();
 
-        return view('youth.life-groups', compact('groups', 'membershipIds'));
+        $ledIds = LifeGroup::query()
+            ->where('leader_user_id', $userId)
+            ->orWhereIn('id', LifeGroupMember::query()->where('user_id', $userId)->where('role', 'leader')->where('status', 'active')->select('life_group_id'))
+            ->pluck('id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
+        return view('youth.life-groups', compact('groups', 'membershipIds', 'ledIds'));
     }
 
     public function joinLifeGroup(Request $request, LifeGroup $lifeGroup): RedirectResponse
@@ -224,6 +232,12 @@ final class YouthPortalController extends Controller
         DB::transaction(function () use ($lifeGroup, $userId): void {
             $lockedGroup = LifeGroup::query()->whereKey($lifeGroup->id)->lockForUpdate()->firstOrFail();
             abort_unless($lockedGroup->is_active, 404);
+
+            if (User::query()->find($userId)?->youthProfile?->age_category === 'teen' && ! $lockedGroup->hasAdultLeader()) {
+                throw ValidationException::withMessages([
+                    'life_group' => 'This group needs an adult leader before teens can join. Ask your youth leader.',
+                ]);
+            }
 
             $existing = LifeGroupMember::query()
                 ->where('life_group_id', $lockedGroup->id)

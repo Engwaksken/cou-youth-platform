@@ -12,12 +12,14 @@ use Illuminate\Database\Eloquent\Relations\HasOne;
 use Illuminate\Foundation\Auth\User as Authenticatable;
 use Illuminate\Notifications\Notifiable;
 use Illuminate\Support\Facades\Storage;
+use Laravel\Passkeys\Contracts\PasskeyUser;
+use Laravel\Passkeys\PasskeyAuthenticatable;
 use Laravel\Sanctum\HasApiTokens;
 
-class User extends Authenticatable
+class User extends Authenticatable implements PasskeyUser
 {
     /** @use HasFactory<UserFactory> */
-    use HasApiTokens, HasFactory, Notifiable;
+    use HasApiTokens, HasFactory, Notifiable, PasskeyAuthenticatable;
 
     public const CMS_ROLES = [
         'super_admin',
@@ -69,6 +71,7 @@ class User extends Authenticatable
     {
         return [
             'email_verified_at' => 'datetime',
+            'phone_verified_at' => 'datetime',
             'password' => 'hashed',
         ];
     }
@@ -86,6 +89,34 @@ class User extends Authenticatable
     public function youthProfile(): HasOne
     {
         return $this->hasOne(YouthProfile::class);
+    }
+
+    public function deviceCredentials(): HasMany
+    {
+        return $this->hasMany(DeviceCredential::class);
+    }
+
+    public function guardianConsent(): HasOne
+    {
+        return $this->hasOne(GuardianConsent::class)->latestOfMany();
+    }
+
+    public function hasVerifiedPhone(): bool
+    {
+        return $this->phone_verified_at !== null && filled($this->phone);
+    }
+
+    /**
+     * Teens (12-17) need an approved guardian consent before they can join
+     * groups, register for events, post prayer requests or make payments.
+     */
+    public function needsGuardianConsent(): bool
+    {
+        if ($this->youthProfile?->age_category !== 'teen') {
+            return false;
+        }
+
+        return $this->guardianConsent?->status !== 'approved';
     }
 
     public function hasCmsAccess(): bool

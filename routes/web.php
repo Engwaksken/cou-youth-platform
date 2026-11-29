@@ -30,6 +30,10 @@ use App\Http\Controllers\Admin\UserController;
 use App\Http\Controllers\Admin\UserOrganisationRoleController;
 use App\Http\Controllers\Api\V1\ChatbotController as YouthAssistantController;
 use App\Http\Controllers\Auth\AdminAuthController;
+use App\Http\Controllers\Auth\PhoneVerificationController;
+use App\Http\Controllers\Auth\SecuritySettingsController;
+use App\Http\Controllers\Auth\TwoFactorController;
+use App\Http\Controllers\GuardianConsentConfirmationController;
 use App\Http\Controllers\Auth\YouthAuthController;
 use App\Http\Controllers\HomeController;
 use App\Http\Controllers\PublicSiteController;
@@ -50,6 +54,12 @@ Route::get('/search', \App\Http\Controllers\SearchController::class)->middleware
 Route::get('/e/{token}', [PublicSiteController::class, 'registerByToken'])->name('public.event.register');
 Route::post('/e/{token}', [PublicSiteController::class, 'storeRegistrationByToken'])->name('public.event.register.store');
 
+// Parent/guardian consent page opened from the consent SMS (signed, expiring link + SMS code).
+Route::middleware(['signed', 'throttle:10,1'])->group(function (): void {
+    Route::get('/guardian/consent/{consent}', [GuardianConsentConfirmationController::class, 'show'])->name('guardian.consent.show');
+    Route::post('/guardian/consent/{consent}', [GuardianConsentConfirmationController::class, 'store'])->name('guardian.consent.store');
+});
+
 Route::middleware('guest')->group(function (): void {
     Route::get('/login', [YouthAuthController::class, 'showLogin'])->name('login');
     Route::post('/login', [YouthAuthController::class, 'login'])->middleware('throttle:youth-login')->name('login.attempt');
@@ -63,8 +73,31 @@ Route::middleware('guest')->group(function (): void {
     Route::post('/admin/login', [AdminAuthController::class, 'login'])->middleware('throttle:admin-login')->name('admin.login.attempt');
 });
 
+// Identity steps that must work before the phone is verified or two-step sign-in is done.
 Route::middleware('auth')->group(function (): void {
     Route::post('/logout', [YouthAuthController::class, 'logout'])->name('logout');
+
+    Route::get('/verify-phone', [PhoneVerificationController::class, 'show'])->name('phone.verify');
+    Route::post('/verify-phone/send', [PhoneVerificationController::class, 'send'])->middleware('throttle:otp-request')->name('phone.verify.send');
+    Route::post('/verify-phone', [PhoneVerificationController::class, 'verify'])->middleware('throttle:otp-verify')->name('phone.verify.check');
+    Route::post('/verify-phone/restart', [PhoneVerificationController::class, 'restart'])->name('phone.verify.restart');
+
+    // A child in danger must never be blocked by phone verification, so this sits outside phone.verified.
+    Route::get('/report-a-concern', [\App\Http\Controllers\SafeguardingConcernController::class, 'create'])->name('safeguarding.concerns.create');
+    Route::post('/report-a-concern', [\App\Http\Controllers\SafeguardingConcernController::class, 'store'])->middleware('throttle:5,1')->name('safeguarding.concerns.store');
+
+    Route::get('/two-factor', [TwoFactorController::class, 'show'])->name('two-factor.challenge');
+    Route::post('/two-factor/send', [TwoFactorController::class, 'send'])->middleware('throttle:otp-request')->name('two-factor.send');
+    Route::post('/two-factor', [TwoFactorController::class, 'verify'])->middleware('throttle:otp-verify')->name('two-factor.verify');
+});
+
+Route::middleware(['auth', 'phone.verified', 'two-factor'])->group(function (): void {
+    Route::get('/account/security', [SecuritySettingsController::class, 'show'])->name('account.security');
+    Route::delete('/account/security/devices/{deviceCredential}', [SecuritySettingsController::class, 'destroyDevice'])->middleware('step.up')->name('account.security.devices.destroy');
+    Route::post('/account/security/guardian-sms', [SecuritySettingsController::class, 'resendGuardianSms'])->middleware('throttle:otp-request')->name('account.security.guardian-sms');
+});
+
+Route::middleware(['auth', 'phone.verified'])->group(function (): void {
     Route::post('/youth-assistant', [YouthAssistantController::class, 'reply'])->middleware('throttle:30,1')->name('youth-assistant.reply');
 
     Route::get('/dashboard', [YouthPortalController::class, 'dashboard'])->name('youth.dashboard');
@@ -72,7 +105,9 @@ Route::middleware('auth')->group(function (): void {
     Route::get('/profile', [YouthPortalController::class, 'profile'])->name('youth.profile');
     Route::put('/profile', [YouthPortalController::class, 'updateProfile'])->name('youth.profile.update');
     Route::get('/my-life-groups', [YouthPortalController::class, 'lifeGroups'])->name('youth.life-groups');
-    Route::post('/my-life-groups/{lifeGroup}/join', [YouthPortalController::class, 'joinLifeGroup'])->name('youth.life-groups.join');
+    Route::post('/my-life-groups/{lifeGroup}/join', [YouthPortalController::class, 'joinLifeGroup'])->middleware('guardian.consent')->name('youth.life-groups.join');
+    Route::get('/my-life-groups/{lifeGroup}/meetings', [\App\Http\Controllers\LifeGroupMeetingController::class, 'index'])->name('life-groups.meetings.index');
+    Route::post('/my-life-groups/{lifeGroup}/meetings', [\App\Http\Controllers\LifeGroupMeetingController::class, 'store'])->name('life-groups.meetings.store');
     Route::delete('/my-life-groups/{lifeGroup}/leave', [YouthPortalController::class, 'leaveLifeGroup'])->name('youth.life-groups.leave');
     Route::get('/notifications', [YouthPortalController::class, 'notifications'])->name('youth.notifications');
     Route::patch('/notifications/read-all', [YouthPortalController::class, 'readAllNotifications'])->name('youth.notifications.read-all');
@@ -83,37 +118,37 @@ Route::middleware('auth')->group(function (): void {
     Route::get('/calendar', [YouthPortalController::class, 'calendar'])->name('youth.calendar');
 
     Route::get('/prayer', [PublicSiteController::class, 'prayer'])->name('public.prayer');
-    Route::post('/prayer', [PublicSiteController::class, 'storePrayer'])->middleware('throttle:10,1')->name('public.prayer.store');
+    Route::post('/prayer', [PublicSiteController::class, 'storePrayer'])->middleware(['throttle:10,1', 'guardian.consent'])->name('public.prayer.store');
 });
 
-Route::middleware(['auth', 'cms.access'])->prefix('admin')->name('admin.')->group(function (): void {
+Route::middleware(['auth', 'cms.access', 'two-factor'])->prefix('admin')->name('admin.')->group(function (): void {
     Route::get('/', [DashboardController::class, 'index'])->name('dashboard');
 
     Route::middleware('can:viewAny,'.\App\Models\OrganisationRole::class)->group(function (): void {
     Route::get('roles', [OrganisationRoleController::class, 'index'])->name('roles.index');
-    Route::post('roles', [OrganisationRoleController::class, 'store'])->name('roles.store');
-    Route::put('roles/{organisationRole}', [OrganisationRoleController::class, 'update'])->name('roles.update');
-    Route::delete('roles/{organisationRole}', [OrganisationRoleController::class, 'destroy'])->name('roles.destroy');
+    Route::post('roles', [OrganisationRoleController::class, 'store'])->middleware('step.up')->name('roles.store');
+    Route::put('roles/{organisationRole}', [OrganisationRoleController::class, 'update'])->middleware('step.up')->name('roles.update');
+    Route::delete('roles/{organisationRole}', [OrganisationRoleController::class, 'destroy'])->middleware('step.up')->name('roles.destroy');
     });
 
     Route::middleware('can:viewAny,'.\App\Models\User::class)->group(function (): void {
     Route::get('users', [UserController::class, 'index'])->name('users.index');
     Route::post('users', [UserController::class, 'store'])->name('users.store');
-    Route::get('users/export/csv', [UserController::class, 'exportCsv'])->name('users.export.csv');
-    Route::get('users/export/pdf', [UserController::class, 'exportPdf'])->name('users.export.pdf');
+    Route::get('users/export/csv', [UserController::class, 'exportCsv'])->middleware('step.up')->name('users.export.csv');
+    Route::get('users/export/pdf', [UserController::class, 'exportPdf'])->middleware('step.up')->name('users.export.pdf');
     });
     Route::get('users/{user}', [UserController::class, 'show'])->middleware('can:view,user')->whereNumber('user')->name('users.show');
     Route::get('profile', [\App\Http\Controllers\Admin\ProfileController::class, 'show'])->name('profile.show');
     Route::put('profile', [\App\Http\Controllers\Admin\ProfileController::class, 'update'])->name('profile.update');
     Route::put('users/{user}', [UserController::class, 'update'])->middleware('can:update,user')->name('users.update');
-    Route::delete('users/{user}', [UserController::class, 'destroy'])->middleware('can:delete,user')->name('users.destroy');
+    Route::delete('users/{user}', [UserController::class, 'destroy'])->middleware('can:delete,user')->middleware('step.up')->name('users.destroy');
 
     Route::middleware('can:viewAny,'.\App\Models\UserOrganisationRole::class)->group(function (): void {
     Route::get('user-organisation-roles', [UserOrganisationRoleController::class, 'index'])->name('user-organisation-roles.index');
-    Route::post('user-organisation-roles', [UserOrganisationRoleController::class, 'store'])->name('user-organisation-roles.store');
+    Route::post('user-organisation-roles', [UserOrganisationRoleController::class, 'store'])->middleware('step.up')->name('user-organisation-roles.store');
     Route::get('user-organisation-roles/{userOrganisationRole}', [UserOrganisationRoleController::class, 'show'])->name('user-organisation-roles.show');
-    Route::put('user-organisation-roles/{userOrganisationRole}', [UserOrganisationRoleController::class, 'update'])->name('user-organisation-roles.update');
-    Route::delete('user-organisation-roles/{userOrganisationRole}', [UserOrganisationRoleController::class, 'destroy'])->name('user-organisation-roles.destroy');
+    Route::put('user-organisation-roles/{userOrganisationRole}', [UserOrganisationRoleController::class, 'update'])->middleware('step.up')->name('user-organisation-roles.update');
+    Route::delete('user-organisation-roles/{userOrganisationRole}', [UserOrganisationRoleController::class, 'destroy'])->middleware('step.up')->name('user-organisation-roles.destroy');
     });
 
     Route::resource('organisation-units', OrganisationUnitController::class)->except(['show', 'create', 'edit']);
@@ -188,8 +223,11 @@ Route::middleware(['auth', 'cms.access'])->prefix('admin')->name('admin.')->grou
         ->where('file', 'audit-logs-\d{4}-\d{2}\.jsonl\.gz')
         ->name('activity-logs.archives.download');
     Route::get('guardian-consents', [GuardianConsentController::class, 'index'])->name('guardian-consents.index');
-    Route::post('guardian-consents/{guardianConsent}/approve', [GuardianConsentController::class, 'approve'])->name('guardian-consents.approve');
-    Route::post('guardian-consents/{guardianConsent}/reject', [GuardianConsentController::class, 'reject'])->name('guardian-consents.reject');
+    Route::get('safeguarding-concerns', [\App\Http\Controllers\Admin\SafeguardingConcernController::class, 'index'])->name('safeguarding-concerns.index');
+    Route::get('safeguarding-concerns/{concern}', [\App\Http\Controllers\Admin\SafeguardingConcernController::class, 'show'])->middleware('step.up')->name('safeguarding-concerns.show');
+    Route::put('safeguarding-concerns/{concern}', [\App\Http\Controllers\Admin\SafeguardingConcernController::class, 'update'])->middleware('step.up')->name('safeguarding-concerns.update');
+    Route::post('guardian-consents/{guardianConsent}/approve', [GuardianConsentController::class, 'approve'])->middleware('step.up')->name('guardian-consents.approve');
+    Route::post('guardian-consents/{guardianConsent}/reject', [GuardianConsentController::class, 'reject'])->middleware('step.up')->name('guardian-consents.reject');
     Route::get('notifications', [NotificationController::class, 'index'])->name('notifications.index');
     Route::post('notifications', [NotificationController::class, 'store'])->name('notifications.store');
     Route::put('notifications/{notification}', [NotificationController::class, 'update'])->name('notifications.update');
@@ -203,9 +241,9 @@ Route::middleware(['auth', 'cms.access'])->prefix('admin')->name('admin.')->grou
     Route::put('page-content/cards/{card}', [PageContentController::class, 'updateCard'])->name('page-content.cards.update');
     Route::delete('page-content/cards/{card}', [PageContentController::class, 'destroyCard'])->name('page-content.cards.destroy');
     Route::get('settings', [SiteSettingController::class, 'index'])->name('settings.index');
-    Route::put('settings', [SiteSettingController::class, 'update'])->name('settings.update');
-    Route::get('settings/backup', [SiteSettingController::class, 'backup'])->name('settings.backup');
-    Route::post('settings/backup-remote', [SiteSettingController::class, 'backupRemote'])->name('settings.backup-remote');
+    Route::put('settings', [SiteSettingController::class, 'update'])->middleware('step.up')->name('settings.update');
+    Route::get('settings/backup', [SiteSettingController::class, 'backup'])->middleware('step.up')->name('settings.backup');
+    Route::post('settings/backup-remote', [SiteSettingController::class, 'backupRemote'])->middleware('step.up')->name('settings.backup-remote');
     Route::get('bulk-messages', [BulkMessageController::class, 'index'])->name('bulk.index');
-    Route::post('bulk-messages', [BulkMessageController::class, 'store'])->name('bulk.store');
+    Route::post('bulk-messages', [BulkMessageController::class, 'store'])->middleware('step.up')->name('bulk.store');
 });

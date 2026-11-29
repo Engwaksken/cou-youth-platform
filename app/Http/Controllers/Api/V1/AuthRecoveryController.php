@@ -7,7 +7,9 @@ namespace App\Http\Controllers\Api\V1;
 use App\Http\Controllers\Controller;
 use App\Models\User;
 use App\Services\Auth\VerificationService;
+use App\Services\Auth\IdentityConfirmation;
 use Illuminate\Http\Request;
+use Illuminate\Validation\ValidationException;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Validation\Rules\Password;
 
@@ -81,6 +83,14 @@ class AuthRecoveryController extends Controller
         ]);
 
         $user = User::query()->where('email', $data['email'])->firstOrFail();
+
+        // A one-time email code is a single factor, so leaders and admins sign in with password + second step.
+        if (app(IdentityConfirmation::class)->twoFactorRequiredFor($user)) {
+            throw ValidationException::withMessages([
+                'email' => ['Administrator accounts sign in with a password and a second step.'],
+            ]);
+        }
+
         $verification->verify($user, 'login_otp', $data['code']);
         $user->tokens()->where('name', 'mobile')->delete();
         $token = $user->createToken('mobile')->plainTextToken;

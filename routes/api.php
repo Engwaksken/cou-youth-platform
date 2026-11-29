@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\V1\{
     AnnualThemeController,
     AuthController,
     AuthRecoveryController,
+    BiometricAuthController,
     BrandingController,
     CertificateController,
     CertificatePdfController,
@@ -22,6 +23,7 @@ use App\Http\Controllers\Api\V1\{
     NotificationController,
     NotificationPreferenceController,
     OrganisationController,
+    PhoneVerificationController,
     PaymentWebhookController,
     PrayerController,
     QuizController,
@@ -46,6 +48,14 @@ Route::prefix('v1')->group(function (): void {
     Route::post('/auth/password/reset', [AuthRecoveryController::class, 'resetPassword'])->middleware('throttle:password-recovery');
     Route::post('/auth/otp/request', [AuthRecoveryController::class, 'requestLoginOtp'])->middleware('throttle:otp-request');
     Route::post('/auth/otp/verify', [AuthRecoveryController::class, 'verifyLoginOtp'])->middleware('throttle:otp-verify');
+
+    // Two-step sign-in for leaders and admins: login returns 202 + challenge, then exchange it with the SMS code.
+    Route::post('/auth/two-factor/verify', [AuthController::class, 'verifyTwoFactor'])->middleware('throttle:otp-verify');
+    Route::post('/auth/two-factor/resend', [AuthController::class, 'resendTwoFactor'])->middleware('throttle:otp-request');
+
+    // Biometric sign-in with a device-bound key (fingerprint / face unlocks the key on the phone).
+    Route::post('/auth/biometric/challenge', [BiometricAuthController::class, 'challenge'])->middleware('throttle:20,1');
+    Route::post('/auth/biometric/login', [BiometricAuthController::class, 'login'])->middleware('throttle:otp-verify');
 
     Route::post('/payments/webhooks/{gatewaySlug}', [PaymentWebhookController::class, 'handle'])
         ->middleware('throttle:120,1');
@@ -91,23 +101,30 @@ Route::prefix('v1')->group(function (): void {
         Route::post('/auth/logout', [AuthController::class, 'logout']);
         Route::post('/auth/email/request', [AuthRecoveryController::class, 'requestEmailVerification']);
         Route::post('/auth/email/verify', [AuthRecoveryController::class, 'verifyEmail']);
+        Route::post('/auth/phone/request', [PhoneVerificationController::class, 'request'])->middleware('throttle:otp-request');
+        Route::post('/auth/phone/verify', [PhoneVerificationController::class, 'verify'])->middleware('throttle:otp-verify');
+
+        Route::get('/auth/biometric/devices', [BiometricAuthController::class, 'index']);
+        Route::post('/auth/biometric/devices', [BiometricAuthController::class, 'store'])->middleware('phone.verified');
+        Route::delete('/auth/biometric/devices/{credentialId}', [BiometricAuthController::class, 'destroy']);
 
         Route::post('/devices', [DeviceController::class, 'store']);
         Route::delete('/devices', [DeviceController::class, 'destroy']);
 
         Route::get('/guardian-consent', [GuardianConsentController::class, 'show']);
-        Route::post('/guardian-consent', [GuardianConsentController::class, 'store']);
+        Route::post('/guardian-consent', [GuardianConsentController::class, 'store'])->middleware('throttle:otp-request');
+        Route::post('/guardian-consent/resend', [GuardianConsentController::class, 'resend'])->middleware('throttle:otp-request');
 
-        Route::post('/events/{event}/register', [EventController::class, 'register']);
-        Route::post('/life-groups/{lifeGroup}/join', [LifeGroupController::class, 'join']);
+        Route::post('/events/{event}/register', [EventController::class, 'register'])->middleware(['phone.verified', 'guardian.consent']);
+        Route::post('/life-groups/{lifeGroup}/join', [LifeGroupController::class, 'join'])->middleware(['phone.verified', 'guardian.consent']);
 
-        Route::post('/donations', [DonationController::class, 'store']);
+        Route::post('/donations', [DonationController::class, 'store'])->middleware(['phone.verified', 'guardian.consent']);
         Route::get('/donations/{donation}', [DonationController::class, 'show']);
         Route::post('/donations/{donation}/verify', [DonationController::class, 'verify'])
             ->middleware('throttle:20,1');
         Route::get('/donations/{donation}/receipt', [ReceiptController::class, 'show']);
 
-        Route::post('/chatbot', [ChatbotController::class, 'reply']);
+        Route::post('/chatbot', [ChatbotController::class, 'reply'])->middleware('phone.verified');
 
         Route::get('/notifications', [NotificationController::class, 'index']);
         Route::post('/notifications/{receipt}/read', [NotificationController::class, 'read']);
@@ -123,7 +140,7 @@ Route::prefix('v1')->group(function (): void {
         Route::get('/certificates/{certificate}/pdf', [CertificatePdfController::class, 'show']);
 
         Route::get('/prayer-requests', [PrayerController::class, 'index']);
-        Route::post('/prayer-requests', [PrayerController::class, 'store']);
+        Route::post('/prayer-requests', [PrayerController::class, 'store'])->middleware(['phone.verified', 'guardian.consent']);
 
         Route::post('/moderation/reports', [ModerationController::class, 'report']);
         Route::get('/moderation/blocked', [ModerationController::class, 'blocked']);

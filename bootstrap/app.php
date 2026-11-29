@@ -3,6 +3,10 @@
 use App\Http\Middleware\AuditCmsMutations;
 use App\Http\Middleware\EnsureCmsAccess;
 use App\Http\Middleware\EnsureCmsModuleAccess;
+use App\Http\Middleware\EnsureGuardianConsent;
+use App\Http\Middleware\EnsurePhoneVerified;
+use App\Http\Middleware\EnsureTwoFactor;
+use App\Http\Middleware\RequireStepUp;
 use App\Http\Middleware\InjectPwaMetadata;
 use App\Http\Middleware\PreventCmsYouthAccess;
 use App\Http\Middleware\SecurityHeaders;
@@ -31,6 +35,10 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->alias([
             'cms.access' => EnsureCmsAccess::class,
             'cms.module' => EnsureCmsModuleAccess::class,
+            'phone.verified' => EnsurePhoneVerified::class,
+            'two-factor' => EnsureTwoFactor::class,
+            'step.up' => RequireStepUp::class,
+            'guardian.consent' => EnsureGuardianConsent::class,
         ]);
 
         $middleware->redirectGuestsTo('/login');
