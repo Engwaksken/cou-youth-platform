@@ -198,17 +198,41 @@
         .side-foot a{display:inline-flex;width:auto;padding:0;margin:6px 0 0;border:0;color:var(--primary);font-weight:700;background:none!important;box-shadow:none!important}
         .side-foot a i{color:var(--primary)}
         .side-foot-link{display:inline-flex;align-items:center;margin:6px 0 0;padding:0;border:0;background:none;color:var(--primary);font-weight:700;cursor:pointer}
-        /* Standard portal modal: <dialog class="y-dialog"> opened by [data-dialog-open="id"]. */
-        .y-dialog{width:min(40rem,calc(100% - 32px));max-height:calc(100dvh - 32px);padding:0;border:0;border-radius:18px;background:#fff;color:var(--text);box-shadow:0 24px 80px rgba(15,23,42,.3)}
+        /* Standard portal modal: <dialog class="y-dialog"> opened by [data-dialog-open="id"].
+           The head stays put, the body scrolls and .y-dialog-actions stays visible at the bottom.
+           Forms inside get one consistent field style; on phones the dialog becomes a bottom sheet. */
+        .y-dialog{width:min(40rem,calc(100% - 32px));max-width:none;max-height:calc(100dvh - 32px);padding:0;border:0;border-radius:18px;background:#fff;color:var(--text);box-shadow:0 24px 80px rgba(15,23,42,.3);overflow:hidden}
+        .y-dialog[open]{display:flex;flex-direction:column}
         .y-dialog.large{width:min(48rem,calc(100% - 32px))}
         .y-dialog::backdrop{background:rgba(15,23,42,.5)}
-        .y-dialog-head{display:flex;justify-content:space-between;gap:12px;align-items:flex-start;padding:22px 24px 6px}
-        .y-dialog-head h2{margin:0;font-size:1.25rem}.y-dialog-head p{margin:4px 0 0}
-        .y-dialog-body{padding:10px 24px 22px}
-        .y-dialog-close{border:0;background:transparent;width:40px;height:40px;min-width:40px;border-radius:10px;font-size:1.1rem;color:var(--muted);cursor:pointer}
+        html:has(dialog.y-dialog[open]){overflow:hidden}
+        .y-dialog-head{flex:none;display:flex;justify-content:space-between;gap:12px;align-items:flex-start;padding:20px 24px 14px;border-bottom:1px solid var(--line,#eaecf0)}
+        .y-dialog-head h2{margin:0;font-size:1.25rem}.y-dialog-head p{margin:4px 0 0;font-size:.9rem}
+        .y-dialog-head .section-head{margin:0}
+        .y-dialog-body{flex:1;min-height:0;overflow-y:auto;overscroll-behavior:contain;padding:16px 24px 0}
+        .y-dialog-body>:last-child:not(form){margin-bottom:22px}
+        .y-dialog-close{flex:none;border:0;background:transparent;width:40px;height:40px;min-width:40px;border-radius:10px;font-size:1.1rem;color:var(--muted);cursor:pointer}
         .y-dialog-close:hover{background:var(--primary-soft);color:var(--primary)}
-        .y-dialog-actions{display:flex;justify-content:flex-end;gap:10px;margin-top:6px}
-        @media(max-width:640px){.y-dialog-head,.y-dialog-body{padding-inline:16px}.y-dialog-actions .btn{flex:1}}
+        .y-dialog-actions{position:sticky;bottom:0;z-index:2;display:flex;justify-content:flex-end;flex-wrap:wrap;gap:10px;margin:18px -24px 0;padding:14px 24px 18px;background:#fff;border-top:1px solid var(--line,#eaecf0)}
+        .y-dialog-actions .btn{margin:0}
+        .y-dialog-body form{display:grid;gap:14px}
+        .y-dialog-body label:not(.y-check):not(.anonymous-option){display:flex;flex-direction:column;gap:6px;margin:0;font-weight:700;color:var(--ink)}
+        .y-dialog-body label small{font-weight:500;font-size:.82rem;color:var(--muted)}
+        .y-dialog-body :is(input:not([type=checkbox]):not([type=radio]):not([type=hidden]):not([type=file]),select,textarea){box-sizing:border-box;width:100%;min-height:44px;padding:10px 12px;border:1.5px solid var(--line,#d0d5dd);border-radius:12px;background:#fff;color:var(--ink);font:inherit;font-weight:500}
+        .y-dialog-body textarea{min-height:7.5rem;resize:vertical;line-height:1.5}
+        .y-dialog-body :is(input,select,textarea):focus{outline:0;border-color:var(--primary);box-shadow:0 0 0 4px var(--primary-soft)}
+        .y-dialog-body :is(input,select,textarea)[aria-invalid=true]{border-color:#d92d20}
+        .y-dialog-body .form-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}
+        .y-dialog-body .form-errors{margin:0 0 14px;padding:12px 14px;border-radius:12px;background:#fff1f2;border:1px solid #fecdd3;color:#9f1239;font-size:.9rem}
+        .y-dialog-body .form-errors ul{margin:6px 0 0;padding-left:18px}
+        .y-check{display:flex;gap:10px;align-items:flex-start;font-weight:500;line-height:1.45;cursor:pointer}
+        .y-check input{flex:none;width:18px;height:18px;margin:2px 0 0;accent-color:var(--primary)}
+        @media(max-width:640px){
+            .y-dialog,.y-dialog.large{width:100%;max-height:94dvh;margin:auto 0 0;border-radius:18px 18px 0 0}
+            .y-dialog-head{padding:16px 16px 12px}.y-dialog-body{padding:14px 16px 0}
+            .y-dialog-actions{margin-inline:-16px;padding:12px 16px calc(14px + env(safe-area-inset-bottom))}.y-dialog-actions .btn{flex:1}
+            .y-dialog-body .form-grid{grid-template-columns:1fr}
+        }
         .side-toggle{display:flex;align-items:center;gap:12px;width:100%;margin:0 0 6px;padding:9px 12px;border:1.5px dashed color-mix(in srgb,var(--side-ink) 22%,transparent);border-radius:14px;background:transparent;color:color-mix(in srgb,var(--side-ink) 70%,transparent);font-weight:650;font-size:.85rem;cursor:pointer;white-space:nowrap}
         .side-toggle i{width:20px;flex:0 0 20px;text-align:center;transition:transform .2s ease}
         .side-toggle:hover{color:var(--side-ink);border-style:solid}
@@ -311,7 +335,7 @@
         <div class="side-foot">
             Looking for something else?
             <a href="{{ route('home') }}" target="_blank" rel="noopener noreferrer"><i class="fas fa-arrow-up-right-from-square"></i>&nbsp;Main website</a>
-            @if(!empty($brand['support_email']))<br><button type="button" class="side-foot-link" data-compose data-to="team" data-to-label="Youth ministry team"><i class="fas fa-envelope" aria-hidden="true"></i>&nbsp;Message the team</button>@endif
+            @if(!empty($brand['support_email']))<br><a class="side-foot-link" href="{{ route('youth.messages.compose', ['to' => 'team']) }}"><i class="fas fa-envelope" aria-hidden="true"></i>&nbsp;Message the team</a>@endif
         </div>
     </aside>
     <div class="mobile-nav-backdrop" data-mobile-nav-backdrop aria-hidden="true"></div>

@@ -154,7 +154,7 @@ class YouthHubsAndMessagesTest extends TestCase
         $this->actingAs($this->member('Ann'))->get(route('youth.dashboard'))
             ->assertOk()
             ->assertSee('id="composeWindow"', false)
-            ->assertSee('data-compose data-to="team"', false)
+            ->assertSee('href="'.e(route('youth.messages.compose', ['to' => 'team'])).'"', false)
             ->assertDontSee('mailto:youth@example.org', false);
     }
 
@@ -316,5 +316,56 @@ class YouthHubsAndMessagesTest extends TestCase
         $this->get(route('youth.profile'))->assertOk()->assertDontSee('name="phone"', false)->assertSee('Change number');
         $this->put(route('youth.profile.update'), $form + ['phone' => '0772 999999'])->assertSessionHasNoErrors();
         $this->assertSame($changed, $user->fresh()->phone);
+    }
+
+    public function test_message_the_team_opens_a_full_compose_page(): void
+    {
+        $this->actingAs($this->member('Ann'));
+
+        $this->get(route('youth.messages.compose', ['to' => 'team', 'subject' => 'Camp question']))->assertOk()
+            ->assertSee('New message')
+            ->assertSee('<option value="team" selected>Youth ministry team</option>', false)
+            ->assertSee('value="Camp question"', false)
+            ->assertSee('name="_form" value="compose_page"', false)
+            ->assertSee('class="mail-compose active"', false);
+
+        // A failed send comes back to the page with what was written.
+        $this->from(route('youth.messages.compose', ['to' => 'team']))
+            ->post(route('youth.messages.store'), ['_form' => 'compose_page', 'to' => 'team', 'subject' => '', 'body' => 'Keep this text'])
+            ->assertRedirect(route('youth.messages.compose', ['to' => 'team']));
+        $this->get(route('youth.messages.compose', ['to' => 'team']))->assertSee('Keep this text');
+
+        $this->post(route('youth.messages.store'), ['_form' => 'compose_page', 'to' => 'team', 'subject' => 'Camp question', 'body' => 'When is it?'])
+            ->assertRedirect(route('youth.messages', ['folder' => 'sent']));
+    }
+
+    public function test_reply_opens_the_compose_page_with_the_original_quoted(): void
+    {
+        $ann = $this->member('Ann', 'youth', true);
+        $ben = $this->member('Ben', 'youth', true);
+        $this->actingAs($ann)->post(route('youth.messages.store'), ['to' => 'member:'.$ben->id, 'subject' => 'Worship team', 'body' => 'Would you like to join us?']);
+        $message = \App\Models\MemberMessage::query()->firstOrFail();
+
+        $this->actingAs($ben)->get(route('youth.messages.show', $message))
+            ->assertSee(route('youth.messages.compose', ['reply' => $message->id]), false);
+
+        $this->get(route('youth.messages.compose', ['reply' => $message->id]))->assertOk()
+            ->assertSee('value="Re: Worship team"', false)
+            ->assertSee('name="to" value="member:'.$ann->id.'"', false)
+            ->assertSee('name="reply_to_id" value="'.$message->id.'"', false)
+            ->assertSee('Would you like to join us?');
+
+        // Someone who did not receive the message cannot reply to it or read it this way.
+        $this->actingAs($this->member('Eve', 'youth', true))->get(route('youth.messages.compose', ['reply' => $message->id]))->assertOk()
+            ->assertDontSee('Would you like to join us?')->assertDontSee('name="reply_to_id" value="'.$message->id.'"', false);
+    }
+
+    public function test_compose_popup_shows_errors_after_a_failed_send_instead_of_crashing(): void
+    {
+        $this->actingAs($this->member('Ann'))->from(route('youth.dashboard'))
+            ->post(route('youth.messages.store'), ['_form' => 'compose', 'to' => 'team', 'subject' => '', 'body' => 'Hello'])
+            ->assertSessionHasErrors('subject');
+
+        $this->get(route('youth.dashboard'))->assertOk()->assertSee('class="compose-errors"', false);
     }
 }

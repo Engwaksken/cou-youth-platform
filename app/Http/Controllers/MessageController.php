@@ -15,7 +15,7 @@ use Illuminate\Support\Facades\Mail;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
 
-/** The member's messages: an inbox, sent items and a compose window, instead of mailto links. */
+/** The member's messages: an inbox, sent items and a Gmail-style compose page, instead of mailto links. */
 class MessageController extends Controller
 {
     public function __construct(private readonly MessageRecipients $recipients)
@@ -36,6 +36,50 @@ class MessageController extends Controller
         }
 
         return $this->mailbox($request, $message);
+    }
+
+    /**
+     * Full-page compose, laid out like Gmail. ?to=team|member:5|church:3|event:9 fixes the recipient,
+     * ?subject= prefills the subject and ?reply={message id} answers a message the member received.
+     */
+    public function compose(Request $request): View
+    {
+        $user = $request->user();
+        $replyTo = null;
+        $recipient = null;
+
+        if ($request->filled('reply')) {
+            $replyTo = MemberMessage::query()->with('sender')->find((int) $request->query('reply'));
+            $canReply = $replyTo
+                && $replyTo->isVisibleTo($user)
+                && (int) $replyTo->recipient_user_id === (int) $user->id
+                && $replyTo->sender instanceof User
+                && $this->recipients->canMessageMember($user, $replyTo->sender);
+            if (! $canReply) {
+                $replyTo = null;
+            } else {
+                $recipient = $this->recipients->resolve($user, 'member:'.$replyTo->sender_id);
+            }
+        }
+
+        if ($recipient === null && $request->filled('to')) {
+            $recipient = $this->recipients->resolve($user, (string) $request->query('to'));
+        }
+
+        $subject = $replyTo
+            ? (str_starts_with($replyTo->subject, 'Re: ') ? $replyTo->subject : 'Re: '.$replyTo->subject)
+            : mb_substr(trim((string) $request->query('subject', '')), 0, 190);
+
+        return view('youth.messages.compose', [
+            'folder' => 'compose',
+            'composing' => true,
+            'recipient' => $recipient,
+            'teamAvailable' => $this->recipients->teamEmail() !== null,
+            'subject' => $subject,
+            'replyTo' => $replyTo,
+            'unread' => MemberMessage::query()->inboxOf($user)->whereNull('read_at')->count(),
+            'sentCount' => MemberMessage::query()->sentBy($user)->count(),
+        ]);
     }
 
     public function store(Request $request, BrandingService $branding): RedirectResponse

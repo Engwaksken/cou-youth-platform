@@ -7,7 +7,7 @@
     <p>{{ $talent['intro'] }}</p>
     <div class="talent-actions">
         @if($teamAvailable)
-            <button type="button" class="btn btn-primary" data-compose data-to="team" data-to-label="Youth ministry team" data-subject="Sharing my talent: {{ \App\Models\Content::TALENT_AREAS[$area] }}"><i class="fas fa-hand-sparkles" aria-hidden="true"></i> Share your talent</button>
+            <a class="btn btn-primary" href="{{ route('youth.messages.compose', ['to' => 'team', 'subject' => 'Sharing my talent: '.(\App\Models\Content::TALENT_AREAS[$area])]) }}"><i class="fas fa-hand-sparkles" aria-hidden="true"></i> Share your talent</a>
         @endif
         @unless($hasTalents)
             <a class="btn btn-light" href="{{ route('youth.profile') }}#profile-interests"><i class="fas fa-plus" aria-hidden="true"></i> Add your gifts to your profile</a>

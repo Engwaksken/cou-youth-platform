@@ -21,6 +21,13 @@ class SafeguardingConcern extends Model
 
     public const STATUSES = ['new', 'in_review', 'closed'];
 
+    /** How each status reads to the person who made the report. */
+    public const REPORTER_STATUSES = [
+        'new' => ['Received', 'Waiting for a safeguarding officer to pick it up.'],
+        'in_review' => ['Being looked into', 'A safeguarding officer is working on it.'],
+        'closed' => ['Closed', 'The officers have finished handling this report.'],
+    ];
+
     protected $fillable = [
         'reporter_user_id', 'organisation_unit_id', 'category', 'urgent', 'about', 'description',
         'contact_ok', 'status', 'officer_notes', 'handled_by', 'closed_at',

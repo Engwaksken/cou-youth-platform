@@ -6,7 +6,7 @@
     <h1>{{ $hub['title'] }} <span class="scribble">{{ $hub['highlight'] }}</span></h1>
     <p>{{ $hub['intro'] }}</p>
     @if($teamAvailable)
-        <button type="button" class="btn btn-primary" data-compose data-to="team" data-to-label="Youth ministry team" data-subject="{{ $hub['cta']['subject'] }}"><i class="fas {{ $hub['cta']['icon'] }}" aria-hidden="true"></i> {{ $hub['cta']['label'] }}</button>
+        <a class="btn btn-primary" href="{{ route('youth.messages.compose', ['to' => 'team', 'subject' => ($hub['cta']['subject'])]) }}"><i class="fas {{ $hub['cta']['icon'] }}" aria-hidden="true"></i> {{ $hub['cta']['label'] }}</a>
     @endif
 </section>
 
@@ -44,7 +44,7 @@
         <h2>{{ $search !== '' ? 'Nothing matches your search' : 'Nothing posted yet' }}</h2>
         <p class="muted">{{ $search !== '' ? 'Try another word, or clear the search.' : $hub['empty'] }}</p>
         @if($teamAvailable && $search === '')
-            <button type="button" class="btn btn-light" data-compose data-to="team" data-to-label="Youth ministry team" data-subject="{{ $hub['cta']['subject'] }}"><i class="fas fa-envelope" aria-hidden="true"></i> Message the team</button>
+            <a class="btn btn-light" href="{{ route('youth.messages.compose', ['to' => 'team', 'subject' => ($hub['cta']['subject'])]) }}"><i class="fas fa-envelope" aria-hidden="true"></i> Message the team</a>
         @endif
     </div>
 @endif

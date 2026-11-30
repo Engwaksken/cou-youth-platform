@@ -139,6 +139,7 @@ Route::middleware(['auth', 'phone.verified'])->group(function (): void {
     // Messages: inbox, sent and a compose window (replaces mailto links in the portal).
     Route::get('/messages', [\App\Http\Controllers\MessageController::class, 'index'])->name('youth.messages');
     Route::post('/messages', [\App\Http\Controllers\MessageController::class, 'store'])->middleware('throttle:10,1')->name('youth.messages.store');
+    Route::get('/messages/compose', [\App\Http\Controllers\MessageController::class, 'compose'])->name('youth.messages.compose');
     Route::get('/messages/{message}', [\App\Http\Controllers\MessageController::class, 'show'])->name('youth.messages.show');
     Route::delete('/messages/{message}', [\App\Http\Controllers\MessageController::class, 'destroy'])->name('youth.messages.destroy');
     Route::get('/calendar', [YouthPortalController::class, 'calendar'])->name('youth.calendar');

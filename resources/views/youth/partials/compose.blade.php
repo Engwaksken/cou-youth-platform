@@ -29,7 +29,7 @@
         <input type="hidden" name="reply_to_id" value="{{ $composeOld ? old('reply_to_id') : '' }}" data-compose-reply>
         <input type="hidden" name="to_label" value="{{ $composeLabel }}" data-compose-label-input>
         @if($composeErrors)
-            <div class="compose-errors" role="alert">@foreach($errors->only(['to', 'subject', 'body']) as $error){{ $error }} @endforeach</div>
+            <div class="compose-errors" role="alert">@foreach(collect($errors->getMessages())->only(['to', 'subject', 'body'])->flatten() as $error){{ $error }} @endforeach</div>
         @endif
         <div class="compose-row">
             <label for="composeTo">To</label>

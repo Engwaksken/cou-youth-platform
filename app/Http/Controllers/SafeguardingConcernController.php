@@ -22,9 +22,22 @@ use Illuminate\View\View;
  */
 final class SafeguardingConcernController extends Controller
 {
-    public function create(): View
+    /**
+     * The member's own reports with their progress, and the report form in a modal.
+     * Only the reference, topic, date and status are shown back: never the details or the
+     * officers' notes, in case someone else gets into the account.
+     */
+    public function create(Request $request): View
     {
-        return view('youth.report-concern', ['categories' => SafeguardingConcern::CATEGORIES]);
+        $concerns = SafeguardingConcern::query()
+            ->where('reporter_user_id', $request->user()->id)
+            ->latest()
+            ->get(['id', 'reference', 'category', 'urgent', 'status', 'created_at', 'updated_at', 'closed_at']);
+
+        return view('youth.report-concern', [
+            'categories' => SafeguardingConcern::CATEGORIES,
+            'concerns' => $concerns,
+        ]);
     }
 
     public function store(Request $request, AuditService $audit, SmsSender $sms): RedirectResponse

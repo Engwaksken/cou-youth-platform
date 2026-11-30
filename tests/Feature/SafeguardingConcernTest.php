@@ -119,4 +119,51 @@ class SafeguardingConcernTest extends TestCase
         $this->actingAs($elsewhere)->withSession(['auth.password_confirmed_at' => now()->getTimestamp()])
             ->get(route('admin.safeguarding-concerns.show', $concern))->assertForbidden();
     }
+
+    public function test_members_track_their_own_reports_without_the_details_being_shown(): void
+    {
+        $unit = OrganisationUnit::query()->where('type', 'diocese')->firstOrFail()->id;
+        $member = $this->member($unit);
+        $someoneElse = $this->member($unit);
+
+        $this->actingAs($member)->get(route('safeguarding.concerns.create'))->assertOk()
+            ->assertSee('<dialog id="concernDialog" class="y-dialog large"', false)
+            ->assertSee('data-dialog-open="concernDialog"', false)
+            ->assertSee("You haven't reported anything", false)
+            ->assertDontSee('<dialog id="concernDialog" class="y-dialog large" aria-labelledby="concern-form-title"  data-open-on-load', false);
+
+        $this->post(route('safeguarding.concerns.store'), [
+            'category' => 'bullying', 'about' => 'Someone at school', 'description' => 'They push me around every break time.',
+        ])->assertRedirect(route('safeguarding.concerns.create'));
+        $mine = SafeguardingConcern::query()->firstOrFail();
+
+        $this->actingAs($someoneElse)->post(route('safeguarding.concerns.store'), [
+            'category' => 'other', 'about' => 'Other person', 'description' => 'A different report entirely.',
+        ]);
+        $theirs = SafeguardingConcern::query()->whereKeyNot($mine->id)->firstOrFail();
+        $this->flushSession(); // drop the other member's "thank you" flash, which shows their reference
+
+        $page = $this->actingAs($member)->get(route('safeguarding.concerns.create'))->assertOk();
+        $page->assertSee($mine->reference)->assertSee('Bullying or harassment')->assertSee('Received')
+            ->assertDontSee($theirs->reference)
+            ->assertDontSee('They push me around')->assertDontSee('Someone at school');
+
+        $mine->update(['status' => 'in_review', 'officer_notes' => 'Spoke to the head teacher']);
+        $this->get(route('safeguarding.concerns.create'))->assertSee('Being looked into')->assertSee('aria-current="step"', false)->assertDontSee('Spoke to the head teacher');
+    }
+
+    public function test_a_failed_report_reopens_the_modal_with_the_errors(): void
+    {
+        $member = $this->member(OrganisationUnit::query()->where('type', 'diocese')->firstOrFail()->id);
+
+        $this->actingAs($member)->from(route('safeguarding.concerns.create'))
+            ->post(route('safeguarding.concerns.store'), ['category' => 'bullying', 'about' => 'Me', 'description' => 'short'])
+            ->assertSessionHasErrors('description');
+
+        $this->get(route('safeguarding.concerns.create'))->assertOk()
+            ->assertSee('aria-labelledby="concern-form-title"  data-open-on-load', false)
+            ->assertSee('value="Me"', false)
+            ->assertSee('The description field must be at least 10 characters.');
+        $this->assertDatabaseCount('safeguarding_concerns', 0);
+    }
 }
