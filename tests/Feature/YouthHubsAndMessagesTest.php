@@ -70,6 +70,21 @@ class YouthHubsAndMessagesTest extends TestCase
         $this->get(route('public.news', ['type' => 'pastoral_message']))->assertOk()->assertSee('Advent letter from the Bishop');
     }
 
+    public function test_grow_hubs_are_live_and_list_their_own_type(): void
+    {
+        $this->content('skills', 'Tailoring course');
+        $this->content('entrepreneurship', 'Business bootcamp');
+        $this->content('career', 'Bank internship');
+        $this->content('scholarship', 'University bursary');
+
+        $this->actingAs($this->member('Ann'));
+
+        $this->get(route('youth.skills'))->assertOk()->assertSee('Tailoring course')->assertDontSee('Business bootcamp')->assertDontSee('is coming soon');
+        $this->get(route('youth.entrepreneurship'))->assertOk()->assertSee('Business bootcamp');
+        $this->get(route('youth.careers'))->assertOk()->assertSee('Bank internship')->assertDontSee('University bursary');
+        $this->get(route('youth.scholarships'))->assertOk()->assertSee('University bursary');
+    }
+
     public function test_admins_can_publish_the_new_content_types(): void
     {
         $this->assertContains('pastoral_message', array_keys(\App\Http\Controllers\PublicSiteController::PUBLIC_CONTENT_TYPES));
@@ -275,5 +290,31 @@ class YouthHubsAndMessagesTest extends TestCase
             ->assertSee('Member since')
             ->assertSee('Football')
             ->assertDontSee($user->email);
+    }
+
+    public function test_members_can_add_and_edit_their_phone_on_the_profile(): void
+    {
+        $user = $this->member('Peter Okello');
+        $dioceseId = (int) \App\Support\ChurchOfUgandaDioceses::options()->first()->id;
+        $form = ['date_of_birth' => now()->subYears(22)->format('Y-m-d'), 'diocese_id' => $dioceseId];
+
+        $this->actingAs($user)->get(route('youth.profile'))->assertOk()->assertSee('name="phone"', false);
+
+        $this->put(route('youth.profile.update'), $form + ['phone' => '0772 123456'])->assertSessionHasNoErrors();
+        $this->assertNotNull($user->fresh()->phone);
+        $this->assertNull($user->fresh()->phone_verified_at);
+
+        $this->put(route('youth.profile.update'), $form + ['phone' => '0701 234567'])->assertSessionHasNoErrors();
+        $changed = $user->fresh()->phone;
+        $this->assertNotNull($changed);
+
+        $this->put(route('youth.profile.update'), $form + ['phone' => 'not a phone'])->assertSessionHasErrors('phone');
+        $this->assertSame($changed, $user->fresh()->phone);
+
+        // A verified number is not changed from the profile form.
+        $user->forceFill(['phone_verified_at' => now()])->save();
+        $this->get(route('youth.profile'))->assertOk()->assertDontSee('name="phone"', false)->assertSee('Change number');
+        $this->put(route('youth.profile.update'), $form + ['phone' => '0772 999999'])->assertSessionHasNoErrors();
+        $this->assertSame($changed, $user->fresh()->phone);
     }
 }

@@ -59,6 +59,10 @@ final class PublicSiteController extends Controller
         'community_transformation' => 'Community transformation',
         'advocacy' => 'Advocacy',
         'pastoral_message' => 'Pastoral messages',
+        'skills' => 'Skills',
+        'entrepreneurship' => 'Entrepreneurship',
+        'career' => 'Careers',
+        'scholarship' => 'Scholarships',
     ];
 
     public function news(Request $request): View

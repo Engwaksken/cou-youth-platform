@@ -2,7 +2,7 @@
 @section('title','Content')
 @section('content')
 @php
-$contentTypes=['news'=>'News','announcement'=>'Announcement','devotion'=>'Devotion','bible_study'=>'Bible Study','resource'=>'Resource','opportunity'=>'Opportunity','mission'=>'Mission & Evangelism','talent'=>'Talent Hub','youth_business'=>'Youth Business Directory','volunteering'=>'Volunteering','community_transformation'=>'Community Transformation','advocacy'=>'Advocacy','pastoral_message'=>'Pastoral Message'];
+$contentTypes=['news'=>'News','announcement'=>'Announcement','devotion'=>'Devotion','bible_study'=>'Bible Study','resource'=>'Resource','opportunity'=>'Opportunity','mission'=>'Mission & Evangelism','talent'=>'Talent Hub','youth_business'=>'Youth Business Directory','volunteering'=>'Volunteering','community_transformation'=>'Community Transformation','advocacy'=>'Advocacy','pastoral_message'=>'Pastoral Message','skills'=>'Skills Training','entrepreneurship'=>'Entrepreneurship','career'=>'Career Opportunity','scholarship'=>'Scholarship'];
 $maxType=max(1,(int)collect($typeCounts)->max());
 @endphp
 <div class="page-head"><div><h1><i class="fas fa-newspaper"></i> Content</h1><p>Publish youth ministry updates, discipleship material, missions, opportunities, talent profiles and youth businesses.</p></div><button class="btn btn-primary" data-open-modal="content-create"><i class="fas fa-plus"></i> Add Content</button></div>

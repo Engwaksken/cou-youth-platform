@@ -43,16 +43,6 @@ class YouthMenuTest extends TestCase
         }
     }
 
-    public function test_planned_features_are_shown_as_coming_soon_not_links(): void
-    {
-        $side = $this->sidebar(route('youth.dashboard'));
-
-        foreach (['Skills', 'Entrepreneurship', 'Careers', 'Scholarships'] as $label) {
-            $this->assertMatchesRegularExpression('/<span class="nav-soon"[^>]*>\s*<i[^>]*><\/i> <span class="label">'.preg_quote($label, '/').'<\/span><span class="soon-pill">Soon<\/span>/', $side);
-            $this->assertDoesNotMatchRegularExpression('/<a [^>]*>\s*<i[^>]*><\/i> <span class="label">'.preg_quote($label, '/').'<\/span>/', $side);
-        }
-    }
-
     public function test_new_hubs_are_real_links(): void
     {
         $side = $this->sidebar(route('youth.dashboard'));
@@ -65,6 +55,10 @@ class YouthMenuTest extends TestCase
             'Podcasts' => 'youth.podcasts',
             'Pastoral Messages' => 'youth.pastoral-messages',
             'Messages' => 'youth.messages',
+            'Skills' => 'youth.skills',
+            'Entrepreneurship' => 'youth.entrepreneurship',
+            'Careers' => 'youth.careers',
+            'Scholarships' => 'youth.scholarships',
             'Music' => ['youth.talent', ['area' => 'music']],
             'Sports' => ['youth.talent', ['area' => 'sports']],
             'Arts' => ['youth.talent', ['area' => 'arts']],

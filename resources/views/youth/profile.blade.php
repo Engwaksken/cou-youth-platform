@@ -8,7 +8,7 @@
     $photoUrl = auth()->user()->photoUrl();
     // Open the tab that has a problem after a failed save.
     $tabErrors = [
-        'basics' => $errors->hasAny(['date_of_birth', 'diocese_id', 'organisation_unit_id', 'school_institution', 'photo', 'remove_photo']),
+        'basics' => $errors->hasAny(['date_of_birth', 'diocese_id', 'organisation_unit_id', 'school_institution', 'phone', 'photo', 'remove_photo']),
         'interests' => $errors->hasAny(['interests', 'talents', 'skills', 'ministry_interests']),
         'privacy' => $errors->has('profile_public'),
     ];
@@ -175,7 +175,16 @@
                 </select>
                 <small>Churches are filtered by the diocese you selected.</small>
             </label>
-            <label class="span-2">School, college or work
+            <label>Mobile number <span class="optional">(optional)</span>
+                @if($user->hasVerifiedPhone())
+                    <input type="tel" value="{{ $user->phone }}" readonly aria-describedby="profile-phone-help">
+                    <small id="profile-phone-help"><i class="fas fa-circle-check" aria-hidden="true"></i> Verified.@if(in_array('phone', (array) config('cou_auth.verification.channels', ['email', 'phone']), true)) <a href="{{ route('verify.show', ['method' => 'phone', 'change' => 1]) }}">Change number</a>@endif</small>
+                @else
+                    <input type="tel" name="phone" maxlength="40" value="{{ old('phone', $user->phone) }}" placeholder="0772 123456" autocomplete="tel" @error('phone') aria-invalid="true" @enderror>
+                    @error('phone')<small class="field-error">{{ $message }}</small>@else<small>Used to reach you about events and to sign in once verified. Never shown publicly.</small>@enderror
+                @endif
+            </label>
+            <label>School, college or work
                 <input type="text" name="school_institution" maxlength="190" value="{{ old('school_institution', $profile?->school_institution) }}" placeholder="e.g. Makerere University, Gayaza High School, or where you work">
             </label>
         </div>
@@ -252,6 +261,7 @@ document.addEventListener('DOMContentLoaded', () => {
 </script>
 
 <style>
+.profile-form .field-error{color:#b42318;font-weight:600}
 .pf-card{padding:0!important;overflow:hidden;margin:2px 0 18px}
 .pf-cover{height:120px;background:linear-gradient(120deg,var(--primary) 0%,var(--secondary) 70%,var(--sun) 140%)}
 .pf-main{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:20px;align-items:end;padding:0 24px 22px;margin-top:-44px}

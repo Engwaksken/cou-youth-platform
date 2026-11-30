@@ -18,6 +18,7 @@ use App\Models\PlatformNotificationReceipt;
 use App\Models\YouthProfile;
 use App\Support\ChurchOfUgandaDioceses;
 use App\Support\UserProfilePhoto;
+use App\Services\Auth\PhoneNumber;
 use App\Services\Engagement\DailyEngagementService;
 use App\Services\Safeguarding\AgeCategoryService;
 use App\Services\Sms\SmsSender;
@@ -188,13 +189,14 @@ final class YouthPortalController extends Controller
         ];
     }
 
-    public function updateProfile(Request $request): RedirectResponse
+    public function updateProfile(Request $request, PhoneNumber $phones): RedirectResponse
     {
         $data = $request->validate([
             'date_of_birth' => ['required', 'date', 'before:today'],
             'organisation_unit_id' => ['nullable', Rule::exists('organisation_units', 'id')->where('type', 'local_church')->where('is_active', true)],
             'diocese_id' => ['required', 'integer', ChurchOfUgandaDioceses::existsRule()],
             'school_institution' => ['nullable', 'string', 'max:190'],
+            'phone' => ['nullable', 'string', 'max:40'],
             'interests' => ['nullable', 'string', 'max:2000'],
             'talents' => ['nullable', 'string', 'max:2000'],
             'skills' => ['nullable', 'string', 'max:2000'],
@@ -237,8 +239,18 @@ final class YouthPortalController extends Controller
 
         $data['profile_public'] = $request->boolean('profile_public');
 
+        // The phone lives on the user. A verified number is only changed through the
+        // SMS verification flow, so here it is saved only while it is not verified.
+        $user = $request->user();
+        if (array_key_exists('phone', $data) && ! $user->hasVerifiedPhone()) {
+            $user->phone = filled($data['phone']) ? $phones->normalise((string) $data['phone']) : null;
+            $user->phone_verified_at = null;
+            $user->save();
+        }
+        unset($data['phone']);
+
         YouthProfile::updateOrCreate(
-            ['user_id' => $request->user()->id],
+            ['user_id' => $user->id],
             $data,
         );
 

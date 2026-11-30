@@ -64,10 +64,10 @@
         'Grow' => [
             $link('youth.academy', 'fa-graduation-cap', 'Leadership', [], 'youth.academy*'),
             $link('youth.mentoring', 'fa-handshake', 'Mentoring', [], 'youth.mentoring*'),
-            $soon('fa-screwdriver-wrench', 'Skills'),
-            $soon('fa-lightbulb', 'Entrepreneurship'),
-            $soon('fa-briefcase', 'Careers'),
-            $soon('fa-award', 'Scholarships'),
+            $link('youth.skills', 'fa-screwdriver-wrench', 'Skills'),
+            $link('youth.entrepreneurship', 'fa-lightbulb', 'Entrepreneurship'),
+            $link('youth.careers', 'fa-briefcase', 'Careers'),
+            $link('youth.scholarships', 'fa-award', 'Scholarships'),
         ],
         'Serve' => [
             $link('youth.missions', 'fa-hands-praying', 'Missions', [], 'youth.missions*'),

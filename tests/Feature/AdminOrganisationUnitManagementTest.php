@@ -125,4 +125,37 @@ final class AdminOrganisationUnitManagementTest extends TestCase
 
         $this->assertDatabaseMissing('organisation_units', ['name' => 'Wrong Diocese Church']);
     }
+
+    public function test_store_accepts_form_encoded_string_values(): void
+    {
+        $admin = $this->superAdmin();
+        $province = OrganisationUnit::query()->where('type', 'province')->firstOrFail();
+        $diocese = OrganisationUnit::query()->where('type', 'diocese')->firstOrFail();
+
+        $this->actingAs($admin)->from(route('admin.organisation-units.index'))->post(route('admin.organisation-units.store'), [
+            'name' => 'Form Diocese',
+            'type' => 'diocese',
+            'diocese_picker' => '',
+            'parent_id' => (string) $province->id,
+            'code' => '',
+            'email' => '',
+            'phone' => '0700 000 000',
+            'address' => '',
+            'latitude' => '',
+            'longitude' => '',
+            'is_active' => '1',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('organisation_units', ['name' => 'Form Diocese', 'parent_id' => $province->id, 'phone' => '0700 000 000']);
+
+        $this->post(route('admin.organisation-units.store'), [
+            'name' => 'Form Local Church',
+            'type' => 'local_church',
+            'diocese_picker' => (string) $diocese->id,
+            'parent_id' => (string) $diocese->id,
+            'code' => '',
+        ])->assertRedirect()->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('organisation_units', ['name' => 'Form Local Church', 'parent_id' => $diocese->id]);
+    }
 }

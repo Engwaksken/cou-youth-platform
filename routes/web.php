@@ -130,6 +130,10 @@ Route::middleware(['auth', 'phone.verified'])->group(function (): void {
     Route::get('/advocacy', [\App\Http\Controllers\YouthHubController::class, 'advocacy'])->name('youth.advocacy');
     Route::get('/talent', [\App\Http\Controllers\YouthHubController::class, 'talent'])->name('youth.talent');
     Route::get('/podcasts', [\App\Http\Controllers\YouthHubController::class, 'podcasts'])->name('youth.podcasts');
+    Route::get('/skills', [\App\Http\Controllers\YouthHubController::class, 'skills'])->name('youth.skills');
+    Route::get('/entrepreneurship', [\App\Http\Controllers\YouthHubController::class, 'entrepreneurship'])->name('youth.entrepreneurship');
+    Route::get('/careers', [\App\Http\Controllers\YouthHubController::class, 'careers'])->name('youth.careers');
+    Route::get('/scholarships', [\App\Http\Controllers\YouthHubController::class, 'scholarships'])->name('youth.scholarships');
     Route::get('/pastoral-messages', [\App\Http\Controllers\YouthHubController::class, 'pastoralMessages'])->name('youth.pastoral-messages');
 
     // Messages: inbox, sent and a compose window (replaces mailto links in the portal).

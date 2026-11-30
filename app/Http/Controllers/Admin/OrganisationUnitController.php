@@ -97,6 +97,7 @@ final class OrganisationUnitController extends Controller
             'longitude' => 'nullable|numeric|between:-180,180',
             'is_active' => 'sometimes|boolean',
         ]);
+        $data = $this->normaliseIds($data);
 
         if ($data['type'] === 'province' && ! $this->scope->isSuperAdmin($request->user())) {
             abort(403, 'Only a super administrator may create a province.');
@@ -143,6 +144,7 @@ final class OrganisationUnitController extends Controller
             'longitude' => 'nullable|numeric|between:-180,180',
             'is_active' => 'boolean',
         ]);
+        $data = $this->normaliseIds($data);
 
         $newType = $data['type'] ?? $organisationUnit->type;
         $typeChanged = $newType !== $organisationUnit->type;
@@ -183,6 +185,21 @@ final class OrganisationUnitController extends Controller
         $organisationUnit->delete();
 
         return back()->with('success', 'Church structure removed.');
+    }
+
+    /**
+     * Form posts send ids as strings (or empty strings); this controller uses
+     * strict types, so cast them to ?int before they reach typed helpers.
+     */
+    private function normaliseIds(array $data): array
+    {
+        foreach (['parent_id', 'diocese_picker'] as $key) {
+            if (array_key_exists($key, $data)) {
+                $data[$key] = ($data[$key] === null || $data[$key] === '') ? null : (int) $data[$key];
+            }
+        }
+
+        return $data;
     }
 
     private function assertValidParent(string $type, ?int $parentId, ?int $unitId = null): OrganisationUnit

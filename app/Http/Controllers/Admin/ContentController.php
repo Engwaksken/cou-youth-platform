@@ -139,7 +139,7 @@ final class ContentController extends Controller
     {
         return match ($type) {
             'devotion', 'bible_study', 'resource' => 'discipleship',
-            'opportunity', 'talent', 'youth_business', 'volunteering', 'community_transformation', 'advocacy' => 'opportunities',
+            'opportunity', 'talent', 'youth_business', 'volunteering', 'community_transformation', 'advocacy', 'skills', 'entrepreneurship', 'career', 'scholarship' => 'opportunities',
             'mission' => 'missions',
             default => null,
         };
@@ -167,7 +167,7 @@ final class ContentController extends Controller
     private function validated(Request $request): array
     {
         return $request->validate([
-            'type' => 'required|in:news,announcement,devotion,bible_study,resource,opportunity,mission,talent,youth_business,volunteering,community_transformation,advocacy,pastoral_message',
+            'type' => 'required|in:news,announcement,devotion,bible_study,resource,opportunity,mission,talent,youth_business,volunteering,community_transformation,advocacy,pastoral_message,skills,entrepreneurship,career,scholarship',
             'title' => 'required|string|max:200',
             'summary' => 'nullable|string|max:500',
             'body' => 'required|string',

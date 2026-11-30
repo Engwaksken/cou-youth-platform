@@ -15,6 +15,7 @@ use Illuminate\View\View;
 
 /**
  * Youth portal hubs: Volunteering, Community Transformation, Advocacy and Pastoral Messages
+ * and the Grow hubs Skills, Entrepreneurship, Careers and Scholarships
  * (published content of one type), Podcasts (media library episodes) and the Youth Directory.
  */
 class YouthHubController extends Controller
@@ -54,6 +55,50 @@ class YouthHubController extends Controller
             'empty' => 'No advocacy campaigns are posted yet. Is there an issue you want the Church to speak up about?',
             'cta' => ['label' => 'Raise an issue', 'icon' => 'fa-bullhorn', 'subject' => 'An issue young people face'],
         ],
+        'skills' => [
+            'type' => 'skills',
+            'route' => 'youth.skills',
+            'kicker' => 'GROW',
+            'title' => 'Skills',
+            'highlight' => 'for life',
+            'icon' => 'fa-screwdriver-wrench',
+            'intro' => 'Practical and vocational training: tailoring, ICT, agriculture, crafts and more, offered through the Church and its partners.',
+            'empty' => 'No skills trainings are posted right now. Tell the team which skill you would like to learn.',
+            'cta' => ['label' => 'Ask about a skill', 'icon' => 'fa-screwdriver-wrench', 'subject' => 'A skill I would like to learn'],
+        ],
+        'entrepreneurship' => [
+            'type' => 'entrepreneurship',
+            'route' => 'youth.entrepreneurship',
+            'kicker' => 'GROW',
+            'title' => 'Youth',
+            'highlight' => 'entrepreneurship',
+            'icon' => 'fa-lightbulb',
+            'intro' => 'Start and grow a business with faith and integrity: business training, mentors, savings groups and funding calls.',
+            'empty' => 'No entrepreneurship programmes are posted yet. Have a business idea? Share it with the team.',
+            'cta' => ['label' => 'Share a business idea', 'icon' => 'fa-lightbulb', 'subject' => 'My business idea'],
+        ],
+        'careers' => [
+            'type' => 'career',
+            'route' => 'youth.careers',
+            'kicker' => 'GROW',
+            'title' => 'Career',
+            'highlight' => 'opportunities',
+            'icon' => 'fa-briefcase',
+            'intro' => 'Jobs, internships and career guidance for young people, shared by churches, schools and partners.',
+            'empty' => 'No career opportunities are posted right now. Ask the team for career guidance.',
+            'cta' => ['label' => 'Ask for career guidance', 'icon' => 'fa-briefcase', 'subject' => 'Career guidance'],
+        ],
+        'scholarships' => [
+            'type' => 'scholarship',
+            'route' => 'youth.scholarships',
+            'kicker' => 'GROW',
+            'title' => 'Scholarships',
+            'highlight' => '& bursaries',
+            'icon' => 'fa-award',
+            'intro' => 'Scholarships, bursaries and study support for students, with deadlines and how to apply.',
+            'empty' => 'No scholarships are open right now. Ask the team to let you know when one opens.',
+            'cta' => ['label' => 'Ask about scholarships', 'icon' => 'fa-award', 'subject' => 'Scholarship enquiry'],
+        ],
         'pastoral-messages' => [
             'type' => 'pastoral_message',
             'route' => 'youth.pastoral-messages',
@@ -80,6 +125,26 @@ class YouthHubController extends Controller
     public function advocacy(Request $request, MessageRecipients $recipients): View
     {
         return $this->hub($request, $recipients, 'advocacy');
+    }
+
+    public function skills(Request $request, MessageRecipients $recipients): View
+    {
+        return $this->hub($request, $recipients, 'skills');
+    }
+
+    public function entrepreneurship(Request $request, MessageRecipients $recipients): View
+    {
+        return $this->hub($request, $recipients, 'entrepreneurship');
+    }
+
+    public function careers(Request $request, MessageRecipients $recipients): View
+    {
+        return $this->hub($request, $recipients, 'careers');
+    }
+
+    public function scholarships(Request $request, MessageRecipients $recipients): View
+    {
+        return $this->hub($request, $recipients, 'scholarships');
     }
 
     public function pastoralMessages(Request $request, MessageRecipients $recipients): View
