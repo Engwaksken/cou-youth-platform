@@ -110,14 +110,18 @@ final class SurveyController extends Controller
     private function validatedQuestions(Request $request): array
     {
         $request->validate([
-            'questions' => ['required', 'array', 'max:20'],
+            'questions' => ['required', 'array', 'max:100'],
             'questions.*.prompt' => ['nullable', 'string', 'max:500'],
+            'questions.*.help_text' => ['nullable', 'string', 'max:500'],
             'questions.*.type' => ['nullable', Rule::in(array_keys(SurveyQuestion::TYPES))],
-            'questions.*.options' => ['nullable', 'string', 'max:2000'],
+            // The builder sends one input per option; a newline-separated string is still accepted.
+            'questions.*.options' => ['nullable'],
+            'questions.*.options.*' => ['nullable', 'string', 'max:200'],
             'questions.*.is_required' => ['nullable', 'boolean'],
         ]);
 
         $rows = [];
+        // Questions are saved in the order they arrive, which is their order on the builder.
         foreach ((array) $request->input('questions', []) as $index => $question) {
             $prompt = trim((string) ($question['prompt'] ?? ''));
             if ($prompt === '') {
@@ -126,17 +130,24 @@ final class SurveyController extends Controller
 
             $type = (string) ($question['type'] ?? 'text');
             $options = null;
-            if (in_array($type, ['single_choice', 'multiple_choice'], true)) {
-                $options = array_values(array_unique(array_filter(array_map('trim', preg_split('/\R/', (string) ($question['options'] ?? ''))), fn ($o) => $o !== '')));
+            if (in_array($type, SurveyQuestion::OPTION_TYPES, true)) {
+                $raw = $question['options'] ?? [];
+                $list = is_array($raw) ? $raw : preg_split('/\R/', (string) $raw);
+                $options = array_values(array_unique(array_filter(array_map(fn ($o) => trim((string) $o), $list), fn ($o) => $o !== '')));
                 if (count($options) < 2) {
-                    throw ValidationException::withMessages(["questions.{$index}.options" => 'Give at least two options, one per line, for: '.$prompt]);
+                    throw ValidationException::withMessages(["questions.{$index}.options" => 'Give at least two options for: '.$prompt]);
+                }
+                if (count($options) > SurveyQuestion::MAX_OPTIONS) {
+                    throw ValidationException::withMessages(["questions.{$index}.options" => 'Use at most '.SurveyQuestion::MAX_OPTIONS.' options for: '.$prompt]);
                 }
             }
 
+            $help = trim((string) ($question['help_text'] ?? ''));
             $rows[] = [
                 'position' => count($rows) + 1,
                 'type' => $type,
                 'prompt' => $prompt,
+                'help_text' => $help === '' ? null : $help,
                 'options' => $options,
                 'is_required' => filter_var($question['is_required'] ?? false, FILTER_VALIDATE_BOOLEAN),
             ];

@@ -18,6 +18,7 @@
         @php $q = $row['question']; @endphp
         <section class="card result-card">
             <h2>{{ $loop->iteration }}. {{ $q->prompt }}</h2>
+            @if($q->help_text)<p class="muted" style="margin:0 0 2px">{{ $q->help_text }}</p>@endif
             <p class="muted">{{ \App\Models\SurveyQuestion::TYPES[$q->type] ?? $q->type }} · {{ $row['answered'] }} answered</p>
             @if(isset($row['counts']))
                 @php $max = max(1, max($row['counts'] ?: [0])); @endphp

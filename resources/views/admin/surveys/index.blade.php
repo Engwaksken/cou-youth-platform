@@ -41,12 +41,20 @@
 </div></div>
 @endforeach
 
-<style>
-.q-help{margin:0 0 10px;font-size:.8rem}
-.q-rows{display:grid;gap:10px}@media(min-width:960px){.q-rows{grid-template-columns:1fr 1fr}}.q-row{display:grid;grid-template-columns:28px 1fr 150px;gap:8px;padding:10px;border:1px solid #e5e7eb;border-radius:10px}
-.q-row input,.q-row select,.q-row textarea{border:1px solid #d0d5dd;border-radius:8px;padding:8px 10px;width:100%}
-.q-row textarea,.q-row .q-req{grid-column:2/4}.q-num{font-weight:800;color:var(--primary);padding-top:8px}.q-req{display:flex;gap:6px;align-items:center;font-size:.8rem}.q-req input{width:auto}
-.q-locked{padding-left:20px}
-@media(max-width:600px){.q-row{grid-template-columns:1fr}.q-row textarea,.q-row .q-req{grid-column:auto}}
-</style>
+@include('admin.surveys._builder-assets')
+@if($errors->any() && old('_survey_form'))
+{{-- Reopen the survey that failed to save, on the Questions tab when a question needs fixing. --}}
+<script>
+document.addEventListener('DOMContentLoaded', function () {
+    var key = @json((string) old('_survey_form'));
+    var id = key === 'new' ? 'survey-create' : 'survey-edit-' + key;
+    if (!document.getElementById(id) || !window.openModal) return;
+    window.openModal(id);
+    @if(collect($errors->keys())->contains(fn ($k) => str_starts_with($k, 'questions')))
+    var tab = document.getElementById('survey-' + key + '-questions-tab');
+    if (tab) tab.click();
+    @endif
+});
+</script>
+@endif
 @endsection

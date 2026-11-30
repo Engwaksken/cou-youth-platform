@@ -74,6 +74,71 @@ class SurveysAndFeedbackTest extends TestCase
         $this->assertFalse($survey->questions[1]->is_required);
     }
 
+    public function test_builder_saves_cards_in_submitted_order_with_option_lists_and_new_types(): void
+    {
+        $this->actingAs($this->admin())->post(route('admin.surveys.store'), [
+            '_survey_form' => 'new',
+            'title' => 'Builder', 'status' => 'open', 'audience_age_category' => 'all', 'is_anonymous' => '1',
+            // Keys arrive out of numeric order after dragging; the submitted order wins.
+            'questions' => [
+                3 => ['prompt' => 'Your name for the certificate', 'type' => 'short_text', 'help_text' => 'As it should be printed', 'is_required' => '1'],
+                0 => ['prompt' => 'Which camp?', 'type' => 'dropdown', 'options' => ['North', ' ', 'South', 'North', 'East'], 'is_required' => '0'],
+                1 => ['prompt' => 'When did you arrive?', 'type' => 'date', 'options' => ['ignored'], 'is_required' => '1'],
+            ],
+        ])->assertRedirect(route('admin.surveys.index'))->assertSessionHasNoErrors();
+
+        $questions = Survey::query()->firstOrFail()->questions;
+        $this->assertSame(['short_text', 'dropdown', 'date'], $questions->pluck('type')->all());
+        $this->assertSame([1, 2, 3], $questions->pluck('position')->all());
+        $this->assertSame('As it should be printed', $questions[0]->help_text);
+        $this->assertSame(['North', 'South', 'East'], $questions[1]->options);
+        $this->assertNull($questions[2]->options);
+    }
+
+    public function test_builder_page_renders_question_cards_and_keeps_input_after_an_error(): void
+    {
+        $admin = $this->admin();
+        $this->survey();
+
+        $this->actingAs($admin)->get(route('admin.surveys.index'))->assertOk()
+            ->assertSee('data-survey-builder', false)
+            ->assertSee('data-q-template', false)
+            ->assertSee('Add question')
+            ->assertSee('Favourite session?');
+
+        $this->from(route('admin.surveys.index'))->post(route('admin.surveys.store'), [
+            '_survey_form' => 'new', 'title' => 'Draft one', 'status' => 'draft', 'audience_age_category' => 'all',
+            'questions' => [['prompt' => 'Keep me', 'type' => 'single_choice', 'options' => ['Only']]],
+        ])->assertSessionHasErrors('questions.0.options');
+
+        $this->get(route('admin.surveys.index'))->assertOk()
+            ->assertSee('value="Keep me"', false)
+            ->assertSee('value="Draft one"', false)
+            ->assertSee('Give at least two options for: Keep me');
+    }
+
+    public function test_youth_answers_dropdown_short_answer_and_date_questions(): void
+    {
+        $survey = Survey::query()->create(['title' => 'Types', 'status' => 'open', 'audience_age_category' => 'all', 'is_anonymous' => false]);
+        $survey->questions()->createMany([
+            ['position' => 1, 'type' => 'dropdown', 'prompt' => 'Camp', 'options' => ['North', 'South'], 'is_required' => true],
+            ['position' => 2, 'type' => 'short_text', 'prompt' => 'Name', 'help_text' => 'First name is fine', 'is_required' => true],
+            ['position' => 3, 'type' => 'date', 'prompt' => 'Arrival', 'is_required' => true],
+        ]);
+        [$camp, $name, $date] = $survey->questions->all();
+        $youth = $this->youth();
+
+        $this->actingAs($youth)->get(route('youth.surveys.show', $survey))->assertOk()
+            ->assertSee('First name is fine')->assertSee('<select name="answers['.$camp->id.']"', false)->assertSee('type="date"', false);
+
+        $this->post(route('youth.surveys.submit', $survey), ['answers' => [$camp->id => 'West', $name->id => 'Ann', $date->id => '2026-02-30']])
+            ->assertSessionHasErrors(['answers.'.$camp->id, 'answers.'.$date->id]);
+
+        $this->post(route('youth.surveys.submit', $survey), ['answers' => [$camp->id => 'South', $name->id => 'Ann', $date->id => '2026-12-24']])
+            ->assertRedirect(route('youth.surveys'));
+        $this->assertDatabaseCount('survey_answers', 3);
+    }
+
     public function test_choice_question_needs_two_options(): void
     {
         $this->actingAs($this->admin())->post(route('admin.surveys.store'), [

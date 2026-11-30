@@ -132,11 +132,26 @@ final class SurveyService
     private function normalise(SurveyQuestion $question, mixed $raw): mixed
     {
         return match ($question->type) {
-            'single_choice' => blank($raw) ? null : (in_array((string) $raw, $question->options ?? [], true) ? [(string) $raw] : false),
+            'single_choice', 'dropdown' => blank($raw) ? null : (in_array((string) $raw, $question->options ?? [], true) ? [(string) $raw] : false),
             'multiple_choice' => $this->normaliseMany($question, $raw),
             'rating' => blank($raw) ? null : (in_array((int) $raw, [1, 2, 3, 4, 5], true) && (string) (int) $raw === (string) $raw ? [(int) $raw] : false),
+            'date' => $this->normaliseDate($raw),
+            'short_text' => blank($raw) || ! is_string($raw) ? null : [mb_substr(trim($raw), 0, 300)],
             default => blank($raw) || ! is_string($raw) ? null : [mb_substr(trim($raw), 0, 2000)],
         };
+    }
+
+    private function normaliseDate(mixed $raw): mixed
+    {
+        if (blank($raw)) {
+            return null;
+        }
+        if (! is_string($raw) || ! preg_match('/^\d{4}-\d{2}-\d{2}$/', $raw)) {
+            return false;
+        }
+        [$y, $m, $d] = array_map('intval', explode('-', $raw));
+
+        return checkdate($m, $d, $y) ? [$raw] : false;
     }
 
     private function normaliseMany(SurveyQuestion $question, mixed $raw): mixed
