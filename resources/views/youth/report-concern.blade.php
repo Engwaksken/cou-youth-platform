@@ -78,10 +78,10 @@
                 </select>
             </label>
             <label>Who is involved? <small>A name, role or description. Write "me" if it is about you.</small>
-                <input type="text" name="about" value="{{ old('about') }}" maxlength="300" required>
+                <input placeholder="e.g. me, or a leader at my fellowship" type="text" name="about" value="{{ old('about') }}" maxlength="300" required>
             </label>
             <label>What happened? <small>Where and when, and anything else that would help.</small>
-                <textarea name="description" rows="6" minlength="10" maxlength="5000" required>{{ old('description') }}</textarea>
+                <textarea placeholder="Where and when it happened, and what happened" name="description" rows="6" minlength="10" maxlength="5000" required>{{ old('description') }}</textarea>
             </label>
             <label class="y-check"><input type="checkbox" name="urgent" value="1" @checked(old('urgent'))><span>This is urgent: someone may be at risk today.</span></label>
             <label class="y-check"><input type="checkbox" name="contact_ok" value="1" @checked($formErrors ? old('contact_ok') : true)><span>A safeguarding officer may contact me about this.</span></label>

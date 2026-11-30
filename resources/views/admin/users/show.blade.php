@@ -59,7 +59,7 @@
                     ['location', 'Location', 'text', 'address-level2', false],
                 ] as [$field, $label, $type, $autocomplete, $required])
                     <label for="profile-{{ $field }}">{{ $label }}
-                        <input id="profile-{{ $field }}" name="{{ $field }}" type="{{ $type }}" value="{{ old($field, $user->{$field}) }}" maxlength="{{ $field === 'phone' ? 40 : 255 }}" autocomplete="{{ $autocomplete }}" @required($required) @error($field) aria-invalid="true" aria-describedby="profile-{{ $field }}-error" @enderror>
+                        <input placeholder="{{ ['name' => 'e.g. Grace Akello', 'email' => 'name@example.com', 'phone' => '+256 772 123456', 'location' => 'e.g. Kampala'][$field] ?? '' }}" id="profile-{{ $field }}" name="{{ $field }}" type="{{ $type }}" value="{{ old($field, $user->{$field}) }}" maxlength="{{ $field === 'phone' ? 40 : 255 }}" autocomplete="{{ $autocomplete }}" @required($required) @error($field) aria-invalid="true" aria-describedby="profile-{{ $field }}-error" @enderror>
                         @error($field)<span class="user-field-error" id="profile-{{ $field }}-error">{{ $message }}</span>@enderror
                     </label>
                 @endforeach
@@ -78,16 +78,16 @@
             <div class="form-grid">
                 @if($isSelf)
                     <label class="span-2" for="profile-current-password">Current password
-                        <input id="profile-current-password" name="current_password" type="password" autocomplete="current-password" @error('current_password') aria-invalid="true" aria-describedby="profile-current-password-error" @enderror>
+                        <input placeholder="Your current password" id="profile-current-password" name="current_password" type="password" autocomplete="current-password" @error('current_password') aria-invalid="true" aria-describedby="profile-current-password-error" @enderror>
                         @error('current_password')<span class="user-field-error" id="profile-current-password-error">{{ $message }}</span>@enderror
                     </label>
                 @endif
                 <label for="profile-password">New password
-                    <input id="profile-password" name="password" type="password" autocomplete="new-password" @error('password') aria-invalid="true" aria-describedby="profile-password-error" @enderror>
+                    <input placeholder="At least 8 characters" id="profile-password" name="password" type="password" autocomplete="new-password" @error('password') aria-invalid="true" aria-describedby="profile-password-error" @enderror>
                     @error('password')<span class="user-field-error" id="profile-password-error">{{ $message }}</span>@enderror
                 </label>
                 <label for="profile-password-confirmation">Confirm new password
-                    <input id="profile-password-confirmation" name="password_confirmation" type="password" autocomplete="new-password">
+                    <input placeholder="Type the password again" id="profile-password-confirmation" name="password_confirmation" type="password" autocomplete="new-password">
                 </label>
             </div>
             <p class="user-password-help">Leave the password fields blank to keep the current password.</p>

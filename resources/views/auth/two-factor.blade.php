@@ -38,7 +38,7 @@
             <form method="post" action="{{ route('two-factor.verify', $query) }}" class="verify-form">
                 @csrf
                 <label for="code">Code sent by {{ $channel === 'sms' ? 'SMS to +' : 'email to ' }}{{ $destination }}</label>
-                <input id="code" class="verify-code" type="text" name="code" inputmode="numeric" pattern="\d{6}" maxlength="6" autocomplete="one-time-code" required autofocus>
+                <input placeholder="6-digit code" id="code" class="verify-code" type="text" name="code" inputmode="numeric" pattern="\d{6}" maxlength="6" autocomplete="one-time-code" required autofocus>
                 <button type="submit" class="btn {{ $hasPasskeys ? 'btn-light' : 'btn-primary' }} verify-btn"><i class="fas fa-check" aria-hidden="true"></i> Confirm</button>
             </form>
             <form method="post" action="{{ route('two-factor.send', $query) }}" class="verify-row" style="margin-top:14px;justify-content:center">

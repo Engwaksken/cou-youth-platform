@@ -35,8 +35,8 @@
             <label class="checkbox span-2"><input type="hidden" name="registration_required" value="0"><input type="checkbox" name="registration_required" value="1" @checked($event?->registration_required)> Registration required</label>
             <label>Registration deadline<input name="registration_deadline" type="datetime-local" value="{{ $dt($event?->registration_deadline) }}"></label>
             <label>Capacity<input name="capacity" type="number" min="1" value="{{ $event?->capacity }}" placeholder="Blank for unlimited"></label>
-            <label>Fee<input name="fee" type="number" step="0.01" min="0" value="{{ $event?->fee ?? 0 }}"></label>
-            <label>Currency<input name="currency" value="{{ $event?->currency ?? 'UGX' }}" maxlength="3" required></label>
+            <label>Fee<input placeholder="0 for a free event" name="fee" type="number" step="0.01" min="0" value="{{ $event?->fee ?? 0 }}"></label>
+            <label>Currency<input placeholder="UGX" name="currency" value="{{ $event?->currency ?? 'UGX' }}" maxlength="3" required></label>
             <label class="checkbox span-2"><input type="hidden" name="allow_external_registration" value="0"><input type="checkbox" name="allow_external_registration" value="1" @checked($event?->allow_external_registration)> Register through an external link instead</label>
             <label class="span-2">External registration URL<input name="external_registration_url" type="url" value="{{ $event?->external_registration_url }}" maxlength="500" placeholder="https://..."></label>
         </div>

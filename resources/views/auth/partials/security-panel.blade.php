@@ -32,11 +32,11 @@
         <p>Choose a strong password you do not use elsewhere. You will stay signed in on this device.</p>
         <form method="post" action="{{ route('account.security.password') }}" class="sec-password-form">
             @csrf @method('PUT')
-            <label>Current password<input type="password" name="current_password" autocomplete="current-password" required></label>
+            <label>Current password<input placeholder="Your current password" type="password" name="current_password" autocomplete="current-password" required></label>
             @error('current_password')<p class="sec-status" role="alert">{{ $message }}</p>@enderror
-            <label>New password<input type="password" name="password" autocomplete="new-password" required><small>At least 8 characters with upper/lowercase letters and a number.</small></label>
+            <label>New password<input placeholder="At least 8 characters" type="password" name="password" autocomplete="new-password" required><small>At least 8 characters with upper/lowercase letters and a number.</small></label>
             @error('password')<p class="sec-status" role="alert">{{ $message }}</p>@enderror
-            <label>Confirm new password<input type="password" name="password_confirmation" autocomplete="new-password" required></label>
+            <label>Confirm new password<input placeholder="Type the password again" type="password" name="password_confirmation" autocomplete="new-password" required></label>
             <button type="submit" class="btn btn-primary"><i class="fas fa-lock" aria-hidden="true"></i> Update password</button>
         </form>
     </section>

@@ -105,12 +105,12 @@
 <div id="mentorship-create" class="modal"><div class="modal-card"><div class="modal-head"><h2><i class="fas fa-handshake"></i> Pair a Mentor</h2><button class="icon-btn" data-close-modal><i class="fas fa-xmark"></i></button></div>
     <form method="post" action="{{ route('admin.academy.mentorships.store') }}">@csrf
         <div class="form-grid">
-            <label class="span-2">Mentor (email or phone)<input name="mentor" value="{{ old('mentor') }}" required maxlength="254"></label>
-            <label class="span-2">Mentee (email or phone)<input name="mentee" value="{{ old('mentee') }}" required maxlength="254"></label>
+            <label class="span-2">Mentor (email or phone)<input placeholder="Email or phone number" name="mentor" value="{{ old('mentor') }}" required maxlength="254"></label>
+            <label class="span-2">Mentee (email or phone)<input placeholder="Email or phone number" name="mentee" value="{{ old('mentee') }}" required maxlength="254"></label>
             <x-admin.unit-select :selected="old('organisation_unit_id')" />
             <label>Start date<input name="started_on" type="date" value="{{ old('started_on', now()->toDateString()) }}"></label>
             <label class="span-2">Track (optional)<select name="academy_track_id"><option value="">None</option>@foreach($tracks as $track)<option value="{{ $track->id }}">{{ $track->title }}</option>@endforeach</select></label>
-            <label class="span-2">Goals<textarea name="goals" rows="3" maxlength="3000">{{ old('goals') }}</textarea></label>
+            <label class="span-2">Goals<textarea placeholder="What the mentee hopes to grow in" name="goals" rows="3" maxlength="3000">{{ old('goals') }}</textarea></label>
         </div>
         <p class="muted safety-copy"><i class="fas fa-shield-halved"></i> Mentors must be adults. Teen mentees need guardian consent first. Mentors and mentees both see the check-in notes.</p>
         <div class="modal-actions"><button type="button" class="btn btn-light" data-close-modal>Cancel</button><button class="btn btn-primary"><i class="fas fa-handshake"></i> Pair</button></div>

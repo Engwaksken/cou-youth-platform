@@ -4,11 +4,11 @@
 @endphp
 <div class="form-grid">
     <label for="{{ $formId }}-name">Name
-        <input id="{{ $formId }}-name" name="name" value="{{ $fieldValue('name') }}" maxlength="255" required autocomplete="name" autofocus @if($restoreInput && $errors->has('name')) aria-invalid="true" aria-describedby="{{ $formId }}-name-error" @endif>
+        <input placeholder="e.g. Grace Akello" id="{{ $formId }}-name" name="name" value="{{ $fieldValue('name') }}" maxlength="255" required autocomplete="name" autofocus @if($restoreInput && $errors->has('name')) aria-invalid="true" aria-describedby="{{ $formId }}-name-error" @endif>
         @if($restoreInput) @error('name')<span class="user-field-error" id="{{ $formId }}-name-error">{{ $message }}</span>@enderror @endif
     </label>
     <label for="{{ $formId }}-email">Email
-        <input id="{{ $formId }}-email" name="email" type="email" value="{{ $fieldValue('email') }}" maxlength="255" required autocomplete="email" @if($restoreInput && $errors->has('email')) aria-invalid="true" aria-describedby="{{ $formId }}-email-error" @endif>
+        <input placeholder="name@example.com" id="{{ $formId }}-email" name="email" type="email" value="{{ $fieldValue('email') }}" maxlength="255" required autocomplete="email" @if($restoreInput && $errors->has('email')) aria-invalid="true" aria-describedby="{{ $formId }}-email-error" @endif>
         @if($restoreInput) @error('email')<span class="user-field-error" id="{{ $formId }}-email-error">{{ $message }}</span>@enderror @endif
     </label>
     <label for="{{ $formId }}-phone">Phone
@@ -40,11 +40,11 @@
         </label>
     @endunless
     <label for="{{ $formId }}-password">{{ $editingUser ? 'New password (optional)' : 'Password' }}
-        <input id="{{ $formId }}-password" name="password" type="password" @required(!$editingUser) autocomplete="new-password" @if($restoreInput && $errors->has('password')) aria-invalid="true" aria-describedby="{{ $formId }}-password-error" @endif>
+        <input placeholder="At least 8 characters" id="{{ $formId }}-password" name="password" type="password" @required(!$editingUser) autocomplete="new-password" @if($restoreInput && $errors->has('password')) aria-invalid="true" aria-describedby="{{ $formId }}-password-error" @endif>
         @if($restoreInput) @error('password')<span class="user-field-error" id="{{ $formId }}-password-error">{{ $message }}</span>@enderror @endif
     </label>
     <label for="{{ $formId }}-password-confirmation">{{ $editingUser ? 'Confirm new password' : 'Confirm password' }}
-        <input id="{{ $formId }}-password-confirmation" name="password_confirmation" type="password" @required(!$editingUser) autocomplete="new-password">
+        <input placeholder="Type the password again" id="{{ $formId }}-password-confirmation" name="password_confirmation" type="password" @required(!$editingUser) autocomplete="new-password">
     </label>
 </div>
 @if($editingUser)

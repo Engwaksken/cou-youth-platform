@@ -45,41 +45,41 @@
 
     <label>
         Temperature
-        <input name="temperature" type="number" min="0" max="2" step="0.1" value="{{ old('temperature', $current->temperature ?? 0.3) }}" required>
+        <input placeholder="e.g. 0.7" name="temperature" type="number" min="0" max="2" step="0.1" value="{{ old('temperature', $current->temperature ?? 0.3) }}" required>
         <small class="field-help">Some reasoning models ignore or do not accept temperature; the platform handles those automatically.</small>
     </label>
 
     <label>
         Max Output Tokens
-        <input name="max_tokens" type="number" min="64" max="100000" value="{{ old('max_tokens', $current->max_tokens ?? 1200) }}" required>
+        <input placeholder="e.g. 1024" name="max_tokens" type="number" min="64" max="100000" value="{{ old('max_tokens', $current->max_tokens ?? 1200) }}" required>
     </label>
 
     <label>
         Daily Platform Limit
-        <input name="daily_limit" type="number" min="0" value="{{ old('daily_limit', $current->daily_limit ?? 0) }}">
+        <input placeholder="e.g. 500" name="daily_limit" type="number" min="0" value="{{ old('daily_limit', $current->daily_limit ?? 0) }}">
         <small class="field-help">Use 0 for unlimited.</small>
     </label>
 
     <label>
         Monthly Platform Limit
-        <input name="monthly_limit" type="number" min="0" value="{{ old('monthly_limit', $current->monthly_limit ?? 0) }}">
+        <input placeholder="0 for unlimited" name="monthly_limit" type="number" min="0" value="{{ old('monthly_limit', $current->monthly_limit ?? 0) }}">
         <small class="field-help">Use 0 for unlimited.</small>
     </label>
 
     <label>
         Per-user Daily Limit
-        <input name="per_user_daily_limit" type="number" min="0" value="{{ old('per_user_daily_limit', $current->per_user_daily_limit ?? 0) }}">
+        <input placeholder="0 for unlimited" name="per_user_daily_limit" type="number" min="0" value="{{ old('per_user_daily_limit', $current->per_user_daily_limit ?? 0) }}">
         <small class="field-help">Use 0 for unlimited.</small>
     </label>
 
     <label>
         Timeout (seconds)
-        <input name="timeout_seconds" type="number" min="5" max="180" value="{{ old('timeout_seconds', $current->timeout_seconds ?? 30) }}" required>
+        <input placeholder="e.g. 30" name="timeout_seconds" type="number" min="5" max="180" value="{{ old('timeout_seconds', $current->timeout_seconds ?? 30) }}" required>
     </label>
 
     <label>
         Retry Count
-        <input name="retry_count" type="number" min="0" max="5" value="{{ old('retry_count', $current->retry_count ?? 1) }}" required>
+        <input placeholder="e.g. 2" name="retry_count" type="number" min="0" max="5" value="{{ old('retry_count', $current->retry_count ?? 1) }}" required>
     </label>
 
     <label class="checkbox span-2">

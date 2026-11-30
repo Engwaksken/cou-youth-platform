@@ -15,7 +15,7 @@
         <label>What kind of feedback?
             <select name="category" required>@foreach(\App\Models\FeedbackSubmission::CATEGORIES as $value => $label)<option value="{{ $value }}" @selected(old('category') === $value)>{{ $label }}</option>@endforeach</select>
         </label>
-        <label>Your message<textarea name="message" rows="6" required maxlength="3000">{{ old('message') }}</textarea></label>
+        <label>Your message<textarea placeholder="Tell us what works, what does not, or an idea" name="message" rows="6" required maxlength="3000">{{ old('message') }}</textarea></label>
         <input type="hidden" name="page_url" value="{{ old('page_url', url()->previous()) }}">
         <p class="muted note"><i class="fas fa-shield-halved" aria-hidden="true"></i> If you or someone else is in danger, please <a href="{{ route('safeguarding.concerns.create') }}">report a concern</a> so the right people see it straight away.</p>
         <button class="btn btn-primary" type="submit"><i class="fas fa-paper-plane"></i> Send feedback</button>

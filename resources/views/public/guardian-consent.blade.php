@@ -34,7 +34,7 @@
             <form method="post" action="{{ $formAction }}" class="verify-form">
                 @csrf
                 <label for="code">Code from the SMS sent to +{{ $maskedPhone }}</label>
-                <input id="code" class="verify-code" type="text" name="code" inputmode="numeric" pattern="\d{6}" maxlength="6" autocomplete="one-time-code" required>
+                <input placeholder="6-digit code" id="code" class="verify-code" type="text" name="code" inputmode="numeric" pattern="\d{6}" maxlength="6" autocomplete="one-time-code" required>
 
                 <label class="verify-check">
                     <input type="checkbox" name="agree" value="1" @checked(old('agree'))>

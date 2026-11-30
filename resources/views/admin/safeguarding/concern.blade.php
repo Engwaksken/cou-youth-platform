@@ -28,7 +28,7 @@
             @endforeach
         </select>
     </label>
-    <label>Officer notes (encrypted)<textarea name="officer_notes" rows="6">{{ old('officer_notes', $concern->officer_notes) }}</textarea></label>
+    <label>Officer notes (encrypted)<textarea placeholder="Actions taken, people contacted and next steps" name="officer_notes" rows="6">{{ old('officer_notes', $concern->officer_notes) }}</textarea></label>
     <div class="modal-actions"><button class="btn btn-primary"><i class="fas fa-floppy-disk"></i> Save</button></div>
 </form>
 @endsection

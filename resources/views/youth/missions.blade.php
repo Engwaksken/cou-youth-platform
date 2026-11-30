@@ -35,9 +35,9 @@
                     <label><input type="radio" name="kind" value="story" checked> A story, shown publicly after a coordinator approves it</label>
                     <label><input type="radio" name="kind" value="report"> A report, seen only by coordinators</label>
                 </fieldset>
-                <label>Title<input name="title" required maxlength="200"></label>
-                <label>What happened?<textarea name="body" rows="5" required maxlength="5000"></textarea></label>
-                <label>People reached (reports only)<input name="people_reached" type="number" min="0" inputmode="numeric"></label>
+                <label>Title<input placeholder="e.g. Outreach in Gulu" name="title" required maxlength="200"></label>
+                <label>What happened?<textarea placeholder="Tell us what happened" name="body" rows="5" required maxlength="5000"></textarea></label>
+                <label>People reached (reports only)<input placeholder="e.g. 120" name="people_reached" type="number" min="0" inputmode="numeric"></label>
                 <p class="muted safety-note"><i class="fas fa-shield-halved" aria-hidden="true"></i> Please don't include names, photos or details that identify children or vulnerable people.</p>
                 <button class="btn btn-primary" type="submit">Send</button>
             </form>

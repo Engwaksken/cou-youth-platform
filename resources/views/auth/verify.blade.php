@@ -54,7 +54,7 @@
             <form method="post" action="{{ route($isEmail ? 'verify.email.check' : 'verify.phone.check') }}" class="verify-form">
                 @csrf
                 <label for="code">6-digit code</label>
-                <input id="code" class="verify-code" type="text" name="code" inputmode="numeric" pattern="\d{6}" maxlength="6" autocomplete="one-time-code" required autofocus>
+                <input placeholder="6-digit code" id="code" class="verify-code" type="text" name="code" inputmode="numeric" pattern="\d{6}" maxlength="6" autocomplete="one-time-code" required autofocus>
                 <button type="submit" class="btn btn-primary verify-btn"><i class="fas fa-check" aria-hidden="true"></i> Verify</button>
             </form>
 

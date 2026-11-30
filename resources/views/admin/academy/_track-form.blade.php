@@ -7,7 +7,7 @@
             <label>Level<select name="level">@foreach(\App\Models\AcademyTrack::LEVELS as $value => $label)<option value="{{ $value }}" @selected(($track?->level ?? 'foundation') === $value)>{{ $label }}</option>@endforeach</select></label>
             <x-admin.unit-select :selected="$track?->organisation_unit_id" />
             <label class="checkbox span-full"><input type="hidden" name="is_published" value="0"><input type="checkbox" name="is_published" value="1" @checked($track?->is_published)> Published to youth</label>
-            <label class="span-full">Description<textarea name="description" rows="5" maxlength="5000">{{ $track?->description }}</textarea></label>
+            <label class="span-full">Description<textarea placeholder="What this track covers and who it is for" name="description" rows="5" maxlength="5000">{{ $track?->description }}</textarea></label>
         </div>
     </x-admin.form-tab>
     <x-admin.form-tab name="courses">

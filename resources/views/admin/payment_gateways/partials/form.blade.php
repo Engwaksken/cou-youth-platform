@@ -46,12 +46,12 @@
 
     <label>
         Sort order
-        <input type="number" name="sort_order" value="{{ old('sort_order', $editing ? (int) $gateway->sort_order : 0) }}" min="0" max="65535" step="1">
+        <input placeholder="e.g. 1" type="number" name="sort_order" value="{{ old('sort_order', $editing ? (int) $gateway->sort_order : 0) }}" min="0" max="65535" step="1">
     </label>
 
     <label>
         Timeout (seconds)
-        <input type="number" name="timeout" value="{{ old('timeout', $settings['timeout'] ?? 30) }}" min="5" max="120" step="1">
+        <input placeholder="e.g. 30" type="number" name="timeout" value="{{ old('timeout', $settings['timeout'] ?? 30) }}" min="5" max="120" step="1">
     </label>
 
     <label>

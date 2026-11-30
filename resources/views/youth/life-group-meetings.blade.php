@@ -14,7 +14,7 @@
         <h2>Record a meeting</h2>
         <label>Date <input type="date" name="held_on" value="{{ old('held_on', now()->toDateString()) }}" max="{{ now()->toDateString() }}" required></label>
         <label>Topic or Bible passage <input type="text" name="topic" value="{{ old('topic') }}" maxlength="190" placeholder="e.g. John 15: Abide in me"></label>
-        <label>Notes (optional) <textarea name="notes" rows="3" maxlength="2000">{{ old('notes') }}</textarea></label>
+        <label>Notes (optional) <textarea placeholder="What you discussed, prayer points" name="notes" rows="3" maxlength="2000">{{ old('notes') }}</textarea></label>
 
         <fieldset>
             <legend>Attendance ({{ $members->count() }} members)</legend>
