@@ -67,7 +67,7 @@
                     <p class="dir-place">@if($profile->organisationUnit){{ $profile->organisationUnit->name }}@elseif($profile->diocese){{ $profile->diocese->name }}@endif</p>
                     @if($gifts->isNotEmpty())<ul class="dir-tags" aria-label="Gifts">@foreach($gifts as $gift)<li>{{ $gift }}</li>@endforeach</ul>@endif
                     @if($canMessage)
-                        <button type="button" class="btn btn-light dir-message" data-compose data-to="member:{{ $person->id }}" data-to-label="{{ $person->name }}"><i class="fas fa-envelope" aria-hidden="true"></i> Message</button>
+                        <a class="btn btn-light dir-message" href="{{ route('youth.messages.compose', ['to' => 'member:'.$person->id]) }}"><i class="fas fa-envelope" aria-hidden="true"></i> Message</a>
                     @endif
                 </article>
             @endforeach

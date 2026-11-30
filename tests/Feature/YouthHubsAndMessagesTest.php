@@ -119,7 +119,7 @@ class YouthHubsAndMessagesTest extends TestCase
             ->assertOk()
             ->assertSee('Listed Adult')
             ->assertSee('Football')
-            ->assertSee('data-to="member:', false)
+            ->assertSee('/messages/compose?to=member', false)
             ->assertDontSee('Private Adult')
             ->assertDontSee('Listed Teen')
             ->assertDontSee('Blocked Adult')
@@ -149,11 +149,11 @@ class YouthHubsAndMessagesTest extends TestCase
         $this->get(route('youth.donations'))->assertSee('data-open-on-load', false);
     }
 
-    public function test_every_page_has_the_compose_window_instead_of_mailto(): void
+    public function test_message_the_team_links_to_the_compose_page_instead_of_mailto(): void
     {
         $this->actingAs($this->member('Ann'))->get(route('youth.dashboard'))
             ->assertOk()
-            ->assertSee('id="composeWindow"', false)
+            ->assertDontSee('id="composeWindow"', false)
             ->assertSee('href="'.e(route('youth.messages.compose', ['to' => 'team'])).'"', false)
             ->assertDontSee('mailto:youth@example.org', false);
     }
@@ -187,12 +187,16 @@ class YouthHubsAndMessagesTest extends TestCase
         $member = $this->member('Ann');
 
         $this->actingAs($member)->get(route('public.churches'))->assertOk()
-            ->assertSee(route('youth.messages', ['compose' => 'church:'.$church->id]), false)
+            ->assertSee(route('youth.messages.compose', ['to' => 'church:'.$church->id]), false)
             ->assertDontSee('mailto:stpaul@example.org', false);
 
-        $this->get(route('youth.messages', ['compose' => 'church:'.$church->id]))->assertOk()
-            ->assertSee('data-open-on-load', false)
+        $this->get(route('youth.messages.compose', ['to' => 'church:'.$church->id]))->assertOk()
+            ->assertSee('name="to" value="church:'.$church->id.'"', false)
             ->assertSee('St Paul Kampala');
+
+        // Older ?compose= links still work: they open the compose page.
+        $this->get(route('youth.messages', ['compose' => 'church:'.$church->id, 'subject' => 'Visiting']))
+            ->assertRedirect(route('youth.messages.compose', ['to' => 'church:'.$church->id, 'subject' => 'Visiting']));
 
         $this->post(route('youth.messages.store'), ['to' => 'church:'.$church->id, 'subject' => 'Visiting', 'body' => 'What time is the youth service?'])->assertSessionHas('success');
         $this->assertSame('stpaul@example.org', $this->sentEmails()[0]->getOriginalMessage()->getTo()[0]->getAddress());
@@ -360,12 +364,20 @@ class YouthHubsAndMessagesTest extends TestCase
             ->assertDontSee('Would you like to join us?')->assertDontSee('name="reply_to_id" value="'.$message->id.'"', false);
     }
 
-    public function test_compose_popup_shows_errors_after_a_failed_send_instead_of_crashing(): void
+    public function test_directory_and_event_message_buttons_open_the_compose_page(): void
     {
-        $this->actingAs($this->member('Ann'))->from(route('youth.dashboard'))
-            ->post(route('youth.messages.store'), ['_form' => 'compose', 'to' => 'team', 'subject' => '', 'body' => 'Hello'])
-            ->assertSessionHasErrors('subject');
+        $listed = $this->member('Grace Listed', 'youth', true);
+        $event = \App\Models\Event::query()->create(['title' => 'Youth Rally', 'slug' => 'youth-rally', 'starts_at' => now()->addWeek(), 'status' => 'published', 'contact_email' => 'rally@example.org']);
+        $this->actingAs($this->member('Ann', 'youth', true));
 
-        $this->get(route('youth.dashboard'))->assertOk()->assertSee('class="compose-errors"', false);
+        $this->get(route('youth.directory'))->assertOk()
+            ->assertSee('href="'.e(route('youth.messages.compose', ['to' => 'member:'.$listed->id])).'"', false)
+            ->assertDontSee('data-compose', false);
+
+        $this->get(route('youth.messages.compose', ['to' => 'member:'.$listed->id]))->assertOk()
+            ->assertSee('Grace Listed')->assertSee('Stays inside the portal.');
+
+        $this->get(route('public.events.show', $event))->assertOk()
+            ->assertSee(e(route('youth.messages.compose', ['to' => 'event:'.$event->id, 'subject' => 'Question about Youth Rally'])), false);
     }
 }

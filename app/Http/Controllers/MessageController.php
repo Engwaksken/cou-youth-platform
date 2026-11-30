@@ -22,8 +22,16 @@ class MessageController extends Controller
     {
     }
 
-    public function index(Request $request): View
+    public function index(Request $request): View|RedirectResponse
     {
+        // Older ?compose=church:4&subject=... links (emails, bookmarks) now open the compose page.
+        if ($request->filled('compose')) {
+            return redirect()->route('youth.messages.compose', array_filter([
+                'to' => (string) $request->query('compose'),
+                'subject' => (string) $request->query('subject', ''),
+            ], fn ($v) => $v !== ''));
+        }
+
         return $this->mailbox($request, null);
     }
 
@@ -185,15 +193,6 @@ class MessageController extends Controller
             ->paginate(20)
             ->withQueryString();
 
-        // Prefill the compose window from ?compose=church:4&subject=... links elsewhere in the portal.
-        $prefill = null;
-        if ($request->filled('compose')) {
-            $prefill = $this->recipients->resolve($user, (string) $request->query('compose'));
-            if ($prefill) {
-                $prefill['subject'] = mb_substr(trim((string) $request->query('subject', '')), 0, 190);
-            }
-        }
-
         return view('youth.messages.index', [
             'folder' => $folder,
             'search' => $search,
@@ -201,7 +200,6 @@ class MessageController extends Controller
             'current' => $current?->loadMissing(['sender', 'recipient']),
             'unread' => MemberMessage::query()->inboxOf($user)->whereNull('read_at')->count(),
             'sentCount' => MemberMessage::query()->sentBy($user)->count(),
-            'prefill' => $prefill,
             'canReply' => $current !== null
                 && (int) $current->recipient_user_id === (int) $user->id
                 && $current->sender instanceof User

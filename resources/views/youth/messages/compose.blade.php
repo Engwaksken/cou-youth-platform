@@ -32,7 +32,7 @@
             <div class="mc-row">
                 <label for="mc-to">To</label>
                 @if($fixed)
-                    <span class="compose-chip mc-chip"><i class="fas fa-user" aria-hidden="true"></i><span>{{ $toLabel }}</span>
+                    <span class="mc-chip"><i class="fas fa-user" aria-hidden="true"></i><span>{{ $toLabel }}</span>
                         @unless($replyId)<a href="{{ route('youth.messages.compose') }}" aria-label="Change recipient" title="Change recipient"><i class="fas fa-xmark" aria-hidden="true"></i></a>@endunless
                     </span>
                     <input type="hidden" id="mc-to" name="to" value="{{ $toKey }}">

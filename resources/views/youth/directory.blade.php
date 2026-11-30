@@ -62,7 +62,7 @@
                         <ul class="dir-tags" aria-label="Interests">@foreach($tags as $tag)<li>{{ $tag }}</li>@endforeach</ul>
                     @endif
                     @if($canMessage)
-                        <button type="button" class="btn btn-light dir-message" data-compose data-to="member:{{ $person->id }}" data-to-label="{{ $person->name }}"><i class="fas fa-envelope" aria-hidden="true"></i> Message</button>
+                        <a class="btn btn-light dir-message" href="{{ route('youth.messages.compose', ['to' => 'member:'.$person->id]) }}"><i class="fas fa-envelope" aria-hidden="true"></i> Message</a>
                     @endif
                 </article>
             @endforeach

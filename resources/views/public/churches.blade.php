@@ -175,9 +175,9 @@
                     <p>
                         <i class="fas fa-envelope"></i>
 
-                        {{-- Signed-in members write from their Messages page; visitors use their own email app. --}}
+                        {{-- Signed-in members write from the compose page; visitors use their own email app. --}}
                         @auth
-                            <a href="{{ route('youth.messages', ['compose' => 'church:'.$church->id]) }}">
+                            <a href="{{ route('youth.messages.compose', ['to' => 'church:'.$church->id]) }}">
                                 {{ $email }}
                             </a>
                         @else

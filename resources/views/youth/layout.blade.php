@@ -349,7 +349,6 @@
     @endforeach
 </nav>
 @include('partials.mobile-navigation')
-@include('youth.partials.compose')
 <script>
 (function () {
     document.querySelectorAll('dialog.y-dialog').forEach(function (dialog) {
