@@ -40,6 +40,8 @@
                     <li><a href="{{ route('register') }}">Create an Account</a></li>
                 @endauth
                 <li><a href="{{ route('password.request') }}">Reset Password</a></li>
+                <li><a href="{{ route('public.privacy') }}">Privacy Policy</a></li>
+                <li><a href="{{ route('account.delete') }}">Delete My Account</a></li>
                 @if(!empty($brand['support_email']))
                     <li><a href="mailto:{{ $brand['support_email'] }}">{{ $brand['support_email'] }}</a></li>
                 @endif

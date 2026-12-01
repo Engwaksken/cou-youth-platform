@@ -53,6 +53,10 @@ Route::get('/life-groups', [PublicSiteController::class, 'lifeGroups'])->name('p
 Route::get('/churches', [PublicSiteController::class, 'churches'])->name('public.churches');
 Route::get('/donate', [PublicSiteController::class, 'donate'])->name('public.donate');
 Route::get('/about', [PublicSiteController::class, 'about'])->name('public.about');
+Route::get('/privacy', \App\Http\Controllers\PrivacyPolicyController::class)->name('public.privacy');
+Route::get('/account/delete', [\App\Http\Controllers\AccountDeletionController::class, 'show'])->name('account.delete');
+Route::delete('/account/delete', [\App\Http\Controllers\AccountDeletionController::class, 'destroy'])
+    ->middleware(['auth', 'two-factor', 'throttle:5,1'])->name('account.delete.destroy');
 Route::get('/search', \App\Http\Controllers\SearchController::class)->middleware('throttle:60,1')->name('public.search');
 Route::get('/e/{token}', [PublicSiteController::class, 'registerByToken'])->name('public.event.register');
 Route::post('/e/{token}', [PublicSiteController::class, 'storeRegistrationByToken'])->middleware(['throttle:event-registration', 'guardian.consent'])->name('public.event.register.store');
