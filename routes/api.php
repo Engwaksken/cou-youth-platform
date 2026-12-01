@@ -98,6 +98,7 @@ Route::prefix('v1')->group(function (): void {
 
         Route::get('/me', [AuthController::class, 'me']);
         Route::patch('/me', [AuthController::class, 'updateProfile']);
+        Route::delete('/me', [\App\Http\Controllers\Api\V1\AccountDeletionController::class, 'destroy'])->middleware('throttle:5,1');
         Route::post('/auth/logout', [AuthController::class, 'logout']);
         Route::post('/auth/email/request', [AuthRecoveryController::class, 'requestEmailVerification'])->middleware('throttle:otp-request');
         Route::post('/auth/email/verify', [AuthRecoveryController::class, 'verifyEmail'])->middleware('throttle:otp-verify');
