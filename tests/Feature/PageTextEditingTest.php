@@ -137,20 +137,53 @@ class PageTextEditingTest extends TestCase
             ->assertSee('id="delete"', false);
     }
 
-    public function test_edited_privacy_text_is_shown_and_html_is_escaped(): void
+    public function test_privacy_defaults_are_written_in_html_not_stars(): void
+    {
+        foreach (config('page_content.pages.privacy.fields') as $key => $field) {
+            $this->assertStringNotContainsString('**', (string) $field['default'], $key);
+            $this->assertDoesNotMatchRegularExpression('/^- /m', (string) $field['default'], $key);
+        }
+
+        $this->actingAs($this->adminWithRole('super_admin'))
+            ->get(route('admin.page-content.index', ['page' => 'privacy']))
+            ->assertSee('&lt;strong&gt;Account details:&lt;/strong&gt;', false);
+    }
+
+    public function test_edited_privacy_html_keeps_safe_tags_and_removes_the_rest(): void
     {
         $this->actingAs($this->adminWithRole('super_admin'))
             ->put(route('admin.page-content.texts.update', 'privacy'), ['texts' => [
                 'intro' => 'Effective 1 January 2027.',
-                'rights_body' => "Ask us any time.\n\n- **Copy** of your data\n- Corrections <script>alert(1)</script>",
+                'rights_body' => '<p>Ask us <em>any</em> time.</p><ul><li><strong onclick="steal()">Copy</strong> of your data</li>'
+                    .'<li>Corrections<script>alert(1)</script></li></ul>'
+                    .'<p><a href="https://example.org/rights" style="color:red">Your rights</a> <a href="javascript:alert(1)">bad link</a>'
+                    .' <span class="x">plain</span> <img src="x" onerror="alert(1)"></p>',
             ]])
             ->assertSessionHasNoErrors();
 
         $this->get(route('public.privacy'))
             ->assertOk()
             ->assertSee('Effective 1 January 2027.')
-            ->assertSee('<p>Ask us any time.</p><ul><li><strong>Copy</strong> of your data</li><li>Corrections &lt;script&gt;', false)
-            ->assertDontSee('<script>alert(1)</script>', false);
+            ->assertSee('<p>Ask us <em>any</em> time.</p><ul><li><strong>Copy</strong> of your data</li><li>Corrections</li></ul>', false)
+            ->assertSee('<a href="https://example.org/rights" rel="noopener noreferrer">Your rights</a> bad link plain', false);
+
+        // Checked on the section itself: the page's own scripts use some of these words.
+        $section = (string) \App\Support\PageText::rich('privacy.rights_body');
+        foreach (['alert(1)', 'onclick', 'javascript:', '<img', '<span', 'style=', '<script'] as $unsafe) {
+            $this->assertStringNotContainsString($unsafe, $section);
+        }
+    }
+
+    public function test_older_saved_text_with_stars_and_dashes_still_shows_formatted(): void
+    {
+        $this->actingAs($this->adminWithRole('super_admin'))
+            ->put(route('admin.page-content.texts.update', 'privacy'), ['texts' => [
+                'rights_body' => "Ask us any time.\n\n- **Copy** of your data\n- Corrections",
+            ]])
+            ->assertSessionHasNoErrors();
+
+        $this->get(route('public.privacy'))
+            ->assertSee('<p>Ask us any time.</p><ul><li><strong>Copy</strong> of your data</li><li>Corrections</li></ul>', false);
     }
 
     public function test_long_privacy_sections_are_allowed_but_short_fields_keep_their_limit(): void

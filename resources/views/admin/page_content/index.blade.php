@@ -42,7 +42,7 @@
 <div class="tab-panel active" id="tabText">
     <form method="POST" action="{{ route('admin.page-content.texts.update', $page) }}" class="page-text-form">
         @csrf @method('PUT')
-        <p class="muted page-text-help"><i class="fas fa-circle-info"></i> Change any wording below and save. Leave a box empty, or tick <em>Reset</em>, to go back to the original text.</p>
+        <p class="muted page-text-help"><i class="fas fa-code"></i> The larger boxes take simple HTML: <code>&lt;p&gt;</code> for a paragraph, <code>&lt;ul&gt;</code> with <code>&lt;li&gt;</code> for bullet points, <code>&lt;strong&gt;</code> for bold, <code>&lt;em&gt;</code> for italics, <code>&lt;h3&gt;</code> for a sub-heading and <code>&lt;a href="https://…"&gt;</code> for a link. Other tags are removed. Keep words in curly braces, like <code>{support_email}</code>, as they are: they become links.</p>
         @if(collect($textFields)->flatten(1)->contains('rich', true))
             <p class="muted page-text-help"><i class="fas fa-paragraph"></i> In the larger boxes: leave a blank line to start a new paragraph, start a line with <code>- </code> for a bullet point, and wrap words in <code>**double stars**</code> to make them bold. Keep words in curly braces, like <code>{support_email}</code>, as they are: they become links.</p>
         @endif
