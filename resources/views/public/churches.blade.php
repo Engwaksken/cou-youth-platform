@@ -108,7 +108,7 @@
                 >
             @elseif(!empty($church->icon_class))
                 <span class="church-icon">
-                    <i class="{{ $church->icon_class }}"></i>
+                    <i class="{{ \App\Support\FontAwesome::classes($church->icon_class, 'fa-church') }}"></i>
                 </span>
             @else
                 <span class="church-icon">

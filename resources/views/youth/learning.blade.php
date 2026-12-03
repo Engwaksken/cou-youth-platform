@@ -23,7 +23,7 @@
             @php($pct = (int) $enrolment->progress_percent)
             <article class="card course-card {{ $enrolment->completed_at ? 'is-finished' : '' }}">
                 <div class="course-top">
-                    <span class="course-icon" aria-hidden="true"><i class="{{ $enrolment->course?->icon_class ?: 'fas fa-book-open' }}"></i></span>
+                    <span class="course-icon" aria-hidden="true"><i class="{{ $enrolment->course?->iconClasses('fa-book-open') ?? 'fas fa-book-open' }}"></i></span>
                     @if($enrolment->completed_at)
                         <span class="badge badge-good"><i class="fas fa-check"></i> Finished {{ $enrolment->completed_at->format('j M') }}</span>
                     @elseif($pct > 0)
@@ -62,10 +62,10 @@
     <div class="course-grid">
         @foreach($availableCourses as $course)
             <a class="card course-card" href="{{ route('public.courses.show', $course) }}">
-                @if($course->image_path)
+                @if($course->showsImage())
                     <img class="course-image" src="{{ asset('storage/'.$course->image_path) }}" alt="">
                 @else
-                    <span class="course-icon alt" aria-hidden="true"><i class="{{ $course->icon_class ?: 'fas fa-seedling' }}"></i></span>
+                    <span class="course-icon alt" aria-hidden="true"><i class="{{ $course->iconClasses('fa-seedling') }}"></i></span>
                 @endif
                 <h3>{{ $course->title }}</h3>
                 <p class="muted">{{ \Illuminate\Support\Str::limit($course->description, 110) }}</p>

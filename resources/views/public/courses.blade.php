@@ -24,7 +24,7 @@
 <div class="grid">
 @forelse($items as $course)
 <a class="card course-card" href="{{ route('public.courses.show', $course) }}" aria-label="View {{ $course->title }} course details">
-@if(!empty($course->image_path))<img class="course-card-image" src="{{ asset('storage/'.$course->image_path) }}" alt="{{ $course->title }}">@else<span class="course-icon"><i class="fas fa-book-bible"></i></span>@endif
+@if($course->showsImage())<img class="course-card-image" src="{{ asset('storage/'.$course->image_path) }}" alt="{{ $course->title }}">@else<span class="course-icon" aria-hidden="true"><i class="{{ $course->iconClasses() }}"></i></span>@endif
 @if(!empty($course->age_category))<span class="badge">{{ ucwords(str_replace('_',' ',$course->age_category)) }}</span>@endif
 <h3>{{ $course->title }}</h3>
 <p class="muted">{{ \Illuminate\Support\Str::limit($course->description ?: 'Discipleship course', 150) }}</p>
