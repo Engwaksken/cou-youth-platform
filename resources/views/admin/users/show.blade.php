@@ -12,7 +12,7 @@
         <h1><i class="fas fa-id-badge" aria-hidden="true"></i> {{ $isSelf ? 'My profile' : 'User profile' }}</h1>
         <p>{{ $isSelf ? 'Update your details, photo and password.' : 'View and update this account’s details and photo.' }}</p>
     </div>
-    @unless($isSelf)<a class="btn btn-light" href="{{ route('admin.users.index') }}"><i class="fas fa-arrow-left" aria-hidden="true"></i> All users</a>@endunless
+    @unless($isSelf)<div class="actions">@if($user->youthProfile)<a class="btn btn-light" href="{{ route('admin.youth-progress.show', $user) }}"><i class="fas fa-chart-line" aria-hidden="true"></i> Progress</a>@endif<a class="btn btn-light" href="{{ route('admin.users.index') }}"><i class="fas fa-arrow-left" aria-hidden="true"></i> All users</a></div>@endunless
 </div>
 
 <div class="profile-layout">

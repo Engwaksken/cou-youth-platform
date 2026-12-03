@@ -126,6 +126,7 @@ Route::middleware(['auth', 'phone.verified'])->group(function (): void {
     Route::patch('/notifications/read-all', [YouthPortalController::class, 'readAllNotifications'])->name('youth.notifications.read-all');
     Route::patch('/notifications/{receipt}/read', [YouthPortalController::class, 'readNotification'])->name('youth.notifications.read');
     Route::get('/my-learning', [YouthPortalController::class, 'learning'])->name('youth.learning');
+    Route::get('/my-progress', [YouthPortalController::class, 'progress'])->name('youth.progress');
     Route::get('/media-services', [YouthPortalController::class, 'media'])->name('youth.media');
     Route::get('/annual-theme', [YouthPortalController::class, 'annualTheme'])->name('youth.annual-theme');
     Route::get('/youth-directory', [\App\Http\Controllers\YouthHubController::class, 'directory'])->name('youth.directory');
@@ -267,6 +268,9 @@ Route::middleware(['auth', 'cms.access', 'two-factor'])->prefix('admin')->name('
     Route::post('comments/{comment}/hide', [ModerationController::class, 'hideComment'])->name('comments.hide');
     Route::delete('comments/{comment}', [ModerationController::class, 'destroyComment'])->name('comments.destroy');
     Route::get('reports', [ReportController::class, 'index'])->name('reports.index');
+    Route::get('youth-progress', [\App\Http\Controllers\Admin\YouthProgressController::class, 'index'])->name('youth-progress.index');
+    Route::get('youth-progress/export/csv', [\App\Http\Controllers\Admin\YouthProgressController::class, 'exportCsv'])->middleware('step.up')->name('youth-progress.export.csv');
+    Route::get('youth-progress/{user}', [\App\Http\Controllers\Admin\YouthProgressController::class, 'show'])->whereNumber('user')->name('youth-progress.show');
     Route::get('system/health', [SystemHealthController::class, 'index'])->name('system.health');
     Route::get('activity-logs', [ActivityLogController::class, 'index'])->name('activity-logs.index');
     Route::get('activity-logs/archives/{file}', [ActivityLogController::class, 'downloadArchive'])

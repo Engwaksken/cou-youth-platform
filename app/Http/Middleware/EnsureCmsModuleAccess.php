@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Http\Middleware;
 
+use App\Models\User;
 use Closure;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -62,6 +63,7 @@ final class EnsureCmsModuleAccess
         'admin.moderation.*',
         'admin.comments.*',
         'admin.reports.*',
+        'admin.youth-progress.*',
         'admin.guardian-consents.*',
         'admin.notifications.*',
         'admin.page-content.*',
@@ -126,47 +128,66 @@ final class EnsureCmsModuleAccess
         $user = $request->user();
         abort_unless($user, 401);
 
+        $routeName = (string) optional($request->route())->getName();
+        $decision = $this->decide($user, $routeName);
+
+        if ($decision === 'super_admin_only') {
+            abort(403, 'Only an active super administrator can manage users, roles, activity logs and page text.');
+        }
+
+        abort_unless($decision === 'allow', 403, 'You do not have permission to access this CMS module.');
+
+        return $next($request);
+    }
+
+    /** Whether this user may open the given CMS route (e.g. "admin.youth-progress.index"). */
+    public function allows(User $user, string $routeName): bool
+    {
+        return $this->decide($user, $routeName) === 'allow';
+    }
+
+    /** @return 'allow'|'deny'|'super_admin_only' */
+    private function decide(User $user, string $routeName): string
+    {
+        // The mobile API's admin routes follow the same rules as the admin website.
+        if (str_starts_with($routeName, 'api.v1.')) {
+            $routeName = substr($routeName, strlen('api.v1.'));
+        }
+
         $roles = $user->organisationRoles()
             ->where('is_active', true)
             ->get(['role', 'permissions']);
+        $isSuper = $roles->contains(fn ($assignment): bool => $assignment->role === 'super_admin');
 
-        $routeName = (string) optional($request->route())->getName();
         if ($this->matchesAny($routeName, self::SUPER_ADMIN_ONLY_PATTERNS)) {
-            abort_unless(
-                $roles->contains(fn ($assignment): bool => $assignment->role === 'super_admin'),
-                403,
-                'Only an active super administrator can manage users, roles, activity logs and page text.'
-            );
-
-            return $next($request);
+            return $isSuper ? 'allow' : 'super_admin_only';
         }
 
-        if ($roles->contains(fn ($assignment): bool => $assignment->role === 'super_admin')
-            || $this->matchesAny($routeName, self::SELF_SERVICE_PATTERNS)) {
-            return $next($request);
+        if ($isSuper || $this->matchesAny($routeName, self::SELF_SERVICE_PATTERNS)) {
+            return 'allow';
         }
 
         if ($routeName === '') {
-            abort(403, 'You do not have permission to access this CMS module.');
+            return 'deny';
         }
 
         if ($roles->contains(fn ($assignment): bool => in_array($assignment->role, self::HIERARCHY_ADMIN_ROLES, true))
             && $this->matchesAny($routeName, self::HIERARCHY_ADMIN_PATTERNS)) {
-            return $next($request);
+            return 'allow';
         }
 
         foreach ($roles as $assignment) {
             if ($this->matchesAny($routeName, self::ROLE_ROUTE_PATTERNS[$assignment->role] ?? [])) {
-                return $next($request);
+                return 'allow';
             }
 
             $permissions = is_array($assignment->permissions) ? $assignment->permissions : [];
             if ($this->matchesAny($routeName, $this->literalPermissionPatterns($permissions))) {
-                return $next($request);
+                return 'allow';
             }
         }
 
-        abort(403, 'You do not have permission to access this CMS module.');
+        return 'deny';
     }
 
     /** @param array<int, mixed> $patterns */
@@ -186,7 +207,7 @@ final class EnsureCmsModuleAccess
     }
 
     /** @param array<int, mixed> $permissions
-     *  @return list<string>
+     * @return list<string>
      */
     private function literalPermissionPatterns(array $permissions): array
     {
