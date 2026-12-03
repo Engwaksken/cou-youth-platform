@@ -1,7 +1,7 @@
 @extends('admin.layout')
 @section('title','Settings')
 @section('content')
-<div class="page-head"><div><h1><i class="fas fa-gear"></i> Site Settings</h1><p>Manage branding, communication providers and backups from organised tabs.</p></div></div>
+<div class="page-head"><div><h1><i class="fas fa-gear"></i> Site Settings</h1><p>Manage branding, the mobile app, communication providers and backups from organised tabs.</p></div></div>
 
 <form id="siteSettingsForm" method="POST" action="{{ route('admin.settings.update') }}" enctype="multipart/form-data">
 @csrf @method('PUT')
@@ -9,6 +9,7 @@
     <div class="tabs settings-tabs" role="tablist" aria-label="Site settings sections">
         <button type="button" class="tab active" data-tab-target="settings-branding"><i class="fas fa-palette"></i> Branding</button>
         <button type="button" class="tab" data-tab-target="settings-appearance"><i class="fas fa-swatchbook"></i> Appearance</button>
+        <button type="button" class="tab" data-tab-target="settings-mobile-app"><i class="fas fa-mobile-screen-button"></i> Mobile App</button>
         <button type="button" class="tab" data-tab-target="settings-sms"><i class="fas fa-comment-sms"></i> SMS</button>
         <button type="button" class="tab" data-tab-target="settings-mail"><i class="fas fa-envelope"></i> Email</button>
         <button type="button" class="tab" data-tab-target="settings-backups"><i class="fas fa-database"></i> Backups</button>
@@ -26,6 +27,26 @@
     </section>
 
     @include('admin.settings._appearance')
+
+    <section id="settings-mobile-app" class="tab-panel">
+        <div class="card settings-card">
+            <div class="settings-section-head"><div><h2><i class="fas fa-mobile-screen-button"></i> Mobile App</h2><p>Set the app's package name and store links. Google Play and App Store buttons appear in the website footer and on the home page once a link is saved.</p></div></div>
+            <div class="form-grid">
+                <label class="span-2">Android package name<input name="android_package_name" placeholder="e.g. org.couyouth.app" autocapitalize="off" spellcheck="false" value="{{ old('android_package_name', $settings['android_package_name'] ?? '') }}"><small>The application ID from the Android build (applicationId). When the Google Play link is left blank, it is built from this name.</small></label>
+                <label class="span-2"><span><i class="fab fa-google-play"></i> Google Play link</span><input type="url" name="play_store_url" inputmode="url" placeholder="https://play.google.com/store/apps/details?id=org.couyouth.app" value="{{ old('play_store_url', $settings['play_store_url'] ?? '') }}"><small>Must be a play.google.com link.</small></label>
+                <label class="span-2"><span><i class="fab fa-apple"></i> Apple App Store link</span><input type="url" name="app_store_url" inputmode="url" placeholder="https://apps.apple.com/app/id1234567890" value="{{ old('app_store_url', $settings['app_store_url'] ?? '') }}"><small>Must be an apps.apple.com link. Leave blank to hide the App Store button.</small></label>
+            </div>
+            @php($appLinks = app(\App\Services\Branding\BrandingService::class)->appLinks())
+            <div class="brand-preview app-links-preview">
+                <span>Preview on the website</span>
+                @if($appLinks['play_store'] || $appLinks['app_store'])
+                    <x-app-store-badges :links="$appLinks" />
+                @else
+                    <p>No store links yet, so the website shows no app buttons.</p>
+                @endif
+            </div>
+        </div>
+    </section>
 
     <section id="settings-sms" class="tab-panel">
         <div class="card settings-card">
@@ -61,7 +82,7 @@
     </section>
 </div>
 
-<div class="settings-savebar"><span><i class="fas fa-circle-info"></i> Save changes made in Branding, Appearance, SMS or Email tabs.</span><button class="btn btn-primary" type="submit"><i class="fas fa-floppy-disk"></i> Save settings</button></div>
+<div class="settings-savebar"><span><i class="fas fa-circle-info"></i> Save changes made in Branding, Appearance, Mobile App, SMS or Email tabs.</span><button class="btn btn-primary" type="submit"><i class="fas fa-floppy-disk"></i> Save settings</button></div>
 </form>
 
 <form id="remoteBackupForm" method="POST" action="{{ route('admin.settings.backup-remote') }}" hidden>
@@ -69,6 +90,6 @@
 </form>
 
 <style>
-.settings-tabs-wrap{min-width:0}.settings-tabs{margin-top:0;position:sticky;top:var(--top-h);background:var(--bg);z-index:20;padding-top:4px}.settings-card{max-width:1000px}.settings-section-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:18px}.settings-section-head h2{margin:0;font-size:1.25rem}.settings-section-head h2 i{color:var(--primary);margin-right:8px}.settings-section-head p{margin:6px 0 0;color:var(--muted);max-width:720px}.form-grid small{display:block;margin-top:6px;color:var(--muted);font-weight:400;line-height:1.4}.brand-preview{border:1px solid var(--border);border-radius:11px;padding:12px;background:#fafafa}.brand-preview>span{display:block;font-size:0.75rem;font-weight:800;color:#4b5563;margin-bottom:9px}.preview-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.preview-box{display:grid;place-items:center;border:1px solid var(--border);background:#fff;border-radius:11px;overflow:hidden}.preview-logo{width:150px;height:76px}.preview-favicon{width:52px;height:52px}.preview-box img{display:block;max-width:100%;max-height:100%;object-fit:contain;padding:5px}.preview-empty{color:#9ca3af;gap:4px}.preview-empty small{margin:0}.backup-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.backup-option{display:flex;gap:14px;border:1px solid var(--border);border-radius:12px;padding:16px;background:#fafafa}.backup-icon{width:46px;height:46px;min-width:46px;border-radius:11px;display:grid;place-items:center;background:#ede9fe;color:var(--primary);font-size:1.1875rem}.backup-option strong{display:block;margin-bottom:4px}.backup-option p{margin:0 0 13px;color:var(--muted);line-height:1.5}.settings-savebar{position:sticky;bottom:0;z-index:30;margin-top:16px;padding:12px 14px;background:rgba(255,255,255,.96);backdrop-filter:blur(8px);border:1px solid var(--border);border-radius:12px;display:flex;align-items:center;justify-content:space-between;gap:12px;box-shadow:0 -6px 24px rgba(15,23,42,.06)}.settings-savebar span{color:var(--muted);font-size:0.8125rem}.settings-savebar span i{color:var(--primary);margin-right:5px}@media(max-width:800px){.settings-tabs{top:68px}.backup-grid{grid-template-columns:1fr}.settings-savebar{align-items:stretch;flex-direction:column}.settings-savebar .btn{width:100%}.preview-logo{width:120px;height:66px}}
+.settings-tabs-wrap{min-width:0}.settings-tabs{margin-top:0;position:sticky;top:var(--top-h);background:var(--bg);z-index:20;padding-top:4px}.settings-card{max-width:1000px}.settings-section-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:18px}.settings-section-head h2{margin:0;font-size:1.25rem}.settings-section-head h2 i{color:var(--primary);margin-right:8px}.settings-section-head p{margin:6px 0 0;color:var(--muted);max-width:720px}.form-grid small{display:block;margin-top:6px;color:var(--muted);font-weight:400;line-height:1.4}.brand-preview{border:1px solid var(--border);border-radius:11px;padding:12px;background:#fafafa}.brand-preview>span{display:block;font-size:0.75rem;font-weight:800;color:#4b5563;margin-bottom:9px}.preview-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.preview-box{display:grid;place-items:center;border:1px solid var(--border);background:#fff;border-radius:11px;overflow:hidden}.preview-logo{width:150px;height:76px}.preview-favicon{width:52px;height:52px}.preview-box img{display:block;max-width:100%;max-height:100%;object-fit:contain;padding:5px}.preview-empty{color:#9ca3af;gap:4px}.preview-empty small{margin:0}.app-links-preview{margin-top:16px;background:#24183f;border-color:#24183f}.app-links-preview>span{color:#ddd4ef}.app-links-preview p{margin:0;color:#ddd4ef}.backup-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.backup-option{display:flex;gap:14px;border:1px solid var(--border);border-radius:12px;padding:16px;background:#fafafa}.backup-icon{width:46px;height:46px;min-width:46px;border-radius:11px;display:grid;place-items:center;background:#ede9fe;color:var(--primary);font-size:1.1875rem}.backup-option strong{display:block;margin-bottom:4px}.backup-option p{margin:0 0 13px;color:var(--muted);line-height:1.5}.settings-savebar{position:sticky;bottom:0;z-index:30;margin-top:16px;padding:12px 14px;background:rgba(255,255,255,.96);backdrop-filter:blur(8px);border:1px solid var(--border);border-radius:12px;display:flex;align-items:center;justify-content:space-between;gap:12px;box-shadow:0 -6px 24px rgba(15,23,42,.06)}.settings-savebar span{color:var(--muted);font-size:0.8125rem}.settings-savebar span i{color:var(--primary);margin-right:5px}@media(max-width:800px){.settings-tabs{top:68px}.backup-grid{grid-template-columns:1fr}.settings-savebar{align-items:stretch;flex-direction:column}.settings-savebar .btn{width:100%}.preview-logo{width:120px;height:66px}}
 </style>
 @endsection

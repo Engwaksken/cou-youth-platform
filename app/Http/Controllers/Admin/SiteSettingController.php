@@ -41,6 +41,9 @@ class SiteSettingController extends Controller
             'mail_port' => 'nullable|integer',
             'mail_username' => 'nullable|string|max:120',
             'mail_password' => 'nullable|string|max:255',
+            'android_package_name' => ['nullable', 'string', 'max:150', 'regex:/^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$/'],
+            'play_store_url' => ['nullable', 'string', 'max:500', 'url:https', $this->storeHost('play.google.com', 'Google Play')],
+            'app_store_url' => ['nullable', 'string', 'max:500', 'url:https', $this->storeHost('apps.apple.com', 'Apple App Store')],
             'primary_color' => ['nullable', 'regex:/^#[0-9a-fA-F]{6}$/'],
             'secondary_color' => ['nullable', 'regex:/^#[0-9a-fA-F]{6}$/'],
             'accent_color' => ['nullable', 'regex:/^#[0-9a-fA-F]{6}$/'],
@@ -53,6 +56,9 @@ class SiteSettingController extends Controller
             'reset_appearance' => ['nullable', 'boolean'],
         ], [
             '*.regex' => 'Choose a colour from the colour picker.',
+            'android_package_name.regex' => 'Enter a package name like org.couyouth.app (letters, digits and underscores, separated by dots).',
+            'play_store_url.url' => 'Enter the full https:// link to the app on Google Play.',
+            'app_store_url.url' => 'Enter the full https:// link to the app on the Apple App Store.',
         ]);
         if ($request->hasFile('logo')) {
             $path = $request->file('logo')->store('branding', 'public');
@@ -62,7 +68,7 @@ class SiteSettingController extends Controller
             $path = $request->file('favicon')->store('branding', 'public');
             SiteSetting::set('favicon', $path);
         }
-        foreach (['system_name', 'mission', 'vision', 'sms_username', 'sms_api_key', 'sms_sender', 'mail_host', 'mail_port', 'mail_username', 'mail_password'] as $k) {
+        foreach (['system_name', 'mission', 'vision', 'sms_username', 'sms_api_key', 'sms_sender', 'mail_host', 'mail_port', 'mail_username', 'mail_password', 'android_package_name', 'play_store_url', 'app_store_url'] as $k) {
             if (array_key_exists($k, $data)) SiteSetting::set($k, $data[$k]);
         }
 
@@ -82,6 +88,19 @@ class SiteSettingController extends Controller
         AppearanceService::forget();
 
         return back()->with('success', $request->boolean('reset_appearance') ? 'Settings saved. Appearance is back to the default look.' : 'Settings saved.');
+    }
+
+    /** A link must point at the named store, so a typo cannot send visitors elsewhere. */
+    private function storeHost(string $host, string $store): \Closure
+    {
+        return function (string $attribute, mixed $value, \Closure $fail) use ($host, $store): void {
+            if (! is_string($value) || $value === '') {
+                return;
+            }
+            if (strtolower((string) parse_url($value, PHP_URL_HOST)) !== $host) {
+                $fail("The link must point to {$store} (https://{$host}/...).");
+            }
+        };
     }
 
     public function backup()
