@@ -12,7 +12,7 @@ use Illuminate\Support\Facades\URL;
 use Illuminate\Validation\ValidationException;
 
 /**
- * Guardian OTP consent for 12-17s (concept 8.3): the guardian receives an SMS
+ * Guardian OTP consent for 13-17s (concept 8.3): the guardian receives an SMS
  * with a link and a code, opens the link, enters the code and confirms.
  */
 final class GuardianConsentRequests

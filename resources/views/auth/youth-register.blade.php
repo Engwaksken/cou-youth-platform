@@ -127,7 +127,7 @@
                     <div class="guardian-intro">
                         <i class="fas fa-shield-heart" aria-hidden="true"></i>
                         <div>
-                            <strong>Guardian details for ages 12 to 17</strong>
+                            <strong>Guardian details for ages 13 to 17</strong>
                             <p>These fields are optional for users aged 18 and above.</p>
                         </div>
                     </div>

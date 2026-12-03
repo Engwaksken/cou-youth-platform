@@ -126,6 +126,7 @@ Route::prefix('v1')->group(function (): void {
         Route::get('/donations/{donation}/receipt', [ReceiptController::class, 'show']);
 
         Route::post('/chatbot', [ChatbotController::class, 'reply'])->middleware('phone.verified');
+        Route::post('/chatbot/reports', [\App\Http\Controllers\Api\V1\ChatbotReportController::class, 'store'])->middleware('throttle:10,1');
 
         Route::get('/notifications', [NotificationController::class, 'index']);
         Route::post('/notifications/{receipt}/read', [NotificationController::class, 'read']);

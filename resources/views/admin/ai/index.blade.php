@@ -31,6 +31,7 @@
         </button>
         <button class="tab" data-tab-target="ai-overview"><i class="fas fa-chart-column"></i> Overview</button>
         <button class="tab" data-tab-target="ai-usage"><i class="fas fa-list"></i> Usage <span class="tab-count">{{ $recentUsage->total() }}</span></button>
+        <button class="tab" data-tab-target="ai-reports"><i class="fas fa-flag"></i> Reports @if($openReports)<span class="tab-count">{{ $openReports }}</span>@endif</button>
     </div>
 
     <section id="ai-settings" class="tab-panel active">
@@ -166,6 +167,44 @@
             </div>
             <div class="pagination">{{ $recentUsage->withQueryString()->links() }}</div>
         </form>
+    </section>
+
+    <section id="ai-reports" class="tab-panel">
+        <div class="card table-card">
+            <div class="table-toolbar">
+                <div><strong>Reported Youth Assistant answers</strong><small>Members report answers from the app. Review each one and adjust the assistant's settings or prompt if needed.</small></div>
+            </div>
+            <div class="table-wrap">
+                <table>
+                    <thead><tr><th>Date</th><th>Member</th><th>Reason</th><th>Question and answer</th><th>Status</th><th></th></tr></thead>
+                    <tbody>
+                        @forelse($reports as $report)
+                            <tr>
+                                <td>{{ optional($report->created_at)->format('d M Y H:i') }}</td>
+                                <td>{{ optional($report->user)->name ?: 'Deleted account' }}<small>{{ optional($report->user)->email }}</small></td>
+                                <td>{{ $report->reasonLabel() }}@if($report->details)<small>{{ $report->details }}</small>@endif</td>
+                                <td style="max-width:420px"><strong>Q:</strong> {{ \Illuminate\Support\Str::limit($report->question, 200) }}<small><strong>A:</strong> {{ \Illuminate\Support\Str::limit($report->answer, 400) }}</small></td>
+                                <td>
+                                    @if($report->status === 'open')
+                                        <span class="badge badge-danger">Open</span>
+                                    @else
+                                        <span class="badge badge-success">Reviewed</span><small>{{ optional($report->reviewer)->name }} · {{ optional($report->reviewed_at)->format('d M Y') }}</small>
+                                    @endif
+                                </td>
+                                <td>
+                                    @if($report->status === 'open')
+                                        <form method="POST" action="{{ route('admin.ai.reports.review', $report) }}">@csrf<button class="btn btn-light btn-sm" type="submit"><i class="fas fa-check"></i> Mark reviewed</button></form>
+                                    @endif
+                                </td>
+                            </tr>
+                        @empty
+                            <tr><td class="empty" colspan="6">No answers have been reported.</td></tr>
+                        @endforelse
+                    </tbody>
+                </table>
+            </div>
+            <div class="pagination">{{ $reports->links() }}</div>
+        </div>
     </section>
 </div>
 
