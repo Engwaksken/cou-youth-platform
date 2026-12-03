@@ -164,7 +164,7 @@
             <label>Your local church
                 <select name="organisation_unit_id" id="profile-local-church">
                     <option value="">Choose your local church</option>
-                    @foreach($units as $unit)<option value="{{ $unit->id }}" data-diocese="{{ $unit->diocese_id }}" @selected((string) old('organisation_unit_id', $profile?->organisation_unit_id) === (string) $unit->id)>{{ $unit->name }}</option>@endforeach
+                    @foreach($units as $unit)<option value="{{ $unit->id }}" data-diocese="{{ $unit->diocese_id }}" @selected((string) old('organisation_unit_id', $profile?->organisation_unit_id) === (string) $unit->id)>{{ $unit->name }}{{ $unit->parish ? " ({$unit->parish})" : "" }}</option>@endforeach
                 </select>
                 <small>Churches are filtered by the diocese you selected.</small>
             </label>

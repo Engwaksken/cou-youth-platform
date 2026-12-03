@@ -7,6 +7,8 @@ namespace App\Http\Controllers\Admin;
 use App\Http\Controllers\Controller;
 use App\Models\OrganisationUnit;
 use App\Services\Access\HierarchyScopeService;
+use App\Services\Organisation\ChurchImport;
+use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
@@ -185,6 +187,41 @@ final class OrganisationUnitController extends Controller
         $organisationUnit->delete();
 
         return back()->with('success', 'Church structure removed.');
+    }
+
+    /** The empty CSV template for the church import. */
+    public function importTemplate()
+    {
+        return response(ChurchImport::template(), 200, [
+            'Content-Type' => 'text/csv; charset=UTF-8',
+            'Content-Disposition' => 'attachment; filename="church-import-template.csv"',
+        ]);
+    }
+
+    /** Add archdeaconries, parishes, churches and locations from a CSV file. */
+    public function import(Request $request, ChurchImport $import): RedirectResponse
+    {
+        $request->validate([
+            'file' => ['required', 'file', 'max:10240', 'mimetypes:text/csv,text/plain,application/csv,application/vnd.ms-excel,text/x-csv', 'extensions:csv,txt'],
+            'dry_run' => ['sometimes', 'boolean'],
+        ], [], ['file' => 'CSV file']);
+
+        $read = $import->read($request->file('file')->getRealPath());
+        if ($read['errors'] !== []) {
+            return back()->with('import_report', ['saved' => false, 'dry_run' => false, 'rows' => 0, 'errors' => $read['errors']]);
+        }
+
+        $dryRun = $request->boolean('dry_run');
+        $report = $import->import($read['rows'], $request->user(), $dryRun);
+
+        return back()->with('import_report', [
+            ...$report,
+            'dry_run' => $dryRun,
+            'rows' => count($read['rows']),
+            // A long list of errors would not fit on the page; the first 100 are enough to fix the file.
+            'more_errors' => max(0, count($report['errors']) - 100),
+            'errors' => array_slice($report['errors'], 0, 100),
+        ]);
     }
 
     /**

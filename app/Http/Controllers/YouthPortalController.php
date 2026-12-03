@@ -154,7 +154,7 @@ final class YouthPortalController extends Controller
     public function profile(Request $request, SmsSender $sms): View
     {
         $profile = YouthProfile::with(['organisationUnit', 'diocese'])->where('user_id', $request->user()->id)->first();
-        $units = Schema::hasTable('organisation_units') ? $this->localChurchesByDiocese() : collect();
+        $units = Schema::hasTable('organisation_units') ? \App\Support\LocalChurches::all() : collect();
         $dioceses = ChurchOfUgandaDioceses::options();
 
         return view('youth.profile', [
@@ -211,7 +211,7 @@ final class YouthPortalController extends Controller
         ], [], ['diocese_id' => 'diocese']);
 
         if (! empty($data['organisation_unit_id'])) {
-            $church = $this->localChurchesByDiocese()->firstWhere('id', (int) $data['organisation_unit_id']);
+            $church = \App\Support\LocalChurches::all()->firstWhere('id', (int) $data['organisation_unit_id']);
             if (! $church || (int) $church->diocese_id !== (int) $data['diocese_id']) {
                 throw ValidationException::withMessages([
                     'organisation_unit_id' => 'Choose a local church in your selected diocese.',
@@ -483,37 +483,5 @@ final class YouthPortalController extends Controller
             : collect();
 
         return view('youth.calendar', compact('events', 'services', 'category', 'level'));
-    }
-
-    /** @return \Illuminate\Support\Collection<int, object> */
-    private function localChurchesByDiocese(): \Illuminate\Support\Collection
-    {
-        $units = DB::table('organisation_units')
-            ->where('is_active', true)
-            ->get(['id', 'parent_id', 'type', 'name'])
-            ->keyBy('id');
-
-        $dioceseFor = static function ($unit) use ($units): ?int {
-            $seen = [];
-            while ($unit && ! isset($seen[$unit->id])) {
-                $seen[$unit->id] = true;
-                if ($unit->type === 'diocese') {
-                    return (int) $unit->id;
-                }
-                $unit = $unit->parent_id ? $units->get($unit->parent_id) : null;
-            }
-
-            return null;
-        };
-
-        return $units->filter(fn ($unit) => $unit->type === 'local_church')
-            ->map(fn ($unit) => (object) [
-                'id' => (int) $unit->id,
-                'name' => $unit->name,
-                'diocese_id' => $dioceseFor($unit),
-            ])
-            ->filter(fn ($unit) => $unit->diocese_id !== null)
-            ->sortBy('name')
-            ->values();
     }
 }
