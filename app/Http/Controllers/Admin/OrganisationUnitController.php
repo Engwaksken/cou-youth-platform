@@ -10,6 +10,8 @@ use App\Services\Access\HierarchyScopeService;
 use App\Services\Organisation\ChurchImport;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -206,7 +208,11 @@ final class OrganisationUnitController extends Controller
             'dry_run' => ['sometimes', 'boolean'],
         ], [], ['file' => 'CSV file']);
 
-        $read = $import->read($request->file('file')->getRealPath());
+        // A new upload replaces any file still waiting to be saved.
+        $this->forgetCheckedFile($request);
+
+        $file = $request->file('file');
+        $read = $import->read($file->getRealPath());
         if ($read['errors'] !== []) {
             return back()->with('import_report', ['saved' => false, 'dry_run' => false, 'rows' => 0, 'errors' => $read['errors']]);
         }
@@ -214,14 +220,83 @@ final class OrganisationUnitController extends Controller
         $dryRun = $request->boolean('dry_run');
         $report = $import->import($read['rows'], $request->user(), $dryRun);
 
-        return back()->with('import_report', [
+        // A file that passed the check is kept so it can be saved with one
+        // click, without choosing it again.
+        $token = null;
+        if ($dryRun && $report['errors'] === []) {
+            $token = (string) Str::uuid();
+            Storage::disk('local')->putFileAs(self::CHECKED_DIR, $file, $token.'.csv');
+            $request->session()->put(self::CHECKED_KEY, [
+                'token' => $token,
+                'name' => $file->getClientOriginalName(),
+                'checked_at' => now()->getTimestamp(),
+            ]);
+        }
+
+        return back()->with('import_report', $this->reportFor($report, count($read['rows']), $dryRun, $token, $file->getClientOriginalName()));
+    }
+
+    /** Save the file that was just checked. */
+    public function confirmImport(Request $request, ChurchImport $import): RedirectResponse
+    {
+        $request->validate(['token' => ['required', 'string']]);
+        $checked = $request->session()->get(self::CHECKED_KEY);
+
+        // The token has to match this session's checked file, and the check has to be recent.
+        $valid = is_array($checked)
+            && hash_equals((string) $checked['token'], (string) $request->input('token'))
+            && now()->getTimestamp() - (int) $checked['checked_at'] <= self::CHECKED_TTL;
+        $path = $valid ? self::CHECKED_DIR.'/'.$checked['token'].'.csv' : null;
+
+        if ($path === null || ! Storage::disk('local')->exists($path)) {
+            $this->forgetCheckedFile($request);
+
+            return back()->with('import_report', [
+                'saved' => false, 'dry_run' => false, 'rows' => 0,
+                'errors' => ['That checked file has expired or was already saved. Upload it again.'],
+            ]);
+        }
+
+        $read = $import->read(Storage::disk('local')->path($path));
+        $report = $read['errors'] === []
+            ? $import->import($read['rows'], $request->user())
+            : ['saved' => false, 'errors' => $read['errors']];
+
+        $this->forgetCheckedFile($request);
+
+        return back()->with('import_report', $this->reportFor($report, count($read['rows']), false));
+    }
+
+    /** Where a checked file waits, and for how long (seconds). */
+    private const CHECKED_DIR = 'church-imports';
+
+    private const CHECKED_KEY = 'church_import_checked';
+
+    private const CHECKED_TTL = 3600;
+
+    private function forgetCheckedFile(Request $request): void
+    {
+        $checked = $request->session()->pull(self::CHECKED_KEY);
+        if (is_array($checked) && preg_match('/^[0-9a-f-]{36}$/', (string) ($checked['token'] ?? ''))) {
+            Storage::disk('local')->delete(self::CHECKED_DIR.'/'.$checked['token'].'.csv');
+        }
+    }
+
+    private function reportFor(array $report, int $rows, bool $dryRun, ?string $token = null, ?string $fileName = null): array
+    {
+        $errors = $report['errors'] ?? [];
+
+        return [
             ...$report,
             'dry_run' => $dryRun,
-            'rows' => count($read['rows']),
+            'rows' => $rows,
+            // Set when the file passed the check and can be saved with one click.
+            'token' => $token,
+            'file_name' => $token !== null ? $fileName : null,
             // A long list of errors would not fit on the page; the first 100 are enough to fix the file.
-            'more_errors' => max(0, count($report['errors']) - 100),
-            'errors' => array_slice($report['errors'], 0, 100),
-        ]);
+            'more_errors' => max(0, count($errors) - 100),
+            'errors' => array_slice($errors, 0, 100),
+        ];
     }
 
     /**

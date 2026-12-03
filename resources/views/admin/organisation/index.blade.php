@@ -3,24 +3,55 @@
 @section('content')
 <div class="page-head"><div><h1><i class="fas fa-sitemap"></i> Church Structure</h1><p>Manage the organisational hierarchy used across the youth platform.</p></div><div class="actions"><button class="btn btn-light" data-open-modal="unit-import"><i class="fas fa-file-csv"></i> Import churches</button><button class="btn btn-primary" data-open-modal="unit-create"><i class="fas fa-plus"></i> Add Church Unit</button></div></div>
 @if($report = session('import_report'))
-<div class="card import-report {{ $report['saved'] ? 'ok' : ($report['errors'] ? 'bad' : 'ok') }}">
-    <h2>@if($report['saved'])<i class="fas fa-circle-check"></i> Churches imported @elseif($report['errors'])<i class="fas fa-triangle-exclamation"></i> Nothing was imported @else<i class="fas fa-circle-check"></i> Check passed: nothing saved yet @endif</h2>
-    @if(isset($report['created']))
-        <p>{{ number_format($report['rows']) }} rows read. {{ $report['saved'] ? '' : 'If imported, this file would add:' }}</p>
+@php
+    $created = $report['created'] ?? null;
+    $nothingNew = $created && array_sum($created) === 0 && ($report['updated'] ?? 0) === 0 && ($report['locations'] ?? 0) === 0;
+    $unmapped = ($report['locations'] ?? 0) - ($report['mapped'] ?? 0);
+    $locations = (int) ($report['locations'] ?? 0);
+    $mapped = (int) ($report['mapped'] ?? 0);
+    $locatorLine = number_format($locations).' Church Locator '.\Illuminate\Support\Str::plural('entry', $locations).match (true) {
+        $mapped === $locations => ' with map positions',
+        $mapped === 0 => ' (addresses and contacts only: none has a latitude and longitude, so they will not show on the map)',
+        default => ' ('.number_format($mapped).' with map positions; '.number_format($unmapped).' without a latitude and longitude, so not on the map)',
+    };
+@endphp
+<div class="card import-report {{ $report['errors'] ? 'bad' : 'ok' }}">
+    <h2>
+        @if($report['saved'])<i class="fas fa-circle-check"></i> Churches imported
+        @elseif($report['errors'])<i class="fas fa-triangle-exclamation"></i> Nothing was imported
+        @else<i class="fas fa-magnifying-glass"></i> The file is ready to import
+        @endif
+    </h2>
+    @if($created)
+        <p>
+            {{ number_format($report['rows']) }} {{ \Illuminate\Support\Str::plural('row', $report['rows']) }} read{!! ($report['file_name'] ?? null) ? ' from <strong>'.e($report['file_name']).'</strong>' : '' !!}.
+            @if($nothingNew) Everything in it is already on the platform. @else {{ $report['saved'] ? 'Added:' : 'Saving it will add:' }} @endif
+        </p>
+        @unless($nothingNew)
         <ul>
-            <li>{{ number_format($report['created']['archdeaconry']) }} new archdeaconries</li>
-            <li>{{ number_format($report['created']['parish']) }} new parishes</li>
-            <li>{{ number_format($report['created']['local_church']) }} new local churches</li>
-            <li>{{ number_format($report['updated']) }} existing churches with updated contact details</li>
-            <li>{{ number_format($report['locations']) }} Church Locator entries added or changed</li>
+            @foreach([
+                ['archdeaconry', 'archdeaconry', 'archdeaconries'],
+                ['parish', 'parish', 'parishes'],
+                ['local_church', 'local church', 'local churches'],
+            ] as [$type, $one, $many])
+                @if($created[$type] > 0)<li>{{ number_format($created[$type]) }} new {{ $created[$type] === 1 ? $one : $many }}</li>@endif
+            @endforeach
+            @if($report['updated'] > 0)<li>Updated contact details for {{ number_format($report['updated']) }} existing {{ \Illuminate\Support\Str::plural('church', $report['updated']) }}</li>@endif
+            @if($report['locations'] > 0)<li>{{ $locatorLine }}</li>@endif
         </ul>
+        @endunless
     @endif
     @if($report['errors'])
         <p><strong>Fix these rows in your spreadsheet, then upload it again. Rows that are already on the platform are matched, not duplicated.</strong></p>
         <ul class="errors">@foreach($report['errors'] as $error)<li>{{ $error }}</li>@endforeach</ul>
         @if(($report['more_errors'] ?? 0) > 0)<p>…and {{ number_format($report['more_errors']) }} more.</p>@endif
-    @elseif(! $report['saved'])
-        <p>Upload the same file again without "Only check the file" to save it.</p>
+    @elseif(! $report['saved'] && ($report['token'] ?? null) && ! $nothingNew)
+        <form method="post" action="{{ route('admin.organisation-units.import.confirm') }}" class="import-confirm">@csrf
+            <input type="hidden" name="token" value="{{ $report['token'] }}">
+            <button class="btn btn-primary"><i class="fas fa-floppy-disk"></i> Save these churches now</button>
+            <button type="button" class="btn btn-light" data-open-modal="unit-import">Upload a different file</button>
+        </form>
+        <p class="muted">Nothing is saved until you press Save. The checked file is kept for one hour.</p>
     @endif
 </div>
 @endif
@@ -46,7 +77,7 @@
 </div>
 <div class="modal-actions"><button type="button" class="btn btn-light" data-close-modal>Cancel</button><button class="btn btn-primary"><i class="fas fa-file-import"></i> Upload</button></div>
 </form></div></div>
-<style>.import-report{margin-bottom:14px;border-left:4px solid #15803d}.import-report.bad{border-left-color:#b42318}.import-report h2{margin:0 0 8px;font-size:1.1rem}.import-report ul{margin:6px 0 10px;padding-left:20px}.import-help ul{padding-left:18px;display:grid;gap:6px;margin:10px 0 14px}.import-help p{line-height:1.55}</style>
+<style>.import-report{margin-bottom:14px;border-left:4px solid #15803d}.import-report.bad{border-left-color:#b42318}.import-report h2{margin:0 0 8px;font-size:1.1rem}.import-report ul{margin:6px 0 10px;padding-left:20px}.import-help ul{padding-left:18px;display:grid;gap:6px;margin:10px 0 14px}.import-help p{line-height:1.55}.import-confirm{display:flex;gap:9px;flex-wrap:wrap;margin:6px 0 8px}</style>
 <div id="unit-create" class="modal"><div class="modal-card large"><div class="modal-head"><h2>Add Church Unit</h2><button class="icon-btn" data-close-modal><i class="fas fa-xmark"></i></button></div><form method="post" action="{{ route('admin.organisation-units.store') }}" data-organisation-form>@csrf<x-admin.form-tabs :prefix="'unit-new'" :tabs="['main' => 'Details', 'more' => 'Contact & location']"><x-admin.form-tab name="main"><div class="form-grid"><label>Name<input placeholder="e.g. St Luke's Ntinda" name="name" maxlength="160" required></label><label>Type<select name="type" data-unit-type required>@foreach(['province','diocese','archdeaconry','parish','local_church','fellowship','chaplaincy','institution'] as $type)<option value="{{ $type }}">{{ ucwords(str_replace('_',' ',$type)) }}</option>@endforeach</select></label><label data-diocese-picker hidden>Diocese<select name="diocese_picker"><option value="">Choose a diocese</option>@foreach($dioceses as $diocese)<option value="{{ $diocese->id }}">{{ $diocese->name }}</option>@endforeach</select></label><label data-parent-picker>Parent unit<select name="parent_id" data-parent-select><option value="">Choose parent unit</option>@foreach($parentUnits as $parent)<option value="{{ $parent->id }}" data-parent-type="{{ $parent->type }}" data-diocese="{{ $parent->diocese_id }}">{{ $parent->name }} ({{ ucwords(str_replace('_',' ',$parent->type)) }})</option>@endforeach</select></label><label>Code<input placeholder="e.g. KAM-STL" name="code" maxlength="50"></label></div></x-admin.form-tab><x-admin.form-tab name="more"><div class="form-grid"><label>Email<input placeholder="name@example.com" name="email" type="email" maxlength="255"></label><label>Phone<input placeholder="e.g. 0772 123456" name="phone" maxlength="40"></label><label class="span-2">Address<input placeholder="e.g. Plot 12, Namirembe Hill, Kampala" name="address" maxlength="255"></label><label>Latitude<input placeholder="e.g. 0.3136" name="latitude" type="number" step="any" min="-90" max="90"></label><label>Longitude<input placeholder="e.g. 32.5811" name="longitude" type="number" step="any" min="-180" max="180"></label><label class="checkbox"><input type="checkbox" name="is_active" value="1" checked> Active</label></div></x-admin.form-tab></x-admin.form-tabs><div class="modal-actions"><button type="button" class="btn btn-light" data-close-modal>Cancel</button><button class="btn btn-primary"><i class="fas fa-floppy-disk"></i> Save Unit</button></div></form></div></div>
 @foreach($units as $unit)
 <div id="unit-view-{{ $unit->id }}" class="modal"><div class="modal-card"><div class="modal-head"><h2>{{ $unit->name }}</h2><button class="icon-btn" data-close-modal><i class="fas fa-xmark"></i></button></div><div class="detail-grid"><div class="detail-item"><span>Type</span><strong>{{ ucwords(str_replace('_',' ',$unit->type)) }}</strong></div><div class="detail-item"><span>Status</span><strong>{{ $unit->is_active?'Active':'Inactive' }}</strong></div><div class="detail-item"><span>Parent</span><strong>{{ $unit->parent?->name ?: '—' }}</strong></div><div class="detail-item"><span>Code</span><strong>{{ $unit->code ?: '—' }}</strong></div><div class="detail-item"><span>Email</span><strong>{{ $unit->email ?: '—' }}</strong></div><div class="detail-item"><span>Phone</span><strong>{{ $unit->phone ?: '—' }}</strong></div><div class="detail-item"><span>Address</span><strong>{{ $unit->address ?: '—' }}</strong></div><div class="detail-item"><span>Latitude</span><strong>{{ $unit->latitude ?? '—' }}</strong></div><div class="detail-item"><span>Longitude</span><strong>{{ $unit->longitude ?? '—' }}</strong></div></div><div class="modal-actions"><button class="btn btn-light" data-close-modal>Close</button><button class="btn btn-primary" data-close-modal data-open-modal="unit-edit-{{ $unit->id }}"><i class="fas fa-pen"></i> Edit</button></div></div></div>

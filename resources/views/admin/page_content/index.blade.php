@@ -63,8 +63,7 @@
                             @endif
                             @if($field['customised'])
                                 <div class="page-text-meta">
-                                    <small class="muted">Original: “{{ \Illuminate\Support\Str::limit($field['default'], 120) }}”</small>
-                                    <label class="checkbox"><input type="checkbox" name="reset[{{ $field['key'] }}]" value="1"> Reset</label>
+                                    <label class="checkbox"><input type="checkbox" name="reset[{{ $field['key'] }}]" value="1"> Go back to the original text</label>
                                 </div>
                             @endif
                         </div>
