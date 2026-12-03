@@ -184,9 +184,54 @@ return [
             ],
         ],
 
+        'privacy' => [
+            'label' => 'Privacy Policy',
+            'route' => 'public.privacy',
+            // Text only: no slides or cards.
+            'media' => false,
+            'fields' => [
+                'title' => ['group' => 'Top of the page', 'label' => 'Heading', 'default' => 'Privacy Policy'],
+                'intro' => ['group' => 'Top of the page', 'label' => 'Effective date and scope', 'type' => 'textarea', 'default' => 'Effective 1 December 2026. This policy covers the COU Youth Platform website and the COU Youth Platform mobile app for Android and iOS.'],
+
+                'who_title' => ['group' => 'Who we are', 'label' => 'Heading', 'default' => 'Who we are'],
+                'who_body' => ['group' => 'Who we are', 'label' => 'Text', 'type' => 'textarea', 'rich' => true, 'max' => 6000, 'default' => 'The COU Youth Platform is run by the Church of Uganda Youth Ministry ("we", "us"). We process personal data in line with the Uganda Data Protection and Privacy Act, 2019.'],
+
+                'collect_title' => ['group' => 'Information we collect', 'label' => 'Heading', 'default' => 'Information we collect'],
+                'collect_body' => ['group' => 'Information we collect', 'label' => 'Text', 'type' => 'textarea', 'rich' => true, 'max' => 6000, 'default' => "- **Account details:** your name, email address, phone number, password (stored only in hashed form), date of birth, diocese or church unit, location and school or institution.\n- **Profile:** an optional profile photo and the interests and privacy choices you set.\n- **Parent or guardian details:** for members under 18, the guardian's name, relationship, phone number and email, and a record of their consent.\n- **Participation:** event registrations, life group membership, course progress, quiz results, certificates, survey answers and check-ins.\n- **Messages you send us:** prayer requests, safeguarding concerns, feedback and questions to the Youth Assistant.\n- **Donations:** the amount, campaign, mobile money number and payment status. We never see or store your mobile money PIN.\n- **Device information:** a push notification token, device name, and, if you turn on fingerprint or Face ID sign-in, a device key. Your fingerprint or face data never leaves your device.\n- **Security logs:** sign-in times, IP address and actions taken in the platform, used to protect accounts."],
+
+                'use_title' => ['group' => 'How we use it', 'label' => 'Heading', 'default' => 'How we use it'],
+                'use_body' => ['group' => 'How we use it', 'label' => 'Text', 'type' => 'textarea', 'rich' => true, 'max' => 6000, 'default' => "- To create and secure your account, including verification codes sent by SMS or email.\n- To register you for events, groups and courses and to issue certificates.\n- To send notifications you have chosen to receive.\n- To process donations and send receipts.\n- To respond to prayer requests and to keep young people safe under our safeguarding policy.\n- To obtain and record parent or guardian consent for members under 18.\n\nWe do not sell your personal data or use it for advertising."],
+
+                'share_title' => ['group' => 'Who we share it with', 'label' => 'Heading', 'default' => 'Who we share it with'],
+                'share_body' => ['group' => 'Who we share it with', 'label' => 'Text', 'type' => 'textarea', 'rich' => true, 'max' => 6000, 'default' => "- **Church leaders and administrators** in your diocese, archdeaconry or parish, limited to what their role needs.\n- **Service providers** that run parts of the platform for us: hosting, SMS and email delivery, Google Firebase (push notifications), mobile money providers such as MTN and Airtel (donations), and an AI provider that answers Youth Assistant questions. They may use the data only to provide that service.\n- **Authorities**, where the law requires it or where a child's safety is at risk.\n\nYour profile appears in the youth directory only if you turn that on in your privacy settings."],
+
+                'retention_title' => ['group' => 'How long we keep it', 'label' => 'Heading', 'default' => 'How long we keep it'],
+                'retention_body' => ['group' => 'How long we keep it', 'label' => 'Text', 'type' => 'textarea', 'rich' => true, 'max' => 6000, 'default' => 'We keep your data while your account is active. When you delete your account we remove your profile, photo, devices, registrations and other personal records. Donation records and safeguarding records may be kept, detached from your account, where the law or our safeguarding duties require it.'],
+
+                'rights_title' => ['group' => 'Your rights', 'label' => 'Heading', 'default' => 'Your rights'],
+                'rights_body' => ['group' => 'Your rights', 'label' => 'Text', 'type' => 'textarea', 'rich' => true, 'max' => 6000, 'default' => 'You can view and update your details in your profile at any time. You can also ask for a copy of your data, ask us to correct it, or object to how we use it, by contacting us below.'],
+
+                'delete_title' => ['group' => 'Deleting your account', 'label' => 'Heading', 'default' => 'Deleting your account'],
+                'delete_body' => ['group' => 'Deleting your account', 'label' => 'Text ({account_deletion_page} becomes a link to the deletion page)', 'type' => 'textarea', 'rich' => true, 'max' => 6000, 'default' => 'You can delete your account at any time from the mobile app (**Profile → Delete account**) or on the {account_deletion_page}. Deletion is permanent.'],
+
+                'children_title' => ['group' => 'Children', 'label' => 'Heading', 'default' => 'Children'],
+                'children_body' => ['group' => 'Children', 'label' => 'Text', 'type' => 'textarea', 'rich' => true, 'max' => 6000, 'default' => "You must be at least 13 years old to create an account. The platform serves young people, including members under 18. For members under 18 we ask for a parent or guardian's consent before they can take part in activities such as events and groups."],
+
+                'security_title' => ['group' => 'Security', 'label' => 'Heading', 'default' => 'Security'],
+                'security_body' => ['group' => 'Security', 'label' => 'Text', 'type' => 'textarea', 'rich' => true, 'max' => 6000, 'default' => 'We use encrypted connections (HTTPS), hashed passwords, optional two-step sign-in and role-based access for staff.'],
+
+                'changes_title' => ['group' => 'Changes', 'label' => 'Heading', 'default' => 'Changes'],
+                'changes_body' => ['group' => 'Changes', 'label' => 'Text', 'type' => 'textarea', 'rich' => true, 'max' => 6000, 'default' => 'If we change this policy we will update the effective date above and, for significant changes, tell you in the app.'],
+
+                'contact_title' => ['group' => 'Contact us', 'label' => 'Heading', 'default' => 'Contact us'],
+                'contact_body' => ['group' => 'Contact us', 'label' => 'Text ({support_email} becomes the support email from Settings)', 'type' => 'textarea', 'rich' => true, 'max' => 6000, 'default' => 'For privacy questions or requests, contact {support_email}.'],
+            ],
+        ],
+
         'footer' => [
             'label' => 'Footer (all public pages)',
             'route' => 'home',
+            'media' => false,
             'fields' => [
                 'explore_title' => ['label' => 'Column 1 heading', 'default' => 'Explore'],
                 'grow_title' => ['label' => 'Column 2 heading', 'default' => 'Grow & Connect'],
