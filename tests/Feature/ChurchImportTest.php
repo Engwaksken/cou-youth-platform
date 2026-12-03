@@ -11,6 +11,7 @@ use App\Models\UserOrganisationRole;
 use App\Support\ChurchOfUgandaDioceses;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Storage;
 use Tests\TestCase;
 
 class ChurchImportTest extends TestCase
@@ -128,6 +129,65 @@ class ChurchImportTest extends TestCase
                 && $r['dry_run'] === true
                 && $r['created']['local_church'] === 1);
 
+        $this->assertSame(0, OrganisationUnit::query()->where('type', 'local_church')->count());
+    }
+
+    public function test_a_checked_file_is_saved_with_one_click_without_uploading_again(): void
+    {
+        Storage::fake('local');
+        $admin = $this->admin();
+        $csv = self::HEAD
+            ."Kampala,,Kansanga,St. Apollo Kivebulaaya Church,\"Kansanga, Kampala\",,,Sunday 07:00,Friday 18:00,+256779535553,\n"
+            ."Kampala,,Kansanga,Kansanga Chapel,,0.2870,32.6060,,,,\n";
+
+        $this->upload($admin, $csv, dryRun: true)
+            ->assertSessionHas('import_report', fn ($r) => $r['saved'] === false && $r['token'] !== null && $r['mapped'] === 1);
+        $token = session('import_report')['token'];
+        Storage::disk('local')->assertExists('church-imports/'.$token.'.csv');
+
+        $this->actingAs($admin)->get(route('admin.organisation-units.index'))
+            ->assertSee('Save these churches now')
+            ->assertSee('2 Church Locator entries')
+            ->assertSee('1 with map positions; 1 without a latitude and longitude');
+
+        $this->actingAs($admin)
+            ->withSession(['auth.two_factor_at' => now()->getTimestamp(), 'auth.password_confirmed_at' => now()->getTimestamp()])
+            ->post(route('admin.organisation-units.import.confirm'), ['token' => $token])
+            ->assertRedirect()
+            ->assertSessionHas('import_report', fn ($r) => $r['saved'] === true && $r['created']['local_church'] === 2);
+
+        $this->assertSame(2, OrganisationUnit::query()->where('type', 'local_church')->count());
+        Storage::disk('local')->assertMissing('church-imports/'.$token.'.csv');
+
+        // The same token cannot save twice.
+        $this->actingAs($admin)
+            ->withSession(['auth.two_factor_at' => now()->getTimestamp(), 'auth.password_confirmed_at' => now()->getTimestamp()])
+            ->post(route('admin.organisation-units.import.confirm'), ['token' => $token])
+            ->assertSessionHas('import_report', fn ($r) => $r['saved'] === false && str_contains($r['errors'][0], 'expired or was already saved'));
+    }
+
+    public function test_a_wrong_or_old_token_saves_nothing(): void
+    {
+        Storage::fake('local');
+        $admin = $this->admin();
+        $this->upload($admin, self::HEAD."Kampala,,Kansanga,Kansanga Chapel,,,,,,,\n", dryRun: true);
+        $token = session('import_report')['token'];
+
+        $this->actingAs($admin)
+            ->withSession(['auth.two_factor_at' => now()->getTimestamp(), 'auth.password_confirmed_at' => now()->getTimestamp()])
+            ->post(route('admin.organisation-units.import.confirm'), ['token' => '00000000-0000-0000-0000-000000000000'])
+            ->assertSessionHas('import_report', fn ($r) => $r['saved'] === false);
+        $this->assertSame(0, OrganisationUnit::query()->where('type', 'local_church')->count());
+
+        // A fresh check that passes again; after an hour it can no longer be saved.
+        $this->upload($admin, self::HEAD."Kampala,,Kansanga,Kansanga Chapel,,,,,,,\n", dryRun: true);
+        $token = session('import_report')['token'];
+        $this->travel(61)->minutes();
+
+        $this->actingAs($admin)
+            ->withSession(['auth.two_factor_at' => now()->getTimestamp(), 'auth.password_confirmed_at' => now()->getTimestamp()])
+            ->post(route('admin.organisation-units.import.confirm'), ['token' => $token])
+            ->assertSessionHas('import_report', fn ($r) => $r['saved'] === false);
         $this->assertSame(0, OrganisationUnit::query()->where('type', 'local_church')->count());
     }
 

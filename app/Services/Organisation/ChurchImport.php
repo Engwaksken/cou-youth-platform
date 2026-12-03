@@ -157,7 +157,7 @@ final class ChurchImport
      * Import the rows. With $dryRun, or when any row has a problem, nothing is saved.
      *
      * @param  list<array{line: int, values: array<string, string>}>  $rows
-     * @return array{saved: bool, created: array<string, int>, updated: int, locations: int, errors: list<string>}
+     * @return array{saved: bool, created: array<string, int>, updated: int, locations: int, mapped: int, errors: list<string>}
      */
     public function import(array $rows, ?User $by = null, bool $dryRun = false): array
     {
@@ -166,6 +166,8 @@ final class ChurchImport
             'created' => ['archdeaconry' => 0, 'parish' => 0, 'local_church' => 0],
             'updated' => 0,
             'locations' => 0,
+            // Locations with a latitude and longitude: only these show on the map.
+            'mapped' => 0,
             'errors' => [],
         ];
 
@@ -262,6 +264,9 @@ final class ChurchImport
             if ($location->isDirty()) {
                 $location->save();
                 $report['locations']++;
+                if ($location->latitude !== null && $location->longitude !== null) {
+                    $report['mapped']++;
+                }
             }
         }
 

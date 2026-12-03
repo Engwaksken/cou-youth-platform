@@ -63,6 +63,11 @@ class PageTextEditingTest extends TestCase
 
         $this->get('/')->assertSee('Walk with Jesus')->assertSee("Line one<br>\nLine two", false)->assertDontSee('Faith that fits');
 
+        // An edited field offers a reset but no longer repeats the original wording under it.
+        $this->actingAs($admin)->get(route('admin.page-content.index', ['page' => 'home']))
+            ->assertSee('Go back to the original text')
+            ->assertDontSee('Original: “', false);
+
         $this->actingAs($admin)
             ->put(route('admin.page-content.texts.update', 'home'), [
                 'texts' => ['hero_title' => 'Walk with Jesus', 'hero_intro' => ''],

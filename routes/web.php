@@ -185,6 +185,7 @@ Route::middleware(['auth', 'cms.access', 'two-factor'])->prefix('admin')->name('
 
     Route::get('organisation-units/import-template', [OrganisationUnitController::class, 'importTemplate'])->name('organisation-units.import-template');
     Route::post('organisation-units/import', [OrganisationUnitController::class, 'import'])->middleware('step.up')->name('organisation-units.import');
+    Route::post('organisation-units/import/confirm', [OrganisationUnitController::class, 'confirmImport'])->middleware('step.up')->name('organisation-units.import.confirm');
     Route::resource('organisation-units', OrganisationUnitController::class)->except(['show', 'create', 'edit']);
     Route::resource('content', ContentController::class)->except(['show', 'create', 'edit']);
     Route::resource('events', EventController::class)->except(['show', 'create', 'edit']);
