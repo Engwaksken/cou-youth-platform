@@ -64,6 +64,24 @@ class AdminChurchLocationTest extends TestCase
         $this->assertSame(0, ChurchLocation::query()->count());
     }
 
+    public function test_locator_page_links_to_the_church_import(): void
+    {
+        $admin = $this->admin();
+        $importUrl = route('admin.organisation-units.index', ['import' => 1]);
+
+        $this->actingAs($admin)->get(route('admin.church-locations.index'))
+            ->assertOk()
+            ->assertSee('href="'.$importUrl.'"', false)
+            ->assertSee('Import churches');
+
+        // The link opens Church Structure with the import window already open.
+        $this->actingAs($admin)->get($importUrl)
+            ->assertOk()
+            ->assertSee("window.openModal('unit-import')", false);
+        $this->actingAs($admin)->get(route('admin.organisation-units.index'))
+            ->assertDontSee("window.openModal('unit-import')", false);
+    }
+
     public function test_a_church_has_one_location(): void
     {
         $church = $this->church();
