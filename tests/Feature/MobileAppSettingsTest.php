@@ -78,4 +78,35 @@ final class MobileAppSettingsTest extends TestCase
 
         $this->assertNull(SiteSetting::get('android_package_name'));
     }
+
+    public function test_admin_sets_the_mobile_api_address_and_the_branding_api_serves_it(): void
+    {
+        $this->getJson('/api/v1/branding')->assertOk()->assertJsonPath('data.api_base_url', null);
+
+        $this->actingAs($this->superAdmin())->put(route('admin.settings.update'), [
+            'mobile_api_base_url' => 'https://API.example.org/',
+        ])->assertSessionHasNoErrors();
+
+        $this->assertSame('https://api.example.org/api/v1', SiteSetting::get('mobile_api_base_url'));
+        $this->getJson('/api/v1/branding')->assertOk()
+            ->assertJsonPath('data.api_base_url', 'https://api.example.org/api/v1')
+            ->assertJsonPath('data.app_links.package_name', null);
+    }
+
+    public function test_mobile_api_address_keeps_an_existing_api_path_and_can_be_cleared(): void
+    {
+        $admin = $this->superAdmin();
+        $this->actingAs($admin)->put(route('admin.settings.update'), ['mobile_api_base_url' => 'https://example.org/api/v1/'])->assertSessionHasNoErrors();
+        $this->assertSame('https://example.org/api/v1', SiteSetting::get('mobile_api_base_url'));
+
+        $this->actingAs($admin)->put(route('admin.settings.update'), ['mobile_api_base_url' => ''])->assertSessionHasNoErrors();
+        $this->getJson('/api/v1/branding')->assertJsonPath('data.api_base_url', null);
+    }
+
+    public function test_mobile_api_address_must_be_https(): void
+    {
+        $this->actingAs($this->superAdmin())->put(route('admin.settings.update'), [
+            'mobile_api_base_url' => 'http://example.org/api/v1',
+        ])->assertSessionHasErrors('mobile_api_base_url');
+    }
 }
