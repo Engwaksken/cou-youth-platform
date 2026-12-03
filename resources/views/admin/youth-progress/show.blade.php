@@ -40,9 +40,17 @@
     @endforeach
 </div>
 
-<div class="yp-grid">
+<div data-tabs class="yp-tabs">
+<div class="tabs" role="tablist" aria-label="Progress sections">
+    <button type="button" class="tab active" role="tab" data-tab-target="yp-profile"><i class="fas fa-user-check" aria-hidden="true"></i> Profile checklist <span class="tab-count">{{ $profile['percent'] }}%</span></button>
+    <button type="button" class="tab" role="tab" data-tab-target="yp-involvement"><i class="fas fa-people-group" aria-hidden="true"></i> Involvement</button>
+    <button type="button" class="tab" role="tab" data-tab-target="yp-courses"><i class="fas fa-book-open" aria-hidden="true"></i> Courses <span class="tab-count">{{ count($report['courses']) }}</span></button>
+    <button type="button" class="tab" role="tab" data-tab-target="yp-academy"><i class="fas fa-graduation-cap" aria-hidden="true"></i> Leadership academy <span class="tab-count">{{ count($report['academy']) }}</span></button>
+</div>
+
+<div id="yp-profile" class="tab-panel active" role="tabpanel">
     <section class="card">
-        <h2 class="yp-title">Profile checklist</h2>
+        <h2 class="sr-only">Profile checklist</h2>
         <div class="progress" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ $profile['percent'] }}" aria-label="Profile complete"><span style="width:{{ $profile['percent'] }}%"></span></div>
         <ul class="yp-checklist">
             @foreach($profile['checks'] as $label => $done)
@@ -50,8 +58,11 @@
             @endforeach
         </ul>
     </section>
+</div>
+
+<div id="yp-involvement" class="tab-panel" role="tabpanel">
     <section class="card">
-        <h2 class="yp-title">Involvement</h2>
+        <h2 class="sr-only">Involvement</h2>
         <div class="detail-grid">
             <div class="detail-item"><span>Check-in streak</span><strong>{{ $streak['current'] }} {{ \Illuminate\Support\Str::plural('day', $streak['current']) }} (best {{ $streak['best'] }})</strong></div>
             <div class="detail-item"><span>Check-ins, last 30 days</span><strong>{{ $engagement['checkins_30'] }}</strong></div>
@@ -65,7 +76,7 @@
     </section>
 </div>
 
-<h2 class="yp-heading">Courses</h2>
+<div id="yp-courses" class="tab-panel" role="tabpanel">
 <div class="card table-card"><div class="table-wrap"><table>
     <thead><tr><th>Course</th><th>Status</th><th>Progress</th><th>Lessons</th><th>Quizzes</th><th>Certificate</th><th>Last activity</th></tr></thead>
     <tbody>
@@ -89,8 +100,9 @@
     @endforelse
     </tbody>
 </table></div></div>
+</div>
 
-<h2 class="yp-heading">Leadership academy</h2>
+<div id="yp-academy" class="tab-panel" role="tabpanel">
 <div class="card table-card"><div class="table-wrap"><table>
     <thead><tr><th>Track</th><th>Level</th><th>Courses done</th><th>Certification</th></tr></thead>
     <tbody>
@@ -111,18 +123,19 @@
     @endforelse
     </tbody>
 </table></div></div>
+</div>
+</div>
 @endsection
 
 @push('styles')
 <style>
     .yp-stats{grid-template-columns:repeat(5,minmax(0,1fr))}
-    .yp-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:16px;align-items:start}
-    .yp-title{font-size:1.0625rem;margin:0 0 12px}.yp-heading{font-size:1.125rem;margin:22px 0 0}
+    .yp-tabs .tab-panel>.card{margin-top:0}.yp-tabs .tab-panel>section.card{max-width:900px}
     .yp-checklist{list-style:none;padding:0;margin:14px 0 0;display:grid;gap:8px}
     .yp-checklist li{color:var(--danger)}.yp-checklist li.is-done{color:#166534}
     .yp-progress{margin:0 0 4px;min-width:110px}
     .sr-only{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
-    @media(max-width:1100px){.yp-stats{grid-template-columns:repeat(2,minmax(0,1fr))}.yp-grid{grid-template-columns:1fr}}
+    @media(max-width:1100px){.yp-stats{grid-template-columns:repeat(2,minmax(0,1fr))}}
     @media(max-width:800px){.yp-stats{grid-template-columns:1fr}}
 </style>
 @endpush

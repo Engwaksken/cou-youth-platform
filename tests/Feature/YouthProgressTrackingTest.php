@@ -137,7 +137,11 @@ class YouthProgressTrackingTest extends TestCase
             ->assertOk()->assertSee('Grace Started')->assertDontSee('Peter Idle');
 
         $this->actingAs($admin)->get(route('admin.youth-progress.show', $started))
-            ->assertOk()->assertSee('Faith Foundations')->assertSee('1/2')->assertSee('Profile checklist');
+            ->assertOk()->assertSee('Faith Foundations')->assertSee('1/2')->assertSee('Profile checklist')
+            // Four tabs, the checklist open first.
+            ->assertSeeInOrder(['data-tab-target="yp-profile"', 'data-tab-target="yp-involvement"', 'data-tab-target="yp-courses"', 'data-tab-target="yp-academy"'], false)
+            ->assertSee('id="yp-profile" class="tab-panel active"', false)
+            ->assertSee('id="yp-courses" class="tab-panel"', false);
     }
 
     public function test_diocesan_admin_only_sees_youth_in_their_units(): void
