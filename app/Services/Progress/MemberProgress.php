@@ -41,7 +41,7 @@ final class MemberProgress
         $profile ??= $user->relationLoaded('youthProfile') ? $user->youthProfile : $user->youthProfile()->first();
 
         $checks = [
-            'Profile photo' => filled($user->profile_photo),
+            'Profile photo' => filled($user->profile_photo) || filled($profile?->profile_photo),
             'Birthday' => (bool) $profile?->date_of_birth,
             'Diocese' => (bool) $profile?->diocese_id,
             'Local church' => (bool) $profile?->organisation_unit_id,

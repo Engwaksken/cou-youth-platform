@@ -13,10 +13,15 @@ use App\Services\Audit\AuditService;
 use App\Services\Auth\ApiTwoFactor;
 use App\Services\Auth\IdentityConfirmation;
 use App\Services\Auth\PhoneNumber;
+use App\Services\Safeguarding\AgeCategoryService;
 use App\Support\AssignableRoles;
+use App\Support\ChurchOfUgandaDioceses;
+use App\Support\LocalChurches;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
+use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\Validation\ValidationException;
 
@@ -136,11 +141,12 @@ class AuthController extends Controller
         return $this->profileResponse($request);
     }
 
-    public function updateProfile(Request $request)
+    public function updateProfile(Request $request, PhoneNumber $phones, AgeCategoryService $ages)
     {
         /** @var User $user */
         $user = $request->user();
 
+        // Every field is optional so older app builds, which send only a few, keep working.
         $data = $request->validate([
             'name' => ['sometimes', 'required', 'string', 'max:160'],
             'email' => [
@@ -150,61 +156,219 @@ class AuthController extends Controller
                 'max:190',
                 Rule::unique('users', 'email')->ignore($user->id),
             ],
+            'phone' => ['sometimes', 'nullable', 'string', 'max:40'],
+            'date_of_birth' => ['sometimes', 'required', 'date', 'before:today'],
+            'diocese_id' => ['sometimes', 'nullable', 'integer', ChurchOfUgandaDioceses::existsRule()],
+            'organisation_unit_id' => ['sometimes', 'nullable', 'integer', Rule::exists('organisation_units', 'id')->where('type', 'local_church')->where('is_active', true)],
             'school_institution' => ['nullable', 'string', 'max:190'],
+            'interests' => ['sometimes', 'nullable'],
+            'talents' => ['sometimes', 'nullable'],
+            'skills' => ['sometimes', 'nullable'],
+            'ministry_interests' => ['sometimes', 'nullable'],
             'profile_public' => ['nullable', 'boolean'],
             'profile_photo_base64' => ['nullable', 'string', 'max:7000000'],
             'profile_photo_name' => ['nullable', 'string', 'max:160'],
-        ]);
+            'remove_photo' => ['nullable', 'boolean'],
+        ], [], ['diocese_id' => 'diocese', 'organisation_unit_id' => 'local church']);
+
+        $profile = YouthProfile::query()->firstOrNew(['user_id' => $user->id], ['profile_public' => false]);
+
+        $profileFields = [];
+        foreach (['interests', 'talents', 'skills', 'ministry_interests'] as $field) {
+            if (array_key_exists($field, $data)) {
+                $profileFields[$field] = $this->tagList($data[$field], $field);
+            }
+        }
+
+        if (array_key_exists('date_of_birth', $data)) {
+            try {
+                $category = $ages->resolve((string) $data['date_of_birth']);
+            } catch (\InvalidArgumentException $exception) {
+                throw ValidationException::withMessages(['date_of_birth' => [$exception->getMessage()]]);
+            }
+
+            if ($ages->requiresGuardianConsent($category)
+                && ! GuardianConsent::query()->where('user_id', $user->id)->exists()) {
+                throw ValidationException::withMessages([
+                    'date_of_birth' => ["Members under 18 need a parent or guardian's consent first. Send it from Profile → Guardian consent."],
+                ]);
+            }
+
+            $profileFields['date_of_birth'] = $data['date_of_birth'];
+            $profileFields['age_category'] = $category;
+        }
+
+        $dioceseId = array_key_exists('diocese_id', $data) ? $data['diocese_id'] : $profile->diocese_id;
+        if (array_key_exists('diocese_id', $data)) {
+            $profileFields['diocese_id'] = $data['diocese_id'];
+        }
+        if (array_key_exists('organisation_unit_id', $data)) {
+            $profileFields['organisation_unit_id'] = $data['organisation_unit_id'];
+        } elseif (array_key_exists('diocese_id', $data) && (int) $data['diocese_id'] !== (int) $profile->diocese_id) {
+            // A new diocese without a church: the old church belongs to the old diocese.
+            $profileFields['organisation_unit_id'] = null;
+        }
+        $churchId = $profileFields['organisation_unit_id'] ?? null;
+        if ($churchId !== null && ! LocalChurches::belongsTo((int) $churchId, (int) $dioceseId)) {
+            throw ValidationException::withMessages([
+                'organisation_unit_id' => ['Choose a local church in your selected diocese.'],
+            ]);
+        }
+
+        if (array_key_exists('school_institution', $data)) {
+            $profileFields['school_institution'] = $data['school_institution'];
+        }
+        if (array_key_exists('profile_public', $data)) {
+            $profileFields['profile_public'] = (bool) $data['profile_public'];
+        }
 
         $user->fill(array_filter([
             'name' => $data['name'] ?? null,
             'email' => $data['email'] ?? null,
         ], static fn ($value) => $value !== null));
-        $user->save();
 
-        $profile = YouthProfile::query()->firstOrCreate(
-            ['user_id' => $user->id],
-            ['profile_public' => false],
-        );
-
-        if (array_key_exists('school_institution', $data)) {
-            $profile->school_institution = $data['school_institution'];
+        // A verified number changes only through SMS verification, as on the website.
+        if (array_key_exists('phone', $data) && ! $user->hasVerifiedPhone()) {
+            $user->phone = filled($data['phone']) ? $phones->normalise((string) $data['phone']) : null;
+            $user->phone_verified_at = null;
         }
 
-        if (array_key_exists('profile_public', $data)) {
-            $profile->profile_public = (bool) $data['profile_public'];
-        }
-
+        $newPhoto = null;
         if (! empty($data['profile_photo_base64'])) {
-            $photoData = $data['profile_photo_base64'];
-            if (str_contains($photoData, ',')) {
-                [, $photoData] = explode(',', $photoData, 2);
-            }
-
-            $binary = base64_decode($photoData, true);
-            if ($binary === false || strlen($binary) > 4 * 1024 * 1024) {
-                throw ValidationException::withMessages([
-                    'profile_photo_base64' => ['Please choose an image smaller than 4 MB.'],
-                ]);
-            }
-
-            $extension = strtolower(pathinfo((string) ($data['profile_photo_name'] ?? ''), PATHINFO_EXTENSION));
-            if (! in_array($extension, ['jpg', 'jpeg', 'png', 'webp'], true)) {
-                $extension = 'jpg';
-            }
-
-            if ($profile->profile_photo) {
-                Storage::disk('public')->delete($profile->profile_photo);
-            }
-
-            $path = 'profiles/'.$user->id.'/avatar-'.now()->format('YmdHis').'.'.$extension;
-            Storage::disk('public')->put($path, $binary);
-            $profile->profile_photo = $path;
+            $newPhoto = $this->storeBase64Photo($user, (string) $data['profile_photo_base64'], (string) ($data['profile_photo_name'] ?? ''));
         }
 
-        $profile->save();
+        // Photos live on the user, like on the website. Older app builds stored
+        // them on the youth profile, so that copy is cleared when a new one is set.
+        $oldPhotos = array_filter([$user->profile_photo, $profile->profile_photo]);
+        if ($newPhoto !== null || $request->boolean('remove_photo')) {
+            $user->profile_photo = $newPhoto;
+            if ($profile->exists) {
+                $profileFields['profile_photo'] = null;
+            }
+        } else {
+            $oldPhotos = [];
+        }
+
+        try {
+            DB::transaction(function () use ($user, $profile, $profileFields): void {
+                $user->save();
+                // Staff accounts have no youth profile; saving only their account details must not create one.
+                if ($profile->exists || $profileFields !== []) {
+                    $profile->fill($profileFields)->save();
+                }
+            });
+        } catch (\Throwable $exception) {
+            if ($newPhoto !== null) {
+                Storage::disk('public')->delete($newPhoto);
+            }
+            throw $exception;
+        }
+
+        foreach (array_unique($oldPhotos) as $old) {
+            if ($old !== $newPhoto) {
+                Storage::disk('public')->delete($old);
+            }
+        }
 
         return $this->profileResponse($request, 'Profile updated successfully.');
+    }
+
+    /** Dioceses for the profile and sign-up forms. */
+    public function profileOptions()
+    {
+        return response()->json([
+            'dioceses' => ChurchOfUgandaDioceses::options()->map(fn ($diocese) => [
+                'id' => (int) $diocese->id,
+                'name' => $diocese->name,
+            ])->values(),
+        ]);
+    }
+
+    /** Local churches in one diocese, with their parish to tell same-named churches apart. */
+    public function profileChurches(Request $request)
+    {
+        $data = $request->validate(['diocese_id' => ['required', 'integer', ChurchOfUgandaDioceses::existsRule()]]);
+
+        return response()->json([
+            'data' => LocalChurches::inDiocese((int) $data['diocese_id'])->map(fn ($church) => [
+                'id' => $church->id,
+                'name' => $church->name,
+                'parish' => $church->parish,
+            ])->values(),
+        ]);
+    }
+
+    /**
+     * Interests, talents and the like arrive as a list or a comma-separated string.
+     *
+     * @return list<string>
+     */
+    private function tagList(mixed $value, string $field): array
+    {
+        $items = is_array($value) ? $value : explode(',', (string) ($value ?? ''));
+        $tags = collect($items)
+            ->map(fn ($item) => is_scalar($item) ? trim((string) $item) : '')
+            ->filter()
+            ->unique(fn (string $tag) => mb_strtolower($tag))
+            ->values();
+
+        if ($tags->count() > 30 || $tags->contains(fn (string $tag) => mb_strlen($tag) > 80)) {
+            throw ValidationException::withMessages([
+                $field => ['Use up to 30 short entries of 80 characters or less.'],
+            ]);
+        }
+
+        return $tags->all();
+    }
+
+    private function storeBase64Photo(User $user, string $photoData, string $name): string
+    {
+        if (str_contains($photoData, ',')) {
+            [, $photoData] = explode(',', $photoData, 2);
+        }
+
+        $binary = base64_decode($photoData, true);
+        if ($binary === false || strlen($binary) > 4 * 1024 * 1024) {
+            throw ValidationException::withMessages([
+                'profile_photo_base64' => ['Please choose an image smaller than 4 MB.'],
+            ]);
+        }
+        if (@getimagesizefromstring($binary) === false) {
+            throw ValidationException::withMessages([
+                'profile_photo_base64' => ['That file is not a photo. Choose a JPG, PNG or WebP image.'],
+            ]);
+        }
+
+        $extension = strtolower(pathinfo($name, PATHINFO_EXTENSION));
+        if (! in_array($extension, ['jpg', 'jpeg', 'png', 'webp'], true)) {
+            $extension = 'jpg';
+        }
+
+        $path = 'profile-photos/'.$user->id.'-'.now()->format('YmdHis').'-'.Str::random(6).'.'.$extension;
+        Storage::disk('public')->put($path, $binary);
+
+        return $path;
+    }
+
+    /**
+     * The youth profile with the diocese and church names, and the photo the
+     * member has now: the user's photo, or one saved by an older app build.
+     */
+    private function profileJson(User $user, ?YouthProfile $profile): ?array
+    {
+        if ($profile === null) {
+            return null;
+        }
+
+        $profile->loadMissing(['diocese:id,name', 'organisationUnit:id,name']);
+        $json = $profile->toArray();
+        unset($json['diocese'], $json['organisation_unit']);
+        $json['profile_photo'] = $user->profile_photo ?: $profile->profile_photo;
+        $json['diocese_name'] = $profile->diocese?->name;
+        $json['church_name'] = $profile->organisationUnit?->name;
+
+        return $json;
     }
 
     private function profileResponse(Request $request, ?string $message = null)
@@ -220,7 +384,7 @@ class AuthController extends Controller
 
         $response = [
             'user' => $request->user()->fresh(),
-            'youth_profile' => $profile,
+            'youth_profile' => $this->profileJson($request->user(), $profile),
             'verification' => [
                 'phone_verified' => $request->user()->hasVerifiedPhone(),
                 'email_verified' => $request->user()->hasVerifiedEmailAddress(),

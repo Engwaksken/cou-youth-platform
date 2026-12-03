@@ -61,6 +61,9 @@ Route::prefix('v1')->group(function (): void {
         ->middleware('throttle:120,1');
 
     Route::get('/organisation-units', [OrganisationController::class, 'index']);
+    // Dioceses and local churches for the profile and sign-up forms.
+    Route::get('/profile-options', [AuthController::class, 'profileOptions'])->name('api.v1.profile-options');
+    Route::get('/profile-options/churches', [AuthController::class, 'profileChurches'])->name('api.v1.profile-options.churches');
     Route::get('/content', [ContentController::class, 'index'])->name('api.v1.content.index');
     Route::get('/content/{content}', [ContentController::class, 'show'])->name('api.v1.content.show');
     Route::get('/events', [EventController::class, 'index'])->name('api.v1.events.index');
