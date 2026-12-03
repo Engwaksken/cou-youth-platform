@@ -24,6 +24,21 @@ class MediaAsset extends Model
 
     protected $casts = ['is_published' => 'boolean'];
 
+    /** Full file address, so the mobile app and other API users can show the file. */
+    protected $appends = ['url'];
+
+    public function getUrlAttribute(): ?string
+    {
+        $path = trim((string) $this->path);
+
+        return $path !== '' ? asset('storage/'.ltrim($path, '/')) : null;
+    }
+
+    public function isImage(): bool
+    {
+        return $this->type === 'image' || str_starts_with((string) $this->mime_type, 'image/');
+    }
+
     /** Published items, optionally filtered by search text, type and category. */
     public function scopeLibrary(Builder $query, ?string $search = null, ?string $type = null, ?string $category = null): Builder
     {
