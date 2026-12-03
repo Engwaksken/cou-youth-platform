@@ -10,6 +10,12 @@
                 <strong>{{ $brand['name'] ?? $brand['short_name'] ?? 'Church of Uganda Youth Platform' }}</strong>
             </a>
             <p>{{ $brand['tagline'] ?? 'Connecting Young People. Growing Disciples. Transforming Nations.' }}</p>
+            @if(!empty($brand['app_links']['play_store']) || !empty($brand['app_links']['app_store']))
+                <div class="platform-footer-apps">
+                    <h2>Get the app</h2>
+                    <x-app-store-badges :links="$brand['app_links']" />
+                </div>
+            @endif
         </div>
         <nav class="platform-footer-column" aria-label="Footer explore links">
             <h2>@pageText('footer.explore_title')</h2>

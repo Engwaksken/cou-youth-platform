@@ -30,6 +30,13 @@
             <span><b>{{ number_format($stats['courses'] ?? 0) }}</b> courses</span>
             <span><b>{{ number_format($stats['church_locations'] ?? 0) }}</b> churches</span>
         </p>
+        @php($homeAppLinks = app(\App\Services\Branding\BrandingService::class)->appLinks())
+        @if($homeAppLinks['play_store'] || $homeAppLinks['app_store'])
+            <div class="hero-apps">
+                <small>Get the app</small>
+                <x-app-store-badges :links="$homeAppLinks" />
+            </div>
+        @endif
     </div>
 
     <div class="collage" aria-hidden="true">
@@ -200,6 +207,7 @@ body .btn.btn-lg{min-height:46px;padding:10px 20px;font-size:.98rem}
 .hello{display:inline-flex;align-items:center;gap:8px;font-weight:700;color:var(--ink-soft)}
 .hero-copy h1{font-size:clamp(2.1rem,5vw,3.4rem);line-height:1.02;letter-spacing:-.04em;margin:10px 0 14px;font-weight:800}
 .hero-copy>p{font-size:1.05rem;color:var(--ink-soft);max-width:34rem;margin:0}
+.hero-apps{margin-top:20px}.hero-apps small{display:block;font-weight:700;color:var(--ink-soft);margin-bottom:8px}
 .hero-actions{display:flex;gap:10px;flex-wrap:wrap;margin-top:26px}
 .proof{display:flex;gap:8px 22px;flex-wrap:wrap;margin:26px 0 0;color:var(--muted);font-weight:600}
 .proof b{font-family:var(--font-display);font-size:1.25rem;color:var(--ink);margin-right:3px}

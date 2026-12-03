@@ -33,6 +33,8 @@
     .platform-footer-column ul{list-style:none;margin:0;padding:0}
     .platform-footer-column li{margin:0;padding:0}
     .platform-footer-column li a{display:inline-flex;align-items:center;min-height:2.75rem;padding:8px 0;color:#ddd4ef;text-decoration:none;font-size:.94rem}
+    .platform-footer-apps{margin-top:20px}
+    .platform-footer-apps h2{margin-bottom:10px}
     .platform-footer a:hover{color:#fff}
     .platform-footer a:focus-visible{outline:3px solid #ffbf47;outline-offset:4px;border-radius:3px}
     .platform-footer-bottom{border-top:1px solid #514366;background:rgba(0,0,0,.14)}

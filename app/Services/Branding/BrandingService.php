@@ -22,6 +22,30 @@ final class BrandingService
             'secondary_color' => $appearance['secondary_color'],
             'support_email' => config('branding.support_email'),
             'logo_url' => $this->logoUrl(),
+            'app_links' => $this->appLinks(),
+        ];
+    }
+
+    /**
+     * Store links for the mobile app, set in Admin > Settings > Mobile App. When no Google
+     * Play link is saved, one is built from the Android package name.
+     *
+     * @return array{package_name: ?string, play_store: ?string, app_store: ?string}
+     */
+    public function appLinks(): array
+    {
+        $package = trim((string) SiteSetting::get('android_package_name', ''));
+        $play = trim((string) SiteSetting::get('play_store_url', ''));
+        $apple = trim((string) SiteSetting::get('app_store_url', ''));
+
+        if ($play === '' && $package !== '') {
+            $play = 'https://play.google.com/store/apps/details?id='.rawurlencode($package);
+        }
+
+        return [
+            'package_name' => $package !== '' ? $package : null,
+            'play_store' => $play !== '' ? $play : null,
+            'app_store' => $apple !== '' ? $apple : null,
         ];
     }
 
