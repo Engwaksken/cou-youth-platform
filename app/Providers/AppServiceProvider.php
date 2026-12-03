@@ -6,6 +6,7 @@ namespace App\Providers;
 
 use App\Support\PageText;
 use Illuminate\Cache\RateLimiting\Limit;
+use Illuminate\Pagination\Paginator;
 use Illuminate\Support\Facades\Blade;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\RateLimiter;
@@ -32,6 +33,10 @@ class AppServiceProvider extends ServiceProvider
      */
     public function boot(): void
     {
+        // Our own page links: Laravel's default needs Tailwind classes the deployed CSS build does not have.
+        Paginator::defaultView('pagination.default');
+        Paginator::defaultSimpleView('pagination.simple');
+
         $this->configureRateLimiters();
 
         // @pageText('home.hero_title') prints editable public-page wording (escaped).

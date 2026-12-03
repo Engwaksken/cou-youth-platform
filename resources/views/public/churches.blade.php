@@ -79,6 +79,12 @@
 </div>
 
 
+@if($items->count() > 1)
+<div class="church-toolbar" data-church-toolbar hidden>
+    <button type="button" class="btn" data-church-toggle="open"><i class="fas fa-angles-down" aria-hidden="true"></i> Expand all</button>
+    <button type="button" class="btn" data-church-toggle="close"><i class="fas fa-angles-up" aria-hidden="true"></i> Collapse all</button>
+</div>
+@endif
 <div class="grid church-grid">
     @forelse($items as $church)
         @php
@@ -134,77 +140,82 @@
                 </p>
             @endif
 
-            <div class="church-details">
-                <p>
-                    <i class="fas fa-location-dot"></i>
+            <p class="church-place">
+                <i class="fas fa-location-dot" aria-hidden="true"></i>
+                <span>{{ $address ?: 'Address not yet provided' }}</span>
+            </p>
 
-                    <span>
-                        {{ $address ?: 'Address not yet provided' }}
-                    </span>
-                </p>
+            <details class="church-more">
+                <summary>
+                    <span class="when-closed">Show times and contacts</span>
+                    <span class="when-open">Hide details</span>
+                    <i class="fas fa-chevron-down" aria-hidden="true"></i>
+                </summary>
+                <div class="church-details">
 
-                <p>
-                    <i class="fas fa-people-group"></i>
-
-                    <span>
-                        {{
-                            $church->youth_fellowship_times
-                                ?: 'Youth fellowship times to be confirmed'
-                        }}
-                    </span>
-                </p>
-
-                @if(!empty($church->service_times))
                     <p>
-                        <i class="fas fa-clock"></i>
-                        <span>{{ $church->service_times }}</span>
+                        <i class="fas fa-people-group"></i>
+
+                        <span>
+                            {{
+                                $church->youth_fellowship_times
+                                    ?: 'Youth fellowship times to be confirmed'
+                            }}
+                        </span>
                     </p>
-                @endif
 
-                @if(!empty($phone))
-                    <p>
-                        <i class="fas fa-phone"></i>
+                    @if(!empty($church->service_times))
+                        <p>
+                            <i class="fas fa-clock"></i>
+                            <span>{{ $church->service_times }}</span>
+                        </p>
+                    @endif
 
-                        <a href="tel:{{ preg_replace('/\s+/', '', $phone) }}">
-                            {{ $phone }}
-                        </a>
-                    </p>
-                @endif
+                    @if(!empty($phone))
+                        <p>
+                            <i class="fas fa-phone"></i>
 
-                @if(!empty($email))
-                    <p>
-                        <i class="fas fa-envelope"></i>
-
-                        {{-- Signed-in members write from the compose page; visitors use their own email app. --}}
-                        @auth
-                            <a href="{{ route('youth.messages.compose', ['to' => 'church:'.$church->id]) }}">
-                                {{ $email }}
+                            <a href="tel:{{ preg_replace('/\s+/', '', $phone) }}">
+                                {{ $phone }}
                             </a>
-                        @else
-                            <a href="mailto:{{ $email }}">
-                                {{ $email }}
-                            </a>
-                        @endauth
-                    </p>
-                @endif
-            </div>
+                        </p>
+                    @endif
 
-            @if(
-                !empty($church->latitude)
-                && !empty($church->longitude)
-            )
-                <div class="church-actions">
-                    <a
-                        class="btn"
-                        href="https://www.google.com/maps/search/?api=1&query={{ urlencode($church->latitude . ',' . $church->longitude) }}"
-                        target="_blank"
-                        rel="noopener"
-                    >
-                        <i class="fas fa-map-location-dot"></i>
-                        View Map
-                    </a>
+                    @if(!empty($email))
+                        <p>
+                            <i class="fas fa-envelope"></i>
+
+                            {{-- Signed-in members write from the compose page; visitors use their own email app. --}}
+                            @auth
+                                <a href="{{ route('youth.messages.compose', ['to' => 'church:'.$church->id]) }}">
+                                    {{ $email }}
+                                </a>
+                            @else
+                                <a href="mailto:{{ $email }}">
+                                    {{ $email }}
+                                </a>
+                            @endauth
+                        </p>
+                    @endif
                 </div>
-            @endif
+
+                @if(
+                    !empty($church->latitude)
+                    && !empty($church->longitude)
+                )
+                    <div class="church-actions">
+                        <a
+                            class="btn"
+                            href="https://www.google.com/maps/search/?api=1&query={{ urlencode($church->latitude . ',' . $church->longitude) }}"
+                            target="_blank"
+                            rel="noopener"
+                        >
+                            <i class="fas fa-map-location-dot"></i>
+                            View Map
+                        </a>
+                    </div>
+                @endif
+            </details>
         </article>
     @empty
         <div class="card empty-state">
@@ -277,6 +288,19 @@
 @endif
 
 
+<script>
+(function () {
+    var bar = document.querySelector('[data-church-toolbar]');
+    if (!bar) return;
+    bar.hidden = false;
+    bar.addEventListener('click', function (event) {
+        var button = event.target.closest('[data-church-toggle]');
+        if (!button) return;
+        var open = button.getAttribute('data-church-toggle') === 'open';
+        document.querySelectorAll('.church-more').forEach(function (item) { item.open = open; });
+    });
+})();
+</script>
 <script>
 (function () {
     var btn = document.getElementById('near-me-btn');
@@ -383,8 +407,86 @@
         margin-top: 0;
     }
 
+    .church-place {
+        display: flex;
+        align-items: flex-start;
+        gap: 9px;
+        margin: 4px 0 12px;
+        color: var(--muted);
+    }
+
+    .church-place i {
+        width: 18px;
+        margin-top: 4px;
+        color: var(--primary);
+        text-align: center;
+    }
+
+    .church-more {
+        margin-top: auto;
+        border-top: 1px solid var(--border);
+        padding-top: 10px;
+    }
+
+    .church-more > summary {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 10px;
+        padding: 6px 2px;
+        cursor: pointer;
+        list-style: none;
+        color: var(--primary);
+        font-weight: 800;
+        border-radius: 8px;
+    }
+
+    .church-more > summary::-webkit-details-marker {
+        display: none;
+    }
+
+    .church-more > summary:focus-visible {
+        outline: 3px solid color-mix(in srgb, var(--primary) 35%, transparent);
+        outline-offset: 2px;
+    }
+
+    .church-more > summary i {
+        transition: transform .2s ease;
+    }
+
+    .church-more[open] > summary i {
+        transform: rotate(180deg);
+    }
+
+    .church-more .when-open,
+    .church-more[open] .when-closed {
+        display: none;
+    }
+
+    .church-more[open] .when-open {
+        display: inline;
+    }
+
+    .church-toolbar {
+        display: flex;
+        justify-content: flex-end;
+        gap: 8px;
+        margin: 0 0 14px;
+    }
+
+    .church-toolbar .btn {
+        width: auto;
+        min-height: 38px;
+        padding: 7px 12px;
+        font-size: .875rem;
+    }
+
+    .church-toolbar[hidden] {
+        display: none;
+    }
+
     .church-details {
-        margin-top: 8px;
+        margin-top: 4px;
     }
 
     .church-details p {
@@ -412,8 +514,7 @@
     }
 
     .church-actions {
-        margin-top: auto;
-        padding-top: 12px;
+        padding: 6px 0 4px;
     }
 
     .empty-state {
