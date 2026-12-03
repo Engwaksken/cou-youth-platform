@@ -41,6 +41,7 @@ class SiteSettingController extends Controller
             'mail_port' => 'nullable|integer',
             'mail_username' => 'nullable|string|max:120',
             'mail_password' => 'nullable|string|max:255',
+            'mobile_api_base_url' => ['nullable', 'string', 'max:300', 'url:https'],
             'android_package_name' => ['nullable', 'string', 'max:150', 'regex:/^[a-zA-Z][a-zA-Z0-9_]*(\.[a-zA-Z][a-zA-Z0-9_]*)+$/'],
             'play_store_url' => ['nullable', 'string', 'max:500', 'url:https', $this->storeHost('play.google.com', 'Google Play')],
             'app_store_url' => ['nullable', 'string', 'max:500', 'url:https', $this->storeHost('apps.apple.com', 'Apple App Store')],
@@ -57,6 +58,7 @@ class SiteSettingController extends Controller
         ], [
             '*.regex' => 'Choose a colour from the colour picker.',
             'android_package_name.regex' => 'Enter a package name like org.couyouth.app (letters, digits and underscores, separated by dots).',
+            'mobile_api_base_url.url' => 'Enter the full https:// address of the API, e.g. https://couyp.kemmytech.com/api/v1.',
             'play_store_url.url' => 'Enter the full https:// link to the app on Google Play.',
             'app_store_url.url' => 'Enter the full https:// link to the app on the Apple App Store.',
         ]);
@@ -70,6 +72,10 @@ class SiteSettingController extends Controller
         }
         foreach (['system_name', 'mission', 'vision', 'sms_username', 'sms_api_key', 'sms_sender', 'mail_host', 'mail_port', 'mail_username', 'mail_password', 'android_package_name', 'play_store_url', 'app_store_url'] as $k) {
             if (array_key_exists($k, $data)) SiteSetting::set($k, $data[$k]);
+        }
+
+        if (array_key_exists('mobile_api_base_url', $data)) {
+            SiteSetting::set('mobile_api_base_url', self::normaliseApiUrl($data['mobile_api_base_url']));
         }
 
         if ($request->boolean('reset_appearance')) {
@@ -88,6 +94,26 @@ class SiteSettingController extends Controller
         AppearanceService::forget();
 
         return back()->with('success', $request->boolean('reset_appearance') ? 'Settings saved. Appearance is back to the default look.' : 'Settings saved.');
+    }
+
+    /**
+     * Keeps the API address in one shape: no query or trailing slash, ending in /api/v1.
+     * "https://example.org" becomes "https://example.org/api/v1".
+     */
+    public static function normaliseApiUrl(?string $url): ?string
+    {
+        $url = trim((string) $url);
+        if ($url === '') {
+            return null;
+        }
+        $parts = parse_url($url);
+        $origin = strtolower($parts['scheme'] ?? 'https').'://'.strtolower($parts['host'] ?? '').(isset($parts['port']) ? ':'.$parts['port'] : '');
+        $path = rtrim($parts['path'] ?? '', '/');
+        if (! str_ends_with($path, '/api/v1')) {
+            $path .= '/api/v1';
+        }
+
+        return $origin.$path;
     }
 
     /** A link must point at the named store, so a typo cannot send visitors elsewhere. */
