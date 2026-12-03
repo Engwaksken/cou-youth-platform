@@ -1,5 +1,5 @@
 @extends('public.layout')
-@section('title', $team->name.' | Missions | COU Youth')
+@section('title', $team->name.' | Missions')
 @section('content')
 <nav class="detail-breadcrumb" aria-label="Breadcrumb"><a href="{{ route('public.missions') }}"><i class="fas fa-arrow-left"></i> All missions</a></nav>
 

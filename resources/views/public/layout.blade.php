@@ -19,7 +19,7 @@
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <meta name="theme-color" content="{{ app(\App\Services\Branding\AppearanceService::class)->data()['background_color'] }}">
 <meta name="csrf-token" content="{{ csrf_token() }}">
-<title>@yield('title', $platformBrand['name'])</title>
+<title>@hasSection('title')@yield('title') | {{ $platformBrand['short_name'] }}@else{{ $platformBrand['name'] }}@endif</title>
 <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
 <style>
 :root{--primary:{{ $platformBrand['primary_color'] ?? '#4b2e83' }};--primary-2:{{ $platformBrand['secondary_color'] ?? '#204f78' }};--dark:#24183f;--bg:#f7f5fb;--surface:#fff;--surface-soft:#fbfaff;--text:#182230;--muted:#667085;--border:#e4e0ec;--border-strong:#d6d0e1;--focus:#ffbf47;--radius:10px;--text-scale:1;--shadow-sm:0 8px 24px rgba(50,35,80,.06);--shadow-md:0 16px 40px rgba(50,35,80,.10)}

@@ -10,4 +10,5 @@ Route::get('/pwa/icon/{size}', [PwaController::class, 'icon'])
     ->whereIn('size', ['192', '512'])
     ->name('pwa.icon');
 Route::get('/favicon', [PwaController::class, 'favicon'])->name('pwa.favicon');
+Route::get('/app-icon', [PwaController::class, 'appIcon'])->name('pwa.app-icon');
 Route::get('/brand-logo', [PwaController::class, 'logo'])->name('pwa.logo');

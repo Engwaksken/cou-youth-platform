@@ -1,5 +1,5 @@
 @extends('public.layout')
-@section('title', $content->title.' | COU Youth')
+@section('title', $content->title)
 @section('content')
 <nav class="detail-breadcrumb" aria-label="Breadcrumb"><a href="{{ route('public.news', ['type' => $content->type]) }}"><i class="fas fa-arrow-left"></i> Back to {{ $typeLabel }}</a></nav>
 

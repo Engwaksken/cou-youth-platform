@@ -1,5 +1,5 @@
 @extends('public.layout')
-@section('title', $course->title.' | COU Youth')
+@section('title', $course->title)
 @section('content')
 @php
     $enrolment = null;

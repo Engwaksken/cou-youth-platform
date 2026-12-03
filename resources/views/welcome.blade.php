@@ -1,7 +1,5 @@
 @extends('public.layout')
 
-@section('title', 'Church of Uganda Youth Platform')
-
 @section('content')
 @php
     $slides = $slides ?? collect();

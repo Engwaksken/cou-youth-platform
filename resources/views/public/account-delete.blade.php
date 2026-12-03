@@ -1,6 +1,6 @@
 @extends('public.layout')
 
-@section('title', 'Delete Your Account | COU Youth Platform')
+@section('title', 'Delete Your Account')
 
 @section('content')
 @php($supportEmail = trim((string) config('branding.support_email')))

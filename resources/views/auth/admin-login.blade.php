@@ -3,14 +3,15 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Login - Church of Uganda Youth Platform</title>
     @php
         try {
-            $adminLogo = \App\Models\SiteSetting::get('logo');
+            $adminBrand = app(\App\Services\Branding\BrandingService::class)->data();
         } catch (\Throwable $e) {
-            $adminLogo = null;
+            $adminBrand = ['name' => 'Church of Uganda Youth Platform', 'short_name' => 'COU Youth Platform', 'logo_url' => null];
         }
+        $adminLogo = $adminBrand['logo_url'] ?? null;
     @endphp
+    <title>Administrator login | {{ $adminBrand['short_name'] }}</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
     <style>
         *{box-sizing:border-box}
@@ -50,11 +51,11 @@
         <section class="login-card" aria-labelledby="admin-login-title">
             <div class="brand">
                 @if(!empty($adminLogo))
-                    <img class="brand-logo" src="{{ asset('storage/'.$adminLogo) }}" alt="Church of Uganda Youth Platform logo">
+                    <img class="brand-logo" src="{{ $adminLogo }}" alt="{{ $adminBrand['name'] }} logo">
                 @else
                     <div class="brand-fallback" aria-hidden="true"><i class="fas fa-church"></i></div>
                 @endif
-                <strong>COU Youth Platform</strong>
+                <strong>{{ $adminBrand['short_name'] }}</strong>
                 <span>Administrator access</span>
             </div>
 

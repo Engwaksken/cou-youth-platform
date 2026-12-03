@@ -1,5 +1,5 @@
 @extends('public.layout')
-@section('title', 'Missions | COU Youth')
+@section('title', 'Missions')
 @section('content')
 <section class="hero page-hero">
     <span class="section-kicker">MISSIONS &amp; OUTREACH</span>
