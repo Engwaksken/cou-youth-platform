@@ -75,6 +75,8 @@ Route::prefix('v1')->group(function (): void {
 
     Route::middleware('auth:sanctum')->group(function (): void {
         Route::middleware('cms.access')->prefix('admin')->name('api.v1.admin.')->group(function (): void {
+            Route::get('youth-progress', [\App\Http\Controllers\Api\V1\ProgressController::class, 'index'])->name('youth-progress.index');
+            Route::get('youth-progress/{user}', [\App\Http\Controllers\Api\V1\ProgressController::class, 'show'])->whereNumber('user')->name('youth-progress.show');
             Route::middleware('can:viewAny,'.App\Models\OrganisationRole::class)->group(function (): void {
                 Route::apiResource('roles', OrganisationRoleController::class)->except(['show'])->parameters(['roles' => 'organisationRole']);
             });
@@ -97,6 +99,7 @@ Route::prefix('v1')->group(function (): void {
         });
 
         Route::get('/me', [AuthController::class, 'me']);
+        Route::get('/me/progress', [\App\Http\Controllers\Api\V1\ProgressController::class, 'mine'])->name('api.v1.me.progress');
         Route::patch('/me', [AuthController::class, 'updateProfile']);
         Route::delete('/me', [\App\Http\Controllers\Api\V1\AccountDeletionController::class, 'destroy'])->middleware('throttle:5,1');
         Route::post('/auth/logout', [AuthController::class, 'logout']);

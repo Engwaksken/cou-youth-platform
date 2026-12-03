@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Api\V1;
 
 use App\Http\Controllers\Controller;
+use App\Http\Middleware\EnsureCmsModuleAccess;
 use App\Models\GuardianConsent;
 use App\Models\User;
 use App\Models\YouthProfile;
@@ -12,6 +13,7 @@ use App\Services\Audit\AuditService;
 use App\Services\Auth\ApiTwoFactor;
 use App\Services\Auth\IdentityConfirmation;
 use App\Services\Auth\PhoneNumber;
+use App\Support\AssignableRoles;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Hash;
 use Illuminate\Support\Facades\Storage;
@@ -93,6 +95,30 @@ class AuthController extends Controller
                 'email_verified' => $user->hasVerifiedEmailAddress(),
                 'verified' => $user->hasVerifiedContact(),
             ],
+            'account' => $this->account($user),
+        ];
+    }
+
+    /**
+     * What kind of account this is, so the app can show leader tools to admins.
+     *
+     * @return array{is_admin: bool, roles: list<array{role: string, label: string, unit: ?string}>, has_youth_profile: bool, can_view_youth_progress: bool, admin_url: ?string}
+     */
+    private function account(User $user): array
+    {
+        $isAdmin = $user->hasCmsAccess();
+        $roles = $user->organisationRoles()->where('is_active', true)->with('organisationUnit:id,name')->get();
+
+        return [
+            'is_admin' => $isAdmin,
+            'roles' => $roles->map(fn ($assignment): array => [
+                'role' => (string) $assignment->role,
+                'label' => AssignableRoles::label((string) $assignment->role),
+                'unit' => $assignment->organisationUnit?->name,
+            ])->values()->all(),
+            'has_youth_profile' => $user->youthProfile()->exists(),
+            'can_view_youth_progress' => $isAdmin && app(EnsureCmsModuleAccess::class)->allows($user, 'admin.youth-progress.index'),
+            'admin_url' => $isAdmin ? route('admin.dashboard') : null,
         ];
     }
 
@@ -211,6 +237,7 @@ class AuthController extends Controller
                 'guardian_consent_submitted_at' => $guardianConsent?->consented_at,
                 'safeguarding_verified' => (bool) ($profile?->safeguarding_verified ?? false),
             ],
+            'account' => $this->account($request->user()),
         ];
 
         if ($message !== null) {

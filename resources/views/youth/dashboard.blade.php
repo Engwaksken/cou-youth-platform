@@ -229,6 +229,7 @@
                     </span>
                     <i class="fas fa-chevron-right row-go" aria-hidden="true"></i>
                 </a>
+                <a class="panel-link" href="{{ route('youth.progress') }}">See all my progress</a>
             </div>
         </section>
 

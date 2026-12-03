@@ -32,16 +32,8 @@
         return mb_substr($local, 0, 2).str_repeat('•', max(1, min(6, mb_strlen($local) - 2))).'@'.$domain;
     };
     // Simple completeness score so members know what's missing.
-    $checks = [
-        'Profile photo' => (bool) $photoUrl,
-        'Birthday' => (bool) $profile?->date_of_birth,
-        'Diocese' => (bool) $profile?->diocese_id,
-        'Local church' => (bool) $profile?->organisation_unit_id,
-        'School or work' => (bool) $profile?->school_institution,
-        'Interests' => count($profile?->interests ?? []) > 0,
-        'Verified contact' => $me->hasVerifiedContact(),
-    ];
-    $completeness = (int) round(collect($checks)->filter()->count() / count($checks) * 100);
+    $checks = $profileProgress['checks'];
+    $completeness = $profileProgress['percent'];
 @endphp
 <section class="card pf-card">
     <div class="pf-cover" aria-hidden="true"></div>
@@ -118,6 +110,7 @@
                     <p class="pf-meter-label"><strong>{{ $completeness }}%</strong> complete</p>
                     @php($missing = collect($checks)->reject()->keys())
                     @if($missing->isNotEmpty())<p class="muted pf-missing">Still to add: {{ $missing->implode(', ') }}.</p>@endif
+                    <a class="btn btn-light" href="{{ route('youth.progress') }}"><i class="fas fa-chart-line" aria-hidden="true"></i> See all my progress</a>
                 </section>
 
                 <section class="card pf-section">

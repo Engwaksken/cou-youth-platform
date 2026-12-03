@@ -97,6 +97,7 @@
         ],
         'Profile' => [
             $link('youth.profile', 'fa-user', 'My Profile', [], 'youth.profile*'),
+            $link('youth.progress', 'fa-chart-line', 'My Progress'),
             $link('youth.life-groups', 'fa-people-group', 'My Groups', [], 'youth.life-groups*'),
             $link('youth.learning', 'fa-book-open', 'My Courses'),
             $link('youth.events', 'fa-ticket', 'My Events', [], 'youth.events*'),

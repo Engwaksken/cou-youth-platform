@@ -23,6 +23,7 @@ use App\Services\Engagement\DailyEngagementService;
 use App\Services\Safeguarding\AgeCategoryService;
 use App\Services\Sms\SmsSender;
 use Illuminate\Http\RedirectResponse;
+use App\Services\Progress\MemberProgress;
 use Illuminate\Http\Request;
 use Illuminate\Pagination\LengthAwarePaginator;
 use Illuminate\Support\Facades\DB;
@@ -108,14 +109,9 @@ final class YouthPortalController extends Controller
                 ->first()
             : null;
 
-        $profileFields = ['date_of_birth', 'diocese_id', 'organisation_unit_id', 'school_institution', 'interests', 'talents', 'skills', 'ministry_interests'];
-        $filledFields = $profile
-            ? collect($profileFields)->filter(fn (string $field): bool => ! empty($profile->{$field}))->count()
-            : 0;
-
         return view('youth.dashboard', [
             'profile' => $profile,
-            'profileCompletion' => (int) round($filledFields / count($profileFields) * 100),
+            'profileCompletion' => app(MemberProgress::class)->profile($request->user(), $profile)['percent'],
             'continueCourse' => $continueCourse,
             'suggestedCourse' => $suggestedCourse,
             'upcomingEvents' => $upcomingEvents,
@@ -171,7 +167,16 @@ final class YouthPortalController extends Controller
             'devices' => $request->user()->deviceCredentials()->latest()->get(),
             'consent' => $profile?->age_category === 'teen' ? $request->user()->guardianConsent : null,
             'activity' => $this->profileActivity((int) $request->user()->id),
+            'profileProgress' => app(MemberProgress::class)->profile($request->user(), $profile),
         ]);
+    }
+
+    /** The member's own progress: profile, courses, academy and involvement. */
+    public function progress(Request $request, MemberProgress $progress): View
+    {
+        $user = $request->user()->loadMissing('youthProfile');
+
+        return view('youth.progress', ['report' => $progress->report($user), 'user' => $user]);
     }
 
     /** Counts shown on the profile overview. */
