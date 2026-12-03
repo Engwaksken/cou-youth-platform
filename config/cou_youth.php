@@ -5,7 +5,7 @@ return [
     'supported_languages' => ['en', 'lg'],
     'default_currency' => 'UGX',
     'youth_categories' => [
-        'teen' => [12, 17],
+        'teen' => [13, 17],
         'youth' => [18, 23],
         'young_adult' => [24, 35],
     ],

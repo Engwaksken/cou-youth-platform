@@ -257,6 +257,7 @@ Route::middleware(['auth', 'cms.access', 'two-factor'])->prefix('admin')->name('
     Route::delete('ai/settings', [AiSettingController::class, 'bulkDestroySettings'])->name('ai.settings.bulk-destroy');
     Route::delete('ai/usage', [AiSettingController::class, 'bulkDestroyUsage'])->name('ai.usage.bulk-destroy');
     Route::post('ai/test', [AiSettingController::class, 'test'])->name('ai.test');
+    Route::post('ai/reports/{report}/review', [AiSettingController::class, 'reviewReport'])->name('ai.reports.review');
 
     Route::get('prayer', [PrayerRequestController::class, 'index'])->name('prayer.index');
     Route::put('prayer/{prayerRequest}', [PrayerRequestController::class, 'update'])->name('prayer.update');

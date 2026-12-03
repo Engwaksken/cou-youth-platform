@@ -119,7 +119,7 @@ class User extends Authenticatable implements PasskeyUser
     }
 
     /**
-     * Teens (12-17) need an approved guardian consent before they can join
+     * Teens (13-17) need an approved guardian consent before they can join
      * groups, register for events, post prayer requests or make payments.
      */
     public function needsGuardianConsent(): bool

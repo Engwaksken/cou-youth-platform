@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Models\AiAnswerReport;
 use App\Models\AiSetting;
 use App\Models\AiUsageLog;
 use App\Services\AI\AiService;
@@ -69,7 +70,18 @@ class AiSettingController extends Controller
             ];
         });
 
+        // Assistant answers members reported from the app; open ones first.
+        $reports = AiAnswerReport::query()
+            ->with(['user:id,name,email', 'reviewer:id,name'])
+            ->orderByRaw("case when status = 'open' then 0 else 1 end")
+            ->latest()
+            ->paginate(20, ['*'], 'reports_page')
+            ->withQueryString();
+        $openReports = AiAnswerReport::query()->where('status', 'open')->count();
+
         return view('admin.ai.index', compact(
+            'reports',
+            'openReports',
             'settings',
             'activeSetting',
             'usage',
@@ -150,6 +162,17 @@ class AiSettingController extends Controller
         $count = AiSetting::query()->whereKey($validated['ids'])->delete();
 
         return back()->with('success', "{$count} AI setting(s) deleted successfully.");
+    }
+
+    public function reviewReport(Request $request, AiAnswerReport $report): RedirectResponse
+    {
+        $report->update([
+            'status' => 'reviewed',
+            'reviewed_by' => $request->user()?->id,
+            'reviewed_at' => now(),
+        ]);
+
+        return redirect()->to(route('admin.ai.index').'#ai-reports')->with('success', 'Report marked as reviewed.');
     }
 
     public function bulkDestroyUsage(Request $request): RedirectResponse

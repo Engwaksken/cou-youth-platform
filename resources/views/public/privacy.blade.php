@@ -53,7 +53,7 @@
     <p>You can delete your account at any time from the mobile app (<em>Profile &rarr; Delete account</em>) or on the <a href="{{ route('account.delete') }}">account deletion page</a>. Deletion is permanent.</p>
 
     <h2>Children</h2>
-    <p>The platform serves young people, including members under 18. For members under 18 we ask for a parent or guardian's consent before they can take part in activities such as events and groups.</p>
+    <p>You must be at least 13 years old to create an account. The platform serves young people, including members under 18. For members under 18 we ask for a parent or guardian's consent before they can take part in activities such as events and groups.</p>
 
     <h2>Security</h2>
     <p>We use encrypted connections (HTTPS), hashed passwords, optional two-step sign-in and role-based access for staff.</p>
