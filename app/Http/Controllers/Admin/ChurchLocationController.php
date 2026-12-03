@@ -10,6 +10,7 @@ use App\Models\OrganisationUnit;
 use App\Services\Access\HierarchyScopeService;
 use App\Services\Notifications\PlatformUpdateNotificationService;
 use Illuminate\Http\Request;
+use Illuminate\Validation\Rule;
 
 final class ChurchLocationController extends Controller
 {
@@ -95,7 +96,7 @@ final class ChurchLocationController extends Controller
     public function update(Request $request, ChurchLocation $churchLocation)
     {
         $this->authoriseUnit($request, $churchLocation->organisation_unit_id);
-        $data = $this->validated($request);
+        $data = $this->validated($request, $churchLocation);
         $this->authoriseUnit($request, (int) $data['organisation_unit_id']);
         $churchLocation->update($data);
 
@@ -137,11 +138,11 @@ final class ChurchLocationController extends Controller
         }
     }
 
-    private function validated(Request $request): array
+    private function validated(Request $request, ?ChurchLocation $location = null): array
     {
         return $request->validate([
-            'organisation_unit_id' => 'required|exists:organisation_units,id',
-            'name' => 'required|string|max:190',
+            // One location per church; its name comes from the church unit.
+            'organisation_unit_id' => ['required', 'exists:organisation_units,id', Rule::unique('church_locations', 'organisation_unit_id')->ignore($location?->id)],
             'address' => 'nullable|string|max:500',
             'latitude' => 'nullable|numeric|between:-90,90',
             'longitude' => 'nullable|numeric|between:-180,180',
@@ -149,6 +150,8 @@ final class ChurchLocationController extends Controller
             'youth_fellowship_times' => 'nullable|string|max:1000',
             'phone' => 'nullable|string|max:40',
             'email' => 'nullable|email|max:190',
-        ]);
+        ], [
+            'organisation_unit_id.unique' => 'This church already has a location. Edit that one instead.',
+        ], ['organisation_unit_id' => 'church unit']);
     }
 }
