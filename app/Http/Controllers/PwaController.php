@@ -18,8 +18,9 @@ final class PwaController extends Controller
     {
         $brand = $this->branding->data();
 
-        $name = trim((string) SiteSetting::get('system_name', $brand['name'] ?? 'Church of Uganda Youth Platform'));
-        $shortName = trim((string) ($brand['short_name'] ?? 'COU Youth Platform'));
+        // Names already follow Admin > Settings > Branding (see BrandingService).
+        $name = trim((string) ($brand['name'] ?? ''));
+        $shortName = trim((string) ($brand['short_name'] ?? ''));
         $theme = trim((string) ($brand['primary_color'] ?? '#4B2E83')) ?: '#4B2E83';
         $background = '#ffffff';
 
@@ -35,6 +36,7 @@ final class PwaController extends Controller
             'background_color' => $background,
             'theme_color' => $theme,
             'icons' => [
+                ...$this->rasterIconEntries(),
                 [
                     'src' => route('pwa.icon', ['size' => 192]),
                     'sizes' => '192x192',
@@ -66,16 +68,18 @@ final class PwaController extends Controller
         $brand = $this->branding->data();
 
         $primary = trim((string) ($brand['primary_color'] ?? '#4B2E83')) ?: '#4B2E83';
-        $logoUrl = $brand['logo_url'] ?? null;
         $shortName = trim((string) ($brand['short_name'] ?? 'COU Youth')) ?: 'COU Youth';
 
         $safePrimary = htmlspecialchars($primary, ENT_QUOTES | ENT_XML1, 'UTF-8');
         $safeName = htmlspecialchars($shortName, ENT_QUOTES | ENT_XML1, 'UTF-8');
 
-        if (is_string($logoUrl) && $logoUrl !== '') {
-            $safeLogo = htmlspecialchars($logoUrl, ENT_QUOTES | ENT_XML1, 'UTF-8');
-            $inner = '<rect x="20%" y="20%" width="60%" height="60%" rx="14%" fill="#ffffff"/>'
-                .'<image href="'.$safeLogo.'" x="24%" y="24%" width="52%" height="52%" preserveAspectRatio="xMidYMid meet"/>';
+        // Browsers do not fetch linked images inside an SVG shown as an icon, so the
+        // favicon/logo is embedded as a data URI.
+        $image = $this->appIconDataUri();
+
+        if ($image !== null) {
+            $inner = '<rect x="12%" y="12%" width="76%" height="76%" rx="16%" fill="#ffffff"/>'
+                .'<image href="'.htmlspecialchars($image, ENT_QUOTES | ENT_XML1, 'UTF-8').'" x="18%" y="18%" width="64%" height="64%" preserveAspectRatio="xMidYMid meet"/>';
         } else {
             $fontSize = $size === 512 ? 66 : 26;
             $inner = '<text x="50%" y="52%" dominant-baseline="middle" text-anchor="middle" fill="#ffffff" font-family="Arial, sans-serif" font-size="'.$fontSize.'" font-weight="700">'.$safeName.'</text>';
@@ -90,6 +94,63 @@ final class PwaController extends Controller
             'Content-Type' => 'image/svg+xml; charset=UTF-8',
             'Cache-Control' => 'public, max-age=300',
         ]);
+    }
+
+    /**
+     * The app icon image as uploaded (favicon when large enough, else the logo). The
+     * mobile app's build script downloads this to make its launcher icons.
+     */
+    public function appIcon(): StreamedResponse
+    {
+        $path = $this->branding->appIconPath();
+        $disk = Storage::disk('public');
+
+        abort_unless($path !== null && $disk->exists($path), 404);
+
+        return $disk->response($path, null, [
+            'Cache-Control' => 'public, max-age=86400',
+            'X-Content-Type-Options' => 'nosniff',
+            'Content-Security-Policy' => "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+        ]);
+    }
+
+    private const ICON_TYPES = ['png' => 'image/png', 'webp' => 'image/webp', 'jpg' => 'image/jpeg', 'jpeg' => 'image/jpeg', 'svg' => 'image/svg+xml'];
+
+    private function appIconDataUri(): ?string
+    {
+        $path = $this->branding->appIconPath();
+        if ($path === null) {
+            return null;
+        }
+        $type = self::ICON_TYPES[strtolower(pathinfo($path, PATHINFO_EXTENSION))] ?? null;
+        $disk = Storage::disk('public');
+        // Keep the icon response small; very large uploads fall back to the name.
+        if ($type === null || $disk->size($path) > 1_500_000) {
+            return null;
+        }
+
+        return 'data:'.$type.';base64,'.base64_encode((string) $disk->get($path));
+    }
+
+    /** @return list<array<string, string>> The uploaded PNG/WebP icon, listed with its real size. */
+    private function rasterIconEntries(): array
+    {
+        $path = $this->branding->appIconPath();
+        $extension = $path ? strtolower(pathinfo($path, PATHINFO_EXTENSION)) : '';
+        if (! in_array($extension, ['png', 'webp'], true)) {
+            return [];
+        }
+        $size = @getimagesize(Storage::disk('public')->path($path));
+        if (! is_array($size) || $size[0] !== $size[1]) {
+            return []; // Manifest icons must be square.
+        }
+
+        return [[
+            'src' => (string) $this->branding->appIconUrl(),
+            'sizes' => $size[0].'x'.$size[1],
+            'type' => self::ICON_TYPES[$extension],
+            'purpose' => 'any',
+        ]];
     }
 
     /** Serve the platform logo through the app, for the same reasons as the favicon. */

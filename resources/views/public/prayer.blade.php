@@ -1,5 +1,5 @@
 @extends('youth.layout')
-@section('title', 'Prayer & Pastoral Support | COU Youth')
+@section('title', 'Prayer & Pastoral Support')
 @section('youth_content')
 @php
     $pageRequests = collect($requests->items());

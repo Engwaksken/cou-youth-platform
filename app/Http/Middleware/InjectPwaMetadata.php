@@ -46,7 +46,7 @@ final class InjectPwaMetadata
 
         $brand = $this->branding->data();
         $themeColor = trim((string) ($brand['primary_color'] ?? '#4B2E83')) ?: '#4B2E83';
-        $systemName = trim((string) SiteSetting::get('system_name', $brand['short_name'] ?? 'COU Youth Platform'));
+        $systemName = trim((string) ($brand['short_name'] ?? ''));
         $systemName = $systemName !== '' ? $systemName : 'COU Youth Platform';
 
         $head = implode("\n", [
@@ -56,7 +56,8 @@ final class InjectPwaMetadata
             '<meta name="apple-mobile-web-app-capable" content="yes">',
             '<meta name="apple-mobile-web-app-status-bar-style" content="default">',
             '<meta name="apple-mobile-web-app-title" content="'.e($systemName).'">',
-            '<link rel="apple-touch-icon" href="'.e(route('pwa.icon', ['size' => 192])).'">',
+            // iOS ignores SVG touch icons: use the uploaded PNG when there is one.
+            '<link rel="apple-touch-icon" href="'.e($this->touchIconUrl()).'">',
             $this->faviconLink(),
         ]);
 
@@ -86,6 +87,16 @@ HTML;
         }
 
         return $response;
+    }
+
+    private function touchIconUrl(): string
+    {
+        $path = $this->branding->appIconPath();
+        if ($path !== null && strtolower(pathinfo($path, PATHINFO_EXTENSION)) === 'png') {
+            return (string) $this->branding->appIconUrl();
+        }
+
+        return route('pwa.icon', ['size' => 192]);
     }
 
     private function faviconLink(): string

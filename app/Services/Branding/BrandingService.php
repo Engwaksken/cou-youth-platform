@@ -14,16 +14,82 @@ final class BrandingService
     {
         $appearance = app(AppearanceService::class)->data();
 
+        // Names come from Admin > Settings > Branding; config/branding.php is only the fallback.
+        $name = $this->setting('system_name') ?? (string) config('branding.name');
+        $shortName = $this->setting('short_name')
+            ?? $this->setting('system_name')
+            ?? (string) config('branding.short_name');
+
         return [
-            'name' => (string) config('branding.name'),
-            'short_name' => (string) config('branding.short_name'),
-            'tagline' => (string) config('branding.tagline'),
+            'name' => $name,
+            'short_name' => $shortName,
+            'tagline' => $this->setting('tagline') ?? (string) config('branding.tagline'),
             'primary_color' => $appearance['primary_color'],
             'secondary_color' => $appearance['secondary_color'],
             'support_email' => config('branding.support_email'),
             'logo_url' => $this->logoUrl(),
+            'favicon_url' => $this->faviconUrl(),
+            'app_icon_url' => $this->appIconUrl(),
             'app_links' => $this->appLinks(),
         ];
+    }
+
+    private function setting(string $key): ?string
+    {
+        $value = trim((string) SiteSetting::get($key, ''));
+
+        return $value !== '' ? $value : null;
+    }
+
+    public function faviconUrl(): ?string
+    {
+        $path = $this->faviconPath();
+
+        return $path ? route('pwa.favicon', ['v' => substr(sha1($path), 0, 10)]) : null;
+    }
+
+    /** Path of the uploaded favicon on the public disk, or null. */
+    public function faviconPath(): ?string
+    {
+        $path = trim((string) SiteSetting::get('favicon', ''));
+
+        return $path !== '' && Storage::disk('public')->exists($path) ? $path : null;
+    }
+
+    public function appIconUrl(): ?string
+    {
+        $path = $this->appIconPath();
+
+        return $path ? route('pwa.app-icon', ['v' => substr(sha1($path), 0, 10)]) : null;
+    }
+
+    /**
+     * The image installed apps use as their icon (web app and mobile app builds).
+     * The favicon is drawn for small square spaces, so it wins when it is an SVG or
+     * a PNG/WebP of at least 192 px; otherwise the logo is used.
+     */
+    public function appIconPath(): ?string
+    {
+        $favicon = $this->faviconPath();
+        if ($favicon !== null && $this->usableAsIcon($favicon)) {
+            return $favicon;
+        }
+
+        return $this->logoPath();
+    }
+
+    private function usableAsIcon(string $path): bool
+    {
+        $extension = strtolower(pathinfo($path, PATHINFO_EXTENSION));
+        if ($extension === 'svg') {
+            return true;
+        }
+        if (! in_array($extension, ['png', 'webp'], true)) {
+            return false; // .ico files are too small for app icons.
+        }
+        $size = @getimagesize(Storage::disk('public')->path($path));
+
+        return is_array($size) && min($size[0], $size[1]) >= 192;
     }
 
     /**

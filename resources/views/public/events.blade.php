@@ -1,5 +1,5 @@
 @extends('public.layout')
-@section('title', 'Events | COU Youth')
+@section('title', 'Events')
 @section('content')
 @php $slides = $slides ?? collect(); $cards = $cards ?? collect(); @endphp
 

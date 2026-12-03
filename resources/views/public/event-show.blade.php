@@ -1,5 +1,5 @@
 @extends('public.layout')
-@section('title', $event->title.' | COU Youth')
+@section('title', $event->title)
 @section('content')
 @php $state = $event->registrationState(); $existingRegistration = $existingRegistration ?? null; @endphp
 <nav class="detail-breadcrumb" aria-label="Breadcrumb"><a href="{{ route('public.events') }}"><i class="fas fa-arrow-left"></i> Back to Events</a></nav>

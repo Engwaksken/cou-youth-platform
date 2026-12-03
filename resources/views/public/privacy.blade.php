@@ -1,6 +1,6 @@
 @extends('public.layout')
 
-@section('title', 'Privacy Policy | COU Youth Platform')
+@section('title', 'Privacy Policy')
 
 @section('content')
 <section class="hero">

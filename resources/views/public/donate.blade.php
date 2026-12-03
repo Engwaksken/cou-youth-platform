@@ -1,6 +1,6 @@
 @extends('public.layout')
 
-@section('title', 'Donate | COU Youth')
+@section('title', 'Donate')
 
 @section('content')
 

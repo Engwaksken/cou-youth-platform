@@ -30,6 +30,8 @@ class SiteSettingController extends Controller
     {
         $data = $request->validate([
             'system_name' => 'nullable|string|max:180',
+            'short_name' => 'nullable|string|max:60',
+            'tagline' => 'nullable|string|max:255',
             'mission' => 'nullable|string|max:5000',
             'vision' => 'nullable|string|max:5000',
             'logo' => 'nullable|file|image|max:2048',
@@ -70,7 +72,7 @@ class SiteSettingController extends Controller
             $path = $request->file('favicon')->store('branding', 'public');
             SiteSetting::set('favicon', $path);
         }
-        foreach (['system_name', 'mission', 'vision', 'sms_username', 'sms_api_key', 'sms_sender', 'mail_host', 'mail_port', 'mail_username', 'mail_password', 'android_package_name', 'play_store_url', 'app_store_url'] as $k) {
+        foreach (['system_name', 'short_name', 'tagline', 'mission', 'vision', 'sms_username', 'sms_api_key', 'sms_sender', 'mail_host', 'mail_port', 'mail_username', 'mail_password', 'android_package_name', 'play_store_url', 'app_store_url'] as $k) {
             if (array_key_exists($k, $data)) SiteSetting::set($k, $data[$k]);
         }
 

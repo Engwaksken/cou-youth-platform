@@ -1,6 +1,6 @@
 @extends('public.layout')
 
-@section('title', 'Parent or guardian consent | COU Youth')
+@section('title', 'Parent or guardian consent')
 
 @section('content')
 @include('auth.partials.verify-styles')

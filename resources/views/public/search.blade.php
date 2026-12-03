@@ -1,5 +1,5 @@
 @extends(auth()->check() ? 'youth.layout' : 'public.layout')
-@section('title', ($term !== '' ? $term.', ' : '').'Search | COU Youth')
+@section('title', ($term !== '' ? $term.', ' : '').'Search')
 @section(auth()->check() ? 'youth_content' : 'content')
 @php
     $meta = [

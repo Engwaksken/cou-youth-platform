@@ -17,9 +17,11 @@
 
     <section id="settings-branding" class="tab-panel active">
         <div class="card settings-card">
-            <div class="settings-section-head"><div><h2><i class="fas fa-palette"></i> Branding & Identity</h2><p>Control the name, mission and vision shown across the platform and mobile app. Logo, favicon, colours and fonts are in the Appearance tab.</p></div></div>
+            <div class="settings-section-head"><div><h2><i class="fas fa-palette"></i> Branding & Identity</h2><p>Control the name, tagline, mission and vision shown across the website and mobile app. Logo, favicon, colours and fonts are in the Appearance tab; the favicon (or the logo, when the favicon is small) is also used as the app icon.</p></div></div>
             <div class="form-grid">
-                <label>System name<input name="system_name" placeholder="COU Youth Platform" value="{{ old('system_name', $settings['system_name'] ?? '') }}"></label>
+                <label>System name<input name="system_name" maxlength="180" placeholder="Church of Uganda Youth Platform" value="{{ old('system_name', $settings['system_name'] ?? '') }}"><small>Full name, used in page titles, the footer, emails and the mobile app.</small></label>
+                <label>Short name<input name="short_name" maxlength="60" placeholder="COU Youth Platform" value="{{ old('short_name', $settings['short_name'] ?? '') }}"><small>Shown in the website header and under app icons. Leave blank to use the system name.</small></label>
+                <label class="span-2">Tagline<input name="tagline" maxlength="255" placeholder="Connecting Young People. Growing Disciples. Transforming Nations." value="{{ old('tagline', $settings['tagline'] ?? '') }}"><small>Shown in the website footer and the mobile app.</small></label>
                 <label class="span-2">Mission<textarea name="mission" rows="4" placeholder="Enter the ministry mission statement">{{ old('mission', $settings['mission'] ?? '') }}</textarea><small>Displayed in the mobile Annual Theme screen.</small></label>
                 <label class="span-2">Vision<textarea name="vision" rows="4" placeholder="Enter the ministry vision statement">{{ old('vision', $settings['vision'] ?? '') }}</textarea><small>Displayed in the mobile Annual Theme screen.</small></label>
             </div>
