@@ -91,7 +91,7 @@
                 @if($continueCourse)
                     @php($pct = (int) $continueCourse->progress_percent)
                     <a class="course-row" href="{{ route('public.courses.show', $continueCourse->course) }}">
-                        <span class="row-icon"><i class="{{ $continueCourse->course->icon_class ?: 'fas fa-book-open' }}" aria-hidden="true"></i></span>
+                        <span class="row-icon"><i class="{{ $continueCourse->course->iconClasses('fa-book-open') }}" aria-hidden="true"></i></span>
                         <span class="row-copy">
                             <strong>{{ $continueCourse->course->title }}</strong>
                             <span class="progress-line">
@@ -104,7 +104,7 @@
                     </a>
                 @elseif($suggestedCourse)
                     <a class="course-row" href="{{ route('public.courses.show', $suggestedCourse) }}">
-                        <span class="row-icon alt"><i class="{{ $suggestedCourse->icon_class ?: 'fas fa-seedling' }}" aria-hidden="true"></i></span>
+                        <span class="row-icon alt"><i class="{{ $suggestedCourse->iconClasses('fa-seedling') }}" aria-hidden="true"></i></span>
                         <span class="row-copy">
                             <small class="eyebrow">Something new to try</small>
                             <strong>{{ $suggestedCourse->title }}</strong>

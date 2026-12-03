@@ -106,7 +106,7 @@
                     >
                 @elseif(!empty($campaign->icon_class))
                     <span class="campaign-icon">
-                        <i class="{{ $campaign->icon_class }}"></i>
+                        <i class="{{ \App\Support\FontAwesome::classes($campaign->icon_class, 'fa-hand-holding-heart') }}"></i>
                     </span>
                 @else
                     <span class="campaign-icon">

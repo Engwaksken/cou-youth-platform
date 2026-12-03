@@ -62,7 +62,7 @@
                         @break
                     @case('courses')
                         <a class="result" href="{{ route('public.courses.show', $item) }}">
-                            <span class="result-icon"><i class="{{ $item->icon_class ?: 'fas fa-book-open' }}"></i></span>
+                            <span class="result-icon" aria-hidden="true"><i class="{{ \App\Support\FontAwesome::classes($item->icon_class ?? null, 'fa-book-open') }}"></i></span>
                             <span class="result-copy"><strong>{{ $item->title }}</strong><small>{{ \Illuminate\Support\Str::limit($item->description, 110) }}</small></span>
                         </a>
                         @break
