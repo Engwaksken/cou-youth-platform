@@ -38,6 +38,8 @@ class PageContentController extends Controller
                 'group' => $field['group'] ?? $pages[$page]['label'],
                 'value' => $overrides[$key] ?? $field['default'],
                 'customised' => array_key_exists($key, $overrides),
+                'max' => PageText::maxLength($field),
+                'rich' => (bool) ($field['rich'] ?? false),
             ])
             ->groupBy('group');
 
@@ -49,8 +51,8 @@ class PageContentController extends Controller
             'textFields' => $textFields,
             'customisedCount' => count($overrides),
             'canEditText' => $scope->isSuperAdmin($request->user()),
-            // The footer is a shared strip, not a page with slides or cards.
-            'hasMedia' => $page !== 'footer',
+            // Shared strips (the footer) and text-only pages (the privacy policy) have no slides or cards.
+            'hasMedia' => (bool) ($pages[$page]['media'] ?? true),
         ]);
     }
 
@@ -63,7 +65,7 @@ class PageContentController extends Controller
 
         $rules = ['reset' => ['nullable', 'array']];
         foreach ($fields as $key => $field) {
-            $rules["texts.{$key}"] = ['nullable', 'string', ($field['type'] ?? 'text') === 'textarea' ? 'max:2000' : 'max:255'];
+            $rules["texts.{$key}"] = ['nullable', 'string', 'max:'.PageText::maxLength($field)];
         }
         $data = $request->validate($rules);
 

@@ -43,6 +43,9 @@
     <form method="POST" action="{{ route('admin.page-content.texts.update', $page) }}" class="page-text-form">
         @csrf @method('PUT')
         <p class="muted page-text-help"><i class="fas fa-circle-info"></i> Change any wording below and save. Leave a box empty, or tick <em>Reset</em>, to go back to the original text.</p>
+        @if(collect($textFields)->flatten(1)->contains('rich', true))
+            <p class="muted page-text-help"><i class="fas fa-paragraph"></i> In the larger boxes: leave a blank line to start a new paragraph, start a line with <code>- </code> for a bullet point, and wrap words in <code>**double stars**</code> to make them bold. Keep words in curly braces, like <code>{support_email}</code>, as they are: they become links.</p>
+        @endif
         @foreach($textFields as $group => $fields)
             <section class="card page-text-group">
                 <h2>{{ $group }}</h2>
@@ -54,9 +57,9 @@
                                 @if($field['customised'])<span class="badge badge-warning">Edited</span>@endif
                             </label>
                             @if($field['type'] === 'textarea')
-                                <textarea placeholder="{{ $field['default'] ?? '' }}" id="text-{{ $field['key'] }}" name="texts[{{ $field['key'] }}]" rows="3" maxlength="2000">{{ old('texts.'.$field['key'], $field['value']) }}</textarea>
+                                <textarea placeholder="{{ $field['default'] ?? '' }}" id="text-{{ $field['key'] }}" name="texts[{{ $field['key'] }}]" rows="{{ $field['rich'] ? 10 : 3 }}" maxlength="{{ $field['max'] }}">{{ old('texts.'.$field['key'], $field['value']) }}</textarea>
                             @else
-                                <input placeholder="{{ $field['default'] ?? '' }}" id="text-{{ $field['key'] }}" name="texts[{{ $field['key'] }}]" maxlength="255" value="{{ old('texts.'.$field['key'], $field['value']) }}">
+                                <input placeholder="{{ $field['default'] ?? '' }}" id="text-{{ $field['key'] }}" name="texts[{{ $field['key'] }}]" maxlength="{{ $field['max'] }}" value="{{ old('texts.'.$field['key'], $field['value']) }}">
                             @endif
                             @if($field['customised'])
                                 <div class="page-text-meta">

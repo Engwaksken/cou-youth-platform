@@ -55,6 +55,73 @@ final class PageText
         return new HtmlString(self::field($page, $key)['type'] === 'textarea' ? nl2br($value, false) : $value);
     }
 
+    /** Longest value an admin may save for a field. Long-form fields set their own "max". */
+    public static function maxLength(array $field): int
+    {
+        return (int) ($field['max'] ?? (($field['type'] ?? 'text') === 'textarea' ? 2000 : 255));
+    }
+
+    /**
+     * Long-form text with light formatting, for pages like the privacy policy:
+     * a blank line starts a new paragraph, lines starting with "- " become a
+     * bulleted list, and **words** are bold. Everything else is escaped.
+     *
+     * $placeholders maps "{name}" tokens in the text to trusted HTML, such as
+     * a link the text should contain wherever the admin puts the token.
+     *
+     * @param  array<string, string|HtmlString>  $placeholders
+     */
+    public static function rich(string $path, array $placeholders = []): HtmlString
+    {
+        $text = str_replace("\r\n", "\n", trim(self::get($path)));
+        $tokens = [];
+        foreach ($placeholders as $name => $html) {
+            $tokens['{'.$name.'}'] = (string) $html;
+        }
+
+        $inline = static fn (string $line): string => strtr(
+            (string) preg_replace('/\*\*(.+?)\*\*/u', '<strong>$1</strong>', e($line)),
+            $tokens,
+        );
+
+        $html = '';
+        foreach (preg_split("/\n\s*\n/", $text) ?: [] as $block) {
+            $paragraph = [];
+            $items = [];
+            $flush = static function () use (&$html, &$paragraph, &$items): void {
+                if ($paragraph !== []) {
+                    $html .= '<p>'.implode('<br>', $paragraph).'</p>';
+                    $paragraph = [];
+                }
+                if ($items !== []) {
+                    $html .= '<ul>'.implode('', array_map(fn (string $item): string => '<li>'.$item.'</li>', $items)).'</ul>';
+                    $items = [];
+                }
+            };
+
+            foreach (explode("\n", $block) as $line) {
+                $line = trim($line);
+                if ($line === '') {
+                    continue;
+                }
+                if (str_starts_with($line, '- ')) {
+                    if ($paragraph !== []) {
+                        $flush();
+                    }
+                    $items[] = $inline(ltrim(substr($line, 2)));
+                } else {
+                    if ($items !== []) {
+                        $flush();
+                    }
+                    $paragraph[] = $inline($line);
+                }
+            }
+            $flush();
+        }
+
+        return new HtmlString($html);
+    }
+
     /** @return array<string, string> */
     public function overrides(string $page): array
     {
