@@ -206,8 +206,12 @@ class YouthHubController extends Controller
                 ->when($talent['keywords'] === [],
                     fn ($q) => $q->where(fn ($b) => $b->whereNotNull('talents')->where('talents', '!=', '[]')),
                     fn ($q) => $q->where(function ($b) use ($talent): void {
+                        // MySQL compares JSON columns case-sensitively, so "Singing" would
+                        // miss "sing". Compare lower-cased text on every database.
                         foreach ($talent['keywords'] as $word) {
-                            $b->orWhere('talents', 'like', '%'.$word.'%')->orWhere('skills', 'like', '%'.$word.'%');
+                            $like = '%'.mb_strtolower($word).'%';
+                            $b->orWhereRaw('LOWER(CAST(talents AS CHAR)) LIKE ?', [$like])
+                                ->orWhereRaw('LOWER(CAST(skills AS CHAR)) LIKE ?', [$like]);
                         }
                     }))
                 ->latest('updated_at')

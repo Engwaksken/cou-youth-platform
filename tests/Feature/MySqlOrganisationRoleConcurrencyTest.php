@@ -8,6 +8,7 @@ use App\Models\OrganisationRole;
 use App\Models\OrganisationUnit;
 use App\Models\User;
 use App\Models\UserOrganisationRole;
+use App\Support\ChurchOfUgandaDioceses;
 use Illuminate\Database\QueryException;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Schema;
@@ -28,6 +29,9 @@ class MySqlOrganisationRoleConcurrencyTest extends TestCase
 {
     /** @var array<string, mixed> */
     private array $temporaryConnections = [];
+
+    /** Whether setUp emptied the shared tables, which tearDown must then restore. */
+    private bool $tablesCleared = false;
 
     protected function setUp(): void
     {
@@ -72,6 +76,7 @@ class MySqlOrganisationRoleConcurrencyTest extends TestCase
         }
 
         $this->resetRoleTables();
+        $this->tablesCleared = true;
     }
 
     /** Rows are committed so other connections can see them; clear them so tests stay independent. */
@@ -99,6 +104,14 @@ class MySqlOrganisationRoleConcurrencyTest extends TestCase
 
     protected function tearDown(): void
     {
+        // These rows were committed, so later tests in the run would see them, and
+        // would miss the dioceses the migrations seed. Clear them and put the
+        // reference dioceses back.
+        if ($this->tablesCleared) {
+            $this->resetRoleTables();
+            ChurchOfUgandaDioceses::seed();
+        }
+
         foreach (array_keys($this->temporaryConnections) as $name) {
             DB::purge($name);
             config(['database.connections.'.$name => $this->temporaryConnections[$name]]);
