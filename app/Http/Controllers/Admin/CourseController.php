@@ -263,7 +263,7 @@ final class CourseController extends Controller
 
     private function validated(Request $request): array
     {
-        return $request->validate([
+        $data = $request->validate([
             'title' => 'required|string|max:190',
             'description' => 'nullable|string',
             'organisation_unit_id' => 'nullable|exists:organisation_units,id',
@@ -275,7 +275,17 @@ final class CourseController extends Controller
             'banner' => 'nullable|image|mimes:jpg,jpeg,png,webp|max:6144',
             'remove_image' => 'sometimes|boolean',
             'remove_banner' => 'sometimes|boolean',
+            'available_from' => 'nullable|date',
+            'available_until' => 'nullable|date|after:available_from',
+            'pass_mark' => 'nullable|integer|min:1|max:100',
+        ], [
+            'available_until.after' => 'The close date must be after the open date.',
+        ], [
+            'available_from' => 'opens on', 'available_until' => 'closes on', 'pass_mark' => 'pass mark',
         ]);
+        $data['pass_mark'] = (int) ($data['pass_mark'] ?? 70);
+
+        return $data;
     }
 
     private function storeVisualFiles(Request $request, array $data, ?Course $course = null): array

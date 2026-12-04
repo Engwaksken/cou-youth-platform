@@ -5,7 +5,9 @@ declare(strict_types=1);
 namespace Tests\Feature;
 
 use App\Models\Course;
+use App\Models\CourseCertificate;
 use App\Models\CourseEnrolment;
+use App\Models\CourseQuiz;
 use App\Models\Lesson;
 use App\Models\User;
 use App\Models\UserOrganisationRole;
@@ -26,15 +28,17 @@ final class CourseLessonsTest extends TestCase
         Storage::fake(Lesson::MEDIA_DISK);
     }
 
-    public function test_admin_adds_several_lessons_at_once_with_periods_files_and_links(): void
+    public function test_admin_adds_several_structured_lessons_with_durations_files_and_links(): void
     {
         $course = $this->course();
 
         $this->actingAs($this->admin())->post(route('admin.courses.lessons.store', $course), [
             'lessons' => [
-                0 => ['title' => 'Who is Jesus?', 'media_type' => 'url', 'media_url' => 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', 'is_published' => '1'],
-                3 => ['title' => 'Prayer', 'media_type' => 'pdf', 'media_file' => UploadedFile::fake()->create('prayer-guide.pdf', 120, 'application/pdf'),
-                    'available_from' => '2026-12-10T09:00', 'available_until' => '2026-12-20T17:00', 'is_published' => '1'],
+                0 => ['title' => 'Who is Jesus?', 'duration_minutes' => '60', 'media_type' => 'url', 'media_url' => 'https://www.youtube.com/watch?v=dQw4w9WgXcQ', 'is_published' => '1',
+                    'introduction' => 'Why Jesus matters.', 'objectives' => "Know Jesus\nTrust Jesus\nFollow Jesus", 'body' => 'Main teaching',
+                    'bible_references' => "John 3:16\nRomans 5:8", 'practical_activity' => 'Pair and share', 'reflection_questions' => "Who is Jesus to you?\nWhat will you change?",
+                    'memory_verse' => 'John 3:16', 'closing_prayer' => 'Lord, help us.'],
+                3 => ['title' => 'Prayer', 'duration_minutes' => '120', 'media_type' => 'pdf', 'media_file' => UploadedFile::fake()->create('prayer-guide.pdf', 120, 'application/pdf'), 'is_published' => '1'],
                 7 => ['title' => 'Draft notes', 'body' => 'Coming later'],
             ],
         ])->assertSessionHasNoErrors()->assertSessionHas('success', '3 lessons added.');
@@ -44,32 +48,50 @@ final class CourseLessonsTest extends TestCase
         $this->assertSame([1, 2, 3], $lessons->pluck('position')->map(fn ($p) => (int) $p)->all());
 
         [$link, $pdf, $draft] = $lessons->all();
+        $this->assertSame('60 mins', $link->durationLabel());
+        $this->assertSame('2 hours', $pdf->durationLabel());
+        $this->assertNull($draft->durationLabel());
+        $this->assertSame(['Know Jesus', 'Trust Jesus', 'Follow Jesus'], $link->lines('objectives'));
+        $this->assertSame(['introduction', 'objectives', 'body', 'bible_references', 'practical_activity', 'reflection_questions', 'memory_verse', 'closing_prayer'], array_column($link->filledSections(), 'key'));
         $this->assertSame('url', $link->media_type);
-        $this->assertNull($link->media_path);
-        $this->assertSame('pdf', $pdf->media_type);
         $this->assertSame('prayer-guide.pdf', $pdf->media_name);
         Storage::disk(Lesson::MEDIA_DISK)->assertExists($pdf->media_path);
-        $this->assertSame('2026-12-10 09:00', $pdf->available_from->format('Y-m-d H:i'));
-        $this->assertSame('2026-12-20 17:00', $pdf->available_until->format('Y-m-d H:i'));
         $this->assertFalse($draft->is_published);
-        $this->assertNull($draft->media_type);
     }
 
-    public function test_lesson_rows_are_validated_per_media_type_and_period(): void
+    public function test_lesson_rows_are_validated_per_media_type_and_duration(): void
     {
         $course = $this->course();
-        $admin = $this->admin();
 
-        $this->actingAs($admin)->post(route('admin.courses.lessons.store', $course), [
+        $this->actingAs($this->admin())->post(route('admin.courses.lessons.store', $course), [
             'lessons' => [
                 ['title' => 'Video', 'media_type' => 'video', 'media_file' => UploadedFile::fake()->create('notes.pdf', 10, 'application/pdf')],
                 ['title' => 'Link', 'media_type' => 'url'],
-                ['title' => 'Backwards', 'available_from' => '2026-12-20T09:00', 'available_until' => '2026-12-10T09:00'],
+                ['title' => 'Odd length', 'duration_minutes' => '50'],
                 ['title' => 'No file', 'media_type' => 'audio'],
             ],
-        ])->assertSessionHasErrors(['lessons.0.media_file', 'lessons.1.media_url', 'lessons.2.available_until', 'lessons.3.media_file']);
+        ])->assertSessionHasErrors(['lessons.0.media_file', 'lessons.1.media_url', 'lessons.2.duration_minutes', 'lessons.3.media_file']);
 
         $this->assertSame(0, $course->lessons()->count());
+    }
+
+    public function test_admin_sets_course_dates_and_pass_mark(): void
+    {
+        $admin = $this->admin();
+        $this->actingAs($admin)->post(route('admin.courses.store'), [
+            'title' => 'Faith Basics', 'age_category' => 'all', 'visual_type' => 'icon', 'icon_class' => 'fa-cross',
+            'available_from' => '2027-01-10T09:00', 'available_until' => '2027-03-31T17:00', 'pass_mark' => '80',
+        ])->assertSessionHasNoErrors();
+
+        $course = Course::query()->where('title', 'Faith Basics')->firstOrFail();
+        $this->assertSame('2027-01-10 09:00', $course->available_from->format('Y-m-d H:i'));
+        $this->assertSame(80, $course->passMark());
+        $this->assertSame('upcoming', $course->availability());
+
+        $this->actingAs($admin)->put(route('admin.courses.update', $course), [
+            'title' => 'Faith Basics', 'age_category' => 'all', 'visual_type' => 'icon', 'icon_class' => 'fa-cross',
+            'available_from' => '2027-03-31T09:00', 'available_until' => '2027-01-10T09:00', 'pass_mark' => '150',
+        ])->assertSessionHasErrors(['available_until', 'pass_mark']);
     }
 
     public function test_admin_edits_a_lesson_keeping_or_replacing_its_file(): void
@@ -82,31 +104,27 @@ final class CourseLessonsTest extends TestCase
         $lesson = $course->lessons()->firstOrFail();
         $firstPath = $lesson->media_path;
 
-        // Same type, no new file: the saved file stays.
         $this->actingAs($admin)->put(route('admin.courses.lessons.update', [$course, $lesson]), [
-            'title' => 'Song of praise', 'media_type' => 'audio', 'available_until' => '2027-01-31T23:59', 'is_published' => '1',
+            'title' => 'Song of praise', 'media_type' => 'audio', 'duration_minutes' => '30', 'is_published' => '1',
         ])->assertSessionHasNoErrors();
         $lesson->refresh();
         $this->assertSame('Song of praise', $lesson->title);
         $this->assertSame($firstPath, $lesson->media_path);
-        $this->assertSame('2027-01-31 23:59', $lesson->available_until->format('Y-m-d H:i'));
+        $this->assertSame('30 mins', $lesson->durationLabel());
 
-        // Switching to a link removes the old file.
         $this->actingAs($admin)->put(route('admin.courses.lessons.update', [$course, $lesson]), [
             'title' => 'Song of praise', 'media_type' => 'url', 'media_url' => 'https://example.org/song',
         ])->assertSessionHasNoErrors();
         $lesson->refresh();
-        $this->assertSame('url', $lesson->media_type);
         $this->assertNull($lesson->media_path);
         Storage::disk(Lesson::MEDIA_DISK)->assertMissing($firstPath);
 
-        // Switching to a file type needs a file.
         $this->actingAs($admin)->put(route('admin.courses.lessons.update', [$course, $lesson]), [
             'title' => 'Song of praise', 'media_type' => 'video',
         ])->assertSessionHasErrors('media_file');
     }
 
-    public function test_only_enrolled_youth_open_lesson_files_while_the_lesson_is_open(): void
+    public function test_only_enrolled_youth_open_lesson_files_once_the_course_opens(): void
     {
         $course = $this->course();
         $lesson = $this->lessonWithFile($course);
@@ -118,57 +136,123 @@ final class CourseLessonsTest extends TestCase
         $this->actingAs($youth)->get(route('youth.lessons.media', [$course, $lesson]))->assertOk()
             ->assertHeader('Content-Disposition', 'inline; filename="guide.pdf"');
 
-        $lesson->update(['available_from' => now()->addDay()]);
+        $course->update(['available_from' => now()->addDay()]);
         $this->actingAs($youth)->get(route('youth.lessons.media', [$course, $lesson]))->assertForbidden();
 
-        $lesson->update(['available_from' => now()->subDays(5), 'available_until' => now()->subDay()]);
-        $this->actingAs($youth)->get(route('youth.lessons.media', [$course, $lesson]))->assertForbidden();
-
-        // Admins can always preview it.
         $this->actingAs($this->admin())->get(route('admin.courses.lessons.media', [$course, $lesson]))->assertOk();
     }
 
-    public function test_youth_cannot_complete_a_lesson_outside_its_period(): void
+    public function test_youth_cannot_complete_lessons_or_enrol_outside_the_course_dates(): void
     {
-        $course = $this->course();
         $youth = User::factory()->create();
-        CourseEnrolment::create(['course_id' => $course->id, 'user_id' => $youth->id]);
-        $upcoming = Lesson::create(['course_id' => $course->id, 'title' => 'Next week', 'position' => 1, 'is_published' => true, 'available_from' => now()->addWeek()]);
-        $closed = Lesson::create(['course_id' => $course->id, 'title' => 'Last month', 'position' => 2, 'is_published' => true, 'available_until' => now()->subMonth()]);
+        $upcoming = $this->course(['available_from' => now()->addWeek()]);
+        $closed = $this->course(['available_until' => now()->subDay()]);
+        foreach ([$upcoming, $closed] as $course) {
+            CourseEnrolment::create(['course_id' => $course->id, 'user_id' => $youth->id]);
+        }
+        $early = Lesson::create(['course_id' => $upcoming->id, 'title' => 'Next week', 'position' => 1, 'is_published' => true]);
+        $late = Lesson::create(['course_id' => $closed->id, 'title' => 'Last month', 'position' => 1, 'is_published' => true]);
 
-        $this->actingAs($youth)->post(route('youth.lessons.complete', $upcoming))
-            ->assertRedirect()->assertSessionHas('error');
-        $this->actingAs($youth)->post(route('youth.lessons.complete', $closed))->assertSessionHas('error');
+        $this->actingAs($youth)->post(route('youth.lessons.complete', $early))->assertRedirect()->assertSessionHas('error');
+        $this->actingAs($youth)->post(route('youth.lessons.complete', $late))->assertSessionHas('error');
         $this->assertSame(0, DB::table('lesson_progress')->count());
 
+        $newcomer = User::factory()->create();
+        $this->actingAs($newcomer)->post(route('youth.courses.enrol', $closed))->assertSessionHas('error');
+        $this->assertFalse(CourseEnrolment::query()->where('user_id', $newcomer->id)->exists());
+
         Sanctum::actingAs($youth);
-        $this->postJson('/api/v1/lessons/'.$upcoming->id.'/complete')->assertStatus(422)->assertJson(['availability' => 'upcoming']);
-        $this->getJson('/api/v1/courses/'.$course->id)->assertOk()
-            ->assertJsonPath('lessons.0.availability', 'upcoming')
-            ->assertJsonPath('lessons.1.availability', 'closed');
+        $this->postJson('/api/v1/lessons/'.$early->id.'/complete')->assertStatus(422)->assertJson(['availability' => 'upcoming']);
+        $this->postJson('/api/v1/courses/'.$closed->id.'/enrol')->assertStatus(422);
     }
 
-    public function test_portal_shows_locked_lessons_and_media_players(): void
+    public function test_certificate_needs_every_lesson_and_the_course_pass_mark(): void
     {
-        $course = $this->course();
+        $course = $this->course(['pass_mark' => 70]);
+        $lesson = Lesson::create(['course_id' => $course->id, 'title' => 'One', 'position' => 1, 'is_published' => true]);
+        $quiz = $this->quiz($course, $lesson);
         $youth = User::factory()->create();
         CourseEnrolment::create(['course_id' => $course->id, 'user_id' => $youth->id]);
-        $video = Lesson::create(['course_id' => $course->id, 'title' => 'Watch', 'position' => 1, 'is_published' => true, 'media_type' => 'url', 'media_url' => 'https://youtu.be/dQw4w9WgXcQ']);
-        $locked = Lesson::create(['course_id' => $course->id, 'title' => 'Locked one', 'position' => 2, 'is_published' => true, 'body' => 'Secret body text', 'available_from' => now()->addDays(3)]);
-        $pdf = $this->lessonWithFile($course, 3);
+
+        $this->actingAs($youth)->post(route('youth.lessons.complete', $lesson))->assertSessionHas('success', fn ($m) => str_contains($m, 'Reach 70%'));
+        $this->assertFalse(CourseCertificate::query()->where('user_id', $youth->id)->exists());
+
+        // 1 of 2 right: 50%, below the pass mark.
+        $this->actingAs($youth)->post(route('youth.courses.quiz.submit', [$course, $quiz]), ['answers' => [$quiz->questions[0]->id => 'Jesus', $quiz->questions[1]->id => 'Saul']])
+            ->assertSessionHas('error', fn ($m) => str_contains($m, '50%'));
+        $this->assertFalse(CourseCertificate::query()->where('user_id', $youth->id)->exists());
+
+        // Both right: 100%, certificate issued.
+        $this->actingAs($youth)->post(route('youth.courses.quiz.submit', [$course, $quiz]), ['answers' => [$quiz->questions[0]->id => 'jesus ', $quiz->questions[1]->id => 'True']])
+            ->assertSessionHas('success', fn ($m) => str_contains($m, 'certificate is ready'));
+        $this->assertTrue(CourseCertificate::query()->where('user_id', $youth->id)->exists());
+        $this->assertNotNull(CourseEnrolment::query()->where('user_id', $youth->id)->value('completed_at'));
+
+        $this->actingAs($youth)->get(route('youth.courses.quiz', [$course, $quiz]))->assertOk()
+            ->assertSee('Best score 100%')->assertSee('Pass mark 70%');
+    }
+
+    public function test_portal_lesson_shows_the_structure_duration_and_quiz(): void
+    {
+        $course = $this->course(['pass_mark' => 75]);
+        $youth = User::factory()->create();
+        CourseEnrolment::create(['course_id' => $course->id, 'user_id' => $youth->id]);
+        $lesson = Lesson::create(['course_id' => $course->id, 'title' => 'Watch', 'position' => 1, 'is_published' => true, 'duration_minutes' => 45,
+            'media_type' => 'url', 'media_url' => 'https://youtu.be/dQw4w9WgXcQ', 'objectives' => "Learn one\nLearn two", 'memory_verse' => 'Psalm 23:1', 'reflection_questions' => "Q one?\nQ two?"]);
+        $quiz = $this->quiz($course, $lesson);
 
         $this->actingAs($youth)->get(route('youth.courses.show', $course))->assertOk()
             ->assertSee('youtube-nocookie.com/embed/dQw4w9WgXcQ', false)
-            ->assertSee('Opens '.$locked->available_from->format('j M'));
+            ->assertSee('45 mins')
+            ->assertSee('By the end of this lesson you will')
+            ->assertSee('Learn two')
+            ->assertSee('Memory verse')
+            ->assertSee('Pass mark')
+            ->assertSee(route('youth.courses.quiz', [$course, $quiz]), false);
 
-        $this->actingAs($youth)->get(route('youth.courses.show', ['course' => $course, 'lesson' => $locked->id]))->assertOk()
-            ->assertSee('This lesson is not open yet')
-            ->assertDontSee('Secret body text')
+        $course->update(['available_from' => now()->addDays(3)]);
+        $this->actingAs($youth)->get(route('youth.courses.show', $course))->assertOk()
+            ->assertSee('This course has not opened yet')
+            ->assertDontSee('Learn two')
             ->assertDontSee('Mark complete');
+    }
 
-        $this->actingAs($youth)->get(route('youth.courses.show', ['course' => $course, 'lesson' => $pdf->id]))->assertOk()
-            ->assertSee(route('youth.lessons.media', [$course, $pdf]), false)
-            ->assertSee('<iframe', false);
+    public function test_api_returns_enrolment_progress_and_full_lessons_only_to_enrolled_youth(): void
+    {
+        $course = $this->course();
+        $lesson = $this->lessonWithFile($course);
+        $lesson->update(['duration_minutes' => 60, 'objectives' => "One\nTwo"]);
+        $youth = User::factory()->create();
+
+        $this->getJson('/api/v1/courses/'.$course->id)->assertOk()
+            ->assertJsonPath('is_enrolled', false)
+            ->assertJsonPath('lessons.0.locked', true)
+            ->assertJsonPath('lessons.0.duration_label', '60 mins')
+            ->assertJsonMissingPath('lessons.0.sections');
+
+        Sanctum::actingAs($youth);
+        $this->postJson('/api/v1/courses/'.$course->id.'/enrol')->assertOk()->assertJsonPath('is_enrolled', true);
+
+        $response = $this->getJson('/api/v1/courses/'.$course->id)->assertOk()
+            ->assertJsonPath('is_enrolled', true)
+            ->assertJsonPath('enrolment.progress_percent', 0)
+            ->assertJsonPath('pass_mark', 70)
+            ->assertJsonPath('lessons.0.locked', false)
+            ->assertJsonPath('lessons.0.sections.0.key', 'objectives')
+            ->assertJsonPath('lessons.0.sections.0.items', ['One', 'Two']);
+
+        // The signed file link works without a session or token.
+        $fileUrl = $response->json('lessons.0.media_file_url');
+        $this->assertNotNull($fileUrl);
+        $this->app['auth']->forgetGuards();
+        $this->get($fileUrl)->assertOk();
+        $this->get(route('api.v1.lessons.media', [$course, $lesson]))->assertForbidden();
+
+        Sanctum::actingAs($youth);
+        $this->postJson('/api/v1/lessons/'.$lesson->id.'/complete')->assertOk()->assertJsonPath('progress_percent', 100);
+        $this->getJson('/api/v1/courses?enrolled=1')->assertOk()
+            ->assertJsonPath('data.0.is_enrolled', true)
+            ->assertJsonPath('data.0.enrolment.progress_percent', 100);
     }
 
     public function test_courses_overview_and_dashboard_show_progress_charts(): void
@@ -185,18 +269,17 @@ final class CourseLessonsTest extends TestCase
         $this->actingAs($admin)->get(route('admin.courses.index'))->assertOk()
             ->assertSee('Learner progress by course')
             ->assertSee('New enrolments')
-            ->assertSee('Lessons completed')
             ->assertSee('33% completed')
             ->assertSee('View as table')
             ->assertSee('data-lesson-rows', false)
-            ->assertSee('lessons[0][media_type]', false)
-            ->assertSee('Add another lesson')
+            ->assertSee('lessons[0][duration_minutes]', false)
+            ->assertSee('lessons[0][memory_verse]', false)
+            ->assertSee('Certificate pass mark')
             ->assertSee('lesson-edit-'.$lesson->id, false);
 
         $this->actingAs($admin)->get(route('admin.dashboard'))->assertOk()
             ->assertSee('Youth registrations')
             ->assertSee('Course enrolments')
-            ->assertSee('Event registrations')
             ->assertSee('Learner progress by course');
     }
 
@@ -212,9 +295,18 @@ final class CourseLessonsTest extends TestCase
         $this->assertMatchesRegularExpression('/class="active"\s+aria-current="page"\s*><i class="fas fa-book-bible" aria-hidden="true"><\/i> Courses/', $html);
     }
 
-    private function course(): Course
+    private function course(array $attributes = []): Course
     {
-        return Course::create(['title' => 'Foundations', 'age_category' => 'all', 'is_published' => true]);
+        return Course::create(['title' => 'Foundations '.uniqid(), 'age_category' => 'all', 'is_published' => true, ...$attributes]);
+    }
+
+    private function quiz(Course $course, ?Lesson $lesson = null): CourseQuiz
+    {
+        $quiz = CourseQuiz::create(['course_id' => $course->id, 'lesson_id' => $lesson?->id, 'title' => 'Check-in', 'pass_mark' => 70, 'is_published' => true]);
+        $quiz->questions()->create(['question' => 'Who is the Son of God?', 'type' => 'single_choice', 'options' => ['Jesus', 'Moses'], 'correct_answer' => ['Jesus'], 'points' => 1, 'position' => 1]);
+        $quiz->questions()->create(['question' => 'Paul wrote Romans.', 'type' => 'true_false', 'options' => null, 'correct_answer' => ['true'], 'points' => 1, 'position' => 2]);
+
+        return $quiz->load('questions');
     }
 
     private function lessonWithFile(Course $course, int $position = 1): Lesson

@@ -12,7 +12,7 @@
 @foreach($course->lessons as $index=>$lesson)
 <div class="lesson-row">
 <span class="lesson-number">{{ $index+1 }}</span>
-<div class="lesson-body"><strong>{{ $lesson->title ?? 'Lesson '.($index+1) }}</strong></div>
+<div class="lesson-body"><strong>{{ $lesson->title ?? 'Lesson '.($index+1) }}</strong>@if($lesson->durationLabel())<small class="muted"> · {{ $lesson->durationLabel() }}</small>@endif</div>
 <span class="lesson-lock" title="Enrol to open this lesson"><i class="fas fa-lock" aria-hidden="true"></i></span>
 </div>
 @endforeach
@@ -21,11 +21,17 @@
 </section>
 </article>
 <aside class="course-sidebar"><div class="card course-action"><span class="action-icon" aria-hidden="true"><i class="{{ $course->iconClasses() }}"></i></span><h2>Start learning</h2>
+<ul class="course-facts">@if($course->periodLabel())<li><i class="fas fa-calendar-days" aria-hidden="true"></i> {{ $course->periodLabel() }}</li>@endif<li><i class="fas fa-award" aria-hidden="true"></i> Certificate at {{ $course->passMark() }}% or more</li></ul>
+@if($course->availability() === 'closed')
+<p class="muted">Enrolment for this course has closed.</p><button class="btn btn-wide" type="button" disabled>Enrolment closed</button>
+@else
 @auth
 <p class="muted">Enrol to open the lessons in your youth portal and track your progress there.</p><form method="POST" action="{{ route('youth.courses.enrol',$course) }}">@csrf<button class="btn btn-primary btn-wide" type="submit">Enrol in course</button></form>
 @else
 <p class="muted">Sign in and enrol to open the lessons and save your progress in your youth portal.</p><a class="btn btn-primary btn-wide" href="{{ route('login') }}">Youth Login</a><a class="btn btn-wide" href="{{ route('register') }}">Create Account</a>
 @endauth
+@endif
+<style>.course-facts{list-style:none;margin:0 0 12px;padding:0;display:grid;gap:6px;font-size:.88rem}.course-facts li{display:flex;gap:8px;align-items:center}.course-facts i{color:var(--primary)}</style>
 </div></aside>
 </section>
 @if($relatedCourses->isNotEmpty())<section class="related-section"><h2>More discipleship courses</h2><div class="grid">@foreach($relatedCourses as $related)<a class="card related-card" href="{{ route('public.courses.show',$related) }}"><span class="related-icon" aria-hidden="true"><i class="{{ $related->iconClasses() }}"></i></span><h3>{{ $related->title }}</h3><p class="muted">{{ \Illuminate\Support\Str::limit($related->description ?: 'Discipleship course',120) }}</p><span class="detail-link">View course <i class="fas fa-arrow-right"></i></span></a>@endforeach</div></section>@endif

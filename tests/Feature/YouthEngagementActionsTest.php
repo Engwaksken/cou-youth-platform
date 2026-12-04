@@ -86,7 +86,7 @@ final class YouthEngagementActionsTest extends TestCase
             ->assertOk()->assertSee('Full lesson text here.')->assertSee('Mark complete')->assertSee('0%');
 
         $this->actingAs($user)->post(route('youth.lessons.complete', $lesson))
-            ->assertRedirect(route('youth.courses.show', $course));
+            ->assertRedirect(route('youth.courses.show', ['course' => $course, 'lesson' => $lesson->id]));
         $this->actingAs($user)->get(route('youth.courses.show', $course))
             ->assertOk()->assertSee('100%')->assertSee('View certificate');
     }

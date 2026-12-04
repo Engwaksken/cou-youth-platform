@@ -26,12 +26,16 @@ final class LessonMedia
             $fileRules = [$fileRequired ? 'required' : 'nullable', 'file', 'mimes:'.$type['mimes'], 'max:'.$type['max_kb']];
         }
 
+        $sections = [];
+        foreach (array_keys(Lesson::SECTIONS) as $field) {
+            $sections[$key($field)] = ['nullable', 'string', 'max:20000'];
+        }
+
         return [
             $key('title') => ['required', 'string', 'max:190'],
-            $key('body') => ['nullable', 'string'],
+            ...$sections,
             $key('position') => ['nullable', 'integer', 'min:1'],
-            $key('available_from') => ['nullable', 'date'],
-            $key('available_until') => ['nullable', 'date', 'after:'.$key('available_from')],
+            $key('duration_minutes') => ['nullable', 'integer', 'in:'.implode(',', Lesson::DURATIONS)],
             $key('media_type') => ['nullable', 'in:'.implode(',', array_keys(Lesson::MEDIA_TYPES))],
             $key('media_url') => [$mediaType === 'url' ? 'required' : 'nullable', 'url:http,https', 'max:2048'],
             $key('media_file') => $fileRules,
@@ -42,7 +46,10 @@ final class LessonMedia
     /** Friendly field names, e.g. "lesson 2 title", for error messages. */
     public function attributeNames(string $prefix, string $label): array
     {
-        $names = ['title' => 'title', 'body' => 'content', 'position' => 'position', 'available_from' => 'open date', 'available_until' => 'close date', 'media_type' => 'media type', 'media_url' => 'link', 'media_file' => 'file'];
+        $names = ['title' => 'title', 'position' => 'position', 'duration_minutes' => 'duration', 'media_type' => 'media type', 'media_url' => 'link', 'media_file' => 'file'];
+        foreach (Lesson::SECTIONS as $field => [$heading]) {
+            $names[$field] = mb_strtolower($heading);
+        }
 
         return collect($names)->mapWithKeys(fn ($name, $field) => [($prefix === '' ? $field : $prefix.'.'.$field) => trim($label.' '.$name)])->all();
     }
@@ -50,8 +57,6 @@ final class LessonMedia
     public function messages(): array
     {
         return [
-            'available_until.after' => 'The close date must be after the open date.',
-            'lessons.*.available_until.after' => 'The close date must be after the open date.',
             'lessons.*.media_file.required' => 'Choose a file to upload for this media type.',
             'media_file.required' => 'Choose a file to upload for this media type.',
             'lessons.*.media_url.required' => 'Enter the link for this lesson.',
@@ -71,9 +76,8 @@ final class LessonMedia
 
         $attributes = [
             'title' => $row['title'],
-            'body' => $row['body'] ?? null,
-            'available_from' => $row['available_from'] ?? null,
-            'available_until' => $row['available_until'] ?? null,
+            ...collect(array_keys(Lesson::SECTIONS))->mapWithKeys(fn ($field) => [$field => $row[$field] ?? null])->all(),
+            'duration_minutes' => $row['duration_minutes'] ?? null,
             'media_type' => $type,
             'media_url' => $type === 'url' ? ($row['media_url'] ?? null) : null,
             'is_published' => filter_var($row['is_published'] ?? false, FILTER_VALIDATE_BOOL),

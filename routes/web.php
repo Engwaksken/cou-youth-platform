@@ -128,6 +128,8 @@ Route::middleware(['auth', 'phone.verified'])->group(function (): void {
     Route::get('/my-learning', [YouthPortalController::class, 'learning'])->name('youth.learning');
     Route::get('/my-learning/{course}', [YouthPortalController::class, 'course'])->name('youth.courses.show');
     Route::get('/my-learning/{course}/lessons/{lesson}/media', [YouthPortalController::class, 'lessonMedia'])->name('youth.lessons.media');
+    Route::get('/my-learning/{course}/quizzes/{quiz}', [YouthPortalController::class, 'quiz'])->name('youth.courses.quiz');
+    Route::post('/my-learning/{course}/quizzes/{quiz}', [YouthPortalController::class, 'submitQuiz'])->middleware('throttle:20,1')->name('youth.courses.quiz.submit');
     Route::get('/my-progress', [YouthPortalController::class, 'progress'])->name('youth.progress');
     Route::get('/media-services', [YouthPortalController::class, 'media'])->name('youth.media');
     Route::get('/annual-theme', [YouthPortalController::class, 'annualTheme'])->name('youth.annual-theme');

@@ -11,7 +11,7 @@ use App\Models\Event;
 use App\Models\EventRegistration;
 use App\Models\Lesson;
 use App\Models\NotificationPreference;
-use App\Services\Certificates\CertificateService;
+use App\Services\Courses\CourseProgress;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -24,6 +24,10 @@ final class YouthEngagementController extends Controller
     {
         abort_unless($course->is_published, 404);
 
+        if ($course->availability() === 'closed') {
+            return back()->with('error', $course->lockedMessage());
+        }
+
         CourseEnrolment::firstOrCreate([
             'course_id' => $course->id,
             'user_id' => $request->user()->id,
@@ -34,66 +38,32 @@ final class YouthEngagementController extends Controller
             ->with('success', 'You are now enrolled in '.$course->title.'.');
     }
 
-    public function completeLesson(Request $request, Lesson $lesson, CertificateService $certificates): RedirectResponse
+    public function completeLesson(Request $request, Lesson $lesson, CourseProgress $progress): RedirectResponse
     {
         abort_unless($lesson->is_published, 404);
 
         $course = $lesson->course;
         abort_unless($course && $course->is_published, 404);
 
-        if (! $lesson->isOpen()) {
-            return redirect()->route('youth.courses.show', ['course' => $course, 'lesson' => $lesson->id])
-                ->with('error', $lesson->availability() === 'upcoming'
-                    ? 'This lesson opens on '.$lesson->available_from->format('j M Y, g:i a').'.'
-                    : 'This lesson closed on '.$lesson->available_until->format('j M Y, g:i a').'.');
+        $back = redirect()->route('youth.courses.show', ['course' => $course, 'lesson' => $lesson->id]);
+        if (! $course->isOpen()) {
+            return $back->with('error', $course->lockedMessage());
         }
 
-        CourseEnrolment::firstOrCreate([
-            'course_id' => $course->id,
-            'user_id' => $request->user()->id,
-        ]);
+        CourseEnrolment::firstOrCreate(['course_id' => $course->id, 'user_id' => $request->user()->id]);
+        $summary = $progress->markLessonComplete($lesson, $request->user());
 
-        DB::table('lesson_progress')->updateOrInsert(
-            [
-                'lesson_id' => $lesson->id,
-                'user_id' => $request->user()->id,
-            ],
-            [
-                'completed_at' => now(),
-                'created_at' => now(),
-                'updated_at' => now(),
-            ],
-        );
+        $message = match (true) {
+            $summary['completed'] => 'Course completed. Your certificate is ready.',
+            $summary['lessons_done'] >= $summary['lessons_total'] && ! $summary['passed'] => 'All lessons done. Reach '.$summary['pass_mark'].'% in the quizzes to get your certificate.',
+            default => 'Lesson completed. Course progress is now '.$summary['progress_percent'].'%.',
+        };
 
-        $publishedLessonIds = $course->lessons()
-            ->where('is_published', true)
-            ->pluck('id');
+        // Go on to the next lesson the youth has not finished.
+        $next = $course->lessons()->where('is_published', true)->where('position', '>', $lesson->position)->first();
 
-        $total = max(1, $publishedLessonIds->count());
-        $completed = DB::table('lesson_progress')
-            ->where('user_id', $request->user()->id)
-            ->whereIn('lesson_id', $publishedLessonIds)
-            ->whereNotNull('completed_at')
-            ->count();
-
-        $progress = (int) round(($completed / $total) * 100);
-
-        CourseEnrolment::query()
-            ->where('course_id', $course->id)
-            ->where('user_id', $request->user()->id)
-            ->update([
-                'progress_percent' => $progress,
-                'completed_at' => $progress === 100 ? now() : null,
-                'updated_at' => now(),
-            ]);
-
-        if ($progress === 100) {
-            $certificates->issue($course, $request->user());
-        }
-
-        return redirect()->route('youth.courses.show', $course)->with('success', $progress === 100
-            ? 'Course completed. Your certificate is ready.'
-            : 'Lesson completed. Course progress is now '.$progress.'%.');
+        return redirect()->route('youth.courses.show', array_filter(['course' => $course, 'lesson' => $next?->id ?? $lesson->id]))
+            ->with('success', $message);
     }
 
     public function events(Request $request): View

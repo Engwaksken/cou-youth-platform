@@ -6,7 +6,7 @@ namespace App\Models;
 
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
-use Illuminate\Support\Carbon;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 class Lesson extends Model
 {
@@ -26,8 +26,7 @@ class Lesson extends Model
 
     protected $casts = [
         'is_published' => 'boolean',
-        'available_from' => 'datetime',
-        'available_until' => 'datetime',
+        'duration_minutes' => 'integer',
     ];
 
     public function course(): BelongsTo
@@ -45,31 +44,62 @@ class Lesson extends Model
         return $this->hasFile() || ($this->media_url && (! $this->media_type || $this->media_type === 'url'));
     }
 
-    /** upcoming, open or closed for the given moment. */
-    public function availability(?Carbon $at = null): string
-    {
-        $at ??= now();
-        if ($this->available_from && $at->lt($this->available_from)) return 'upcoming';
-        if ($this->available_until && $at->gt($this->available_until)) return 'closed';
+    /** Lesson length choices, in minutes. */
+    public const DURATIONS = [15, 30, 45, 60, 90, 120, 180];
 
-        return 'open';
+    /**
+     * The recommended lesson structure, in reading order: field => [heading, admin hint, list?].
+     * List fields hold one item per line.
+     */
+    public const SECTIONS = [
+        'introduction' => ['Introduction', '100–150 words that set the scene.', false],
+        'objectives' => ['Learning objectives', '3–5 objectives, one per line.', true],
+        'body' => ['Lesson', 'Main teaching, 500–1,000 words.', false],
+        'bible_references' => ['Bible references', '2–5 passages, one per line, e.g. John 3:16-18.', true],
+        'practical_activity' => ['Practical activity', 'An individual or group exercise.', false],
+        'reflection_questions' => ['Reflection questions', '3–5 questions, one per line.', true],
+        'memory_verse' => ['Memory verse', 'One Bible verse, with its reference.', false],
+        'closing_prayer' => ['Closing prayer', 'A short prayer on the lesson topic.', false],
+    ];
+
+    public static function durationLabelFor(?int $minutes): ?string
+    {
+        if (! $minutes) return null;
+        if ($minutes < 120) return $minutes.' mins';
+        $hours = $minutes / 60;
+
+        return (floor($hours) == $hours ? (int) $hours : rtrim(rtrim(number_format($hours, 1), '0'), '.')).' hours';
     }
 
-    public function isOpen(?Carbon $at = null): bool
+    public function durationLabel(): ?string
     {
-        return $this->availability($at) === 'open';
+        return self::durationLabelFor($this->duration_minutes ? (int) $this->duration_minutes : null);
     }
 
-    public function periodLabel(): ?string
+    /** @return list<string> the non-empty lines of a list section */
+    public function lines(string $field): array
     {
-        $format = fn (Carbon $date) => $date->format('j M Y, g:i a');
+        return array_values(array_filter(array_map(
+            fn ($line) => trim(preg_replace('/^\s*(?:[-*•]|\d+[.)])\s*/u', '', $line)),
+            preg_split('/\R/u', (string) $this->{$field}) ?: []
+        ), fn ($line) => $line !== ''));
+    }
 
-        return match (true) {
-            $this->available_from && $this->available_until => $format($this->available_from).' – '.$format($this->available_until),
-            (bool) $this->available_from => 'Opens '.$format($this->available_from),
-            (bool) $this->available_until => 'Open until '.$format($this->available_until),
-            default => null,
-        };
+    /** The structured sections that have content, for the youth lesson view and the API. */
+    public function filledSections(): array
+    {
+        $sections = [];
+        foreach (self::SECTIONS as $field => [$heading, , $isList]) {
+            if (trim((string) $this->{$field}) === '') continue;
+            $sections[] = ['key' => $field, 'heading' => $heading, 'type' => $isList ? 'list' : 'text', 'items' => $isList ? $this->lines($field) : null, 'text' => $isList ? null : trim((string) $this->{$field})];
+        }
+
+        return $sections;
+    }
+
+    public function quiz(): HasOne
+    {
+        return $this->hasOne(CourseQuiz::class)->where('is_published', true)->orderByDesc('id');
     }
 
     /** A YouTube or Vimeo link as an embeddable player address, else null. */

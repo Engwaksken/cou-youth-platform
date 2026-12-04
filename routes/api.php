@@ -73,6 +73,7 @@ Route::prefix('v1')->group(function (): void {
     Route::get('/payment-gateways', [DonationController::class, 'gateways']);
     Route::get('/courses', [CourseController::class, 'index']);
     Route::get('/courses/{course}', [CourseController::class, 'show']);
+    Route::get('/courses/{course}/lessons/{lesson}/media', [CourseController::class, 'media'])->middleware('throttle:120,1')->name('api.v1.lessons.media');
     Route::get('/media', [MediaController::class, 'index']);
     Route::get('/church-locator', [ChurchLocatorController::class, 'index']);
 

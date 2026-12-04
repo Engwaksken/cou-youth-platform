@@ -16,13 +16,15 @@ class QuizController extends Controller
     {
         return view('admin.quizzes.index', [
             'course' => $course,
-            'quizzes' => $course->hasMany(CourseQuiz::class)->with('questions')->get(),
+            'quizzes' => $course->hasMany(CourseQuiz::class)->with('questions', 'lesson')->get(),
+            'lessons' => $course->lessons()->get(['id', 'title', 'position']),
         ]);
     }
 
     public function store(Request $request, Course $course)
     {
         $data = $this->quizData($request);
+        abort_if(! empty($data['lesson_id']) && ! $course->lessons()->whereKey($data['lesson_id'])->exists(), 422, 'That lesson is not in this course.');
         $course->hasMany(CourseQuiz::class)->create([...$data, 'is_published' => $request->boolean('is_published')]);
         return back()->with('success', 'Quiz created.');
     }
@@ -30,6 +32,7 @@ class QuizController extends Controller
     public function update(Request $request, CourseQuiz $quiz)
     {
         $data = $this->quizData($request);
+        abort_if(! empty($data['lesson_id']) && ! $quiz->course->lessons()->whereKey($data['lesson_id'])->exists(), 422, 'That lesson is not in this course.');
         $quiz->update([...$data, 'is_published' => $request->boolean('is_published')]);
         return back()->with('success', 'Quiz updated.');
     }
@@ -76,6 +79,7 @@ class QuizController extends Controller
             'title' => 'required|string|max:190',
             'pass_mark' => 'required|integer|min:1|max:100',
             'max_attempts' => 'nullable|integer|min:1|max:20',
+            'lesson_id' => 'nullable|integer|exists:lessons,id',
             'is_published' => 'sometimes|boolean',
         ]);
     }

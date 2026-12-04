@@ -399,6 +399,8 @@ final class YouthPortalController extends Controller
         $availableCourses = Course::query()
             ->where('is_published', true)
             ->when($profile?->age_category, fn ($query, $age) => $query->whereIn('age_category', [$age, 'all']))
+            // Courses already enrolled in show above, not as suggestions.
+            ->whereNotIn('id', CourseEnrolment::query()->where('user_id', $request->user()->id)->select('course_id'))
             ->latest()
             ->limit(8)
             ->get();
@@ -433,11 +435,18 @@ final class YouthPortalController extends Controller
         // Open the first unfinished lesson unless the youth picked one.
         $selectedId = (int) $request->query('lesson', 0);
         $current = $lessons->firstWhere('id', $selectedId)
-            ?? $lessons->first(fn ($lesson) => $lesson->isOpen() && ! in_array((int) $lesson->id, $completedLessonIds, true))
             ?? $lessons->first(fn ($lesson) => ! in_array((int) $lesson->id, $completedLessonIds, true))
             ?? $lessons->first();
+        $current?->load('quiz');
 
-        return view('youth.course', compact('course', 'enrolment', 'lessons', 'completedLessonIds', 'current'));
+        $summary = app(\App\Services\Courses\CourseProgress::class)->summary($course, $request->user());
+        $finalQuizzes = $course->quizzes()->where('is_published', true)->whereNull('lesson_id')->whereHas('questions')->get();
+        $bestScores = \App\Models\QuizAttempt::query()->where('user_id', $request->user()->id)
+            ->whereIn('course_quiz_id', $course->quizzes()->select('id'))
+            ->selectRaw('course_quiz_id, MAX(percentage) as best')->groupBy('course_quiz_id')
+            ->pluck('best', 'course_quiz_id')->map(fn ($v) => (int) $v)->all();
+
+        return view('youth.course', compact('course', 'enrolment', 'lessons', 'completedLessonIds', 'current', 'summary', 'finalQuizzes', 'bestScores'));
     }
 
     /** A lesson's uploaded file, for enrolled youth while the lesson is open. */
@@ -445,9 +454,55 @@ final class YouthPortalController extends Controller
     {
         abort_unless($course->is_published && $lesson->is_published && $lesson->course_id === $course->id, 404);
         abort_unless(CourseEnrolment::query()->where('course_id', $course->id)->where('user_id', $request->user()->id)->exists(), 403);
-        abort_unless($lesson->isOpen(), 403, $lesson->availability() === 'upcoming' ? 'This lesson is not open yet.' : 'This lesson has closed.');
+        abort_if($course->availability() === 'upcoming', 403, $course->lockedMessage() ?? '');
 
         return $media->respond($lesson);
+    }
+
+    public function quiz(Request $request, Course $course, \App\Models\CourseQuiz $quiz, \App\Services\Courses\CourseProgress $progress): View|RedirectResponse
+    {
+        $this->authoriseQuiz($request, $course, $quiz);
+        $quiz->load('questions', 'lesson');
+        $attempts = \App\Models\QuizAttempt::query()->where('course_quiz_id', $quiz->id)->where('user_id', $request->user()->id)->latest('id')->get();
+
+        return view('youth.quiz', [
+            'course' => $course,
+            'quiz' => $quiz,
+            'attempts' => $attempts,
+            'attemptsLeft' => $progress->attemptsLeft($quiz, $request->user()),
+            'passMark' => $course->passMark(),
+        ]);
+    }
+
+    public function submitQuiz(Request $request, Course $course, \App\Models\CourseQuiz $quiz, \App\Services\Courses\CourseProgress $progress): RedirectResponse
+    {
+        $this->authoriseQuiz($request, $course, $quiz);
+        if (! $course->isOpen()) {
+            return back()->with('error', $course->lockedMessage());
+        }
+        if ($progress->attemptsLeft($quiz, $request->user()) === 0) {
+            return back()->with('error', 'You have used all your attempts for this quiz.');
+        }
+        $data = $request->validate(['answers' => 'required|array'], ['answers.required' => 'Answer at least one question.']);
+
+        $attempt = $progress->gradeQuiz($quiz, $request->user(), $data['answers']);
+        $summary = $progress->refresh($course, $request->user());
+
+        $message = $attempt->passed
+            ? 'You scored '.$attempt->percentage.'%. Well done, you passed!'
+            : 'You scored '.$attempt->percentage.'%. The pass mark is '.$course->passMark().'%. Review the lesson and try again.';
+        if ($summary['certificate_issued']) {
+            $message .= ' Course completed: your certificate is ready.';
+        }
+
+        return redirect()->route('youth.courses.quiz', [$course, $quiz])->with($attempt->passed ? 'success' : 'error', $message);
+    }
+
+    private function authoriseQuiz(Request $request, Course $course, \App\Models\CourseQuiz $quiz): void
+    {
+        abort_unless($course->is_published && $quiz->is_published && $quiz->course_id === $course->id, 404);
+        abort_unless(CourseEnrolment::query()->where('course_id', $course->id)->where('user_id', $request->user()->id)->exists(), 403);
+        abort_if($course->availability() === 'upcoming', 403, $course->lockedMessage() ?? '');
     }
 
     public function media(Request $request): View
