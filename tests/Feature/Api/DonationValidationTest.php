@@ -23,7 +23,7 @@ class DonationValidationTest extends TestCase
         $gateway = PaymentGateway::create([
             'name' => 'Disabled Gateway',
             'slug' => 'disabled-gateway',
-            'provider' => 'test',
+            'provider' => 'http',
             'currency' => 'UGX',
             'credentials' => [],
             'settings' => [],
@@ -51,7 +51,7 @@ class DonationValidationTest extends TestCase
         $gateway = PaymentGateway::create([
             'name' => 'UGX Gateway',
             'slug' => 'ugx-gateway',
-            'provider' => 'test',
+            'provider' => 'http',
             'currency' => 'UGX',
             'credentials' => [],
             'settings' => [],
@@ -79,7 +79,7 @@ class DonationValidationTest extends TestCase
         $gateway = PaymentGateway::create([
             'name' => 'UGX Gateway',
             'slug' => 'ugx-gateway',
-            'provider' => 'test',
+            'provider' => 'http',
             'currency' => 'UGX',
             'credentials' => [],
             'settings' => [],

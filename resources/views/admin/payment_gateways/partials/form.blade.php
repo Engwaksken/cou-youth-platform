@@ -74,6 +74,17 @@
         </select>
     </label>
 
+    <label class="span-2" data-field="test_outcome">
+        Test outcome
+        @php $outcome = old('test_outcome', $settings['test_outcome'] ?? 'success'); @endphp
+        <select name="test_outcome">
+            @foreach(\App\Services\Payments\Drivers\TestGatewayDriver::OUTCOMES as $key => $label)
+                <option value="{{ $key }}" @selected($outcome === $key)>{{ $label }}</option>
+            @endforeach
+        </select>
+        <small>Only admins see a test gateway, so youth can't pay into it. Sign in as an admin on the portal or the app to try giving. No money moves and nothing counts as money raised.</small>
+    </label>
+
     <label class="span-2" data-field="base_url">
         Base URL
         <input type="url" name="base_url" value="{{ old('base_url', $settings['base_url'] ?? '') }}" placeholder="Leave blank to use the default" data-base-url>

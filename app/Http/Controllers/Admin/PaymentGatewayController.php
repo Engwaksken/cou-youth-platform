@@ -79,7 +79,7 @@ final class PaymentGatewayController extends Controller
             'credentials' => $this->credentials($request),
             'settings' => $this->settings($request),
             'is_enabled' => $request->boolean('is_enabled'),
-            'is_test_mode' => $request->boolean('is_test_mode'),
+            'is_test_mode' => $request->boolean('is_test_mode') || \App\Services\Payments\PaymentGatewayManager::isTest($data['provider']),
             'sort_order' => (int) ($data['sort_order'] ?? 0),
         ]);
 
@@ -108,7 +108,7 @@ final class PaymentGatewayController extends Controller
             'credentials' => $this->credentials($request, $existingCredentials),
             'settings' => $this->settings($request, $existingSettings),
             'is_enabled' => $request->boolean('is_enabled'),
-            'is_test_mode' => $request->boolean('is_test_mode'),
+            'is_test_mode' => $request->boolean('is_test_mode') || \App\Services\Payments\PaymentGatewayManager::isTest($data['provider']),
             'sort_order' => (int) ($data['sort_order'] ?? 0),
         ]);
 
@@ -162,6 +162,7 @@ final class PaymentGatewayController extends Controller
             'client_secret' => ['nullable', 'string', 'max:2000'],
             'wallet_id' => ['nullable', 'string', 'max:255'],
             'charges_category' => ['nullable', Rule::in(['ChargeWallet', 'ChargeCustomer'])],
+            'test_outcome' => ['nullable', Rule::in(array_keys(\App\Services\Payments\Drivers\TestGatewayDriver::OUTCOMES))],
         ]);
     }
 
@@ -217,7 +218,7 @@ final class PaymentGatewayController extends Controller
         $settings = $existing;
         unset($settings['webhook_secret']);
 
-        foreach (['callback_url', 'webhook_url', 'initialize_url', 'status_url', 'base_url', 'target_environment', 'country', 'charges_category'] as $field) {
+        foreach (['callback_url', 'webhook_url', 'initialize_url', 'status_url', 'base_url', 'target_environment', 'country', 'charges_category', 'test_outcome'] as $field) {
             if ($request->filled($field)) {
                 $value = trim((string) $request->input($field));
                 $settings[$field] = $field === 'country' ? strtoupper($value) : $value;

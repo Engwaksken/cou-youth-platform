@@ -33,6 +33,25 @@ final class PaymentGatewayManager
         'mobile_money',
     ];
 
+    /** The pretend gateway admins use to check the giving flow without real money. */
+    public const TEST_PROVIDER = 'test';
+
+    public static function isTest(?string $provider): bool
+    {
+        return strtolower((string) $provider) === self::TEST_PROVIDER;
+    }
+
+    /**
+     * Enabled gateways a user may pay with: test gateways only for admins, so
+     * youth never "give" into a pretend gateway.
+     */
+    public static function availableFor(?\App\Models\User $user): \Illuminate\Database\Eloquent\Builder
+    {
+        return PaymentGateway::query()
+            ->where('is_enabled', true)
+            ->when(! $user?->hasCmsAccess(), fn ($query) => $query->where('provider', '!=', self::TEST_PROVIDER));
+    }
+
     public static function verifiesStatus(?string $provider): bool
     {
         return in_array(strtolower((string) $provider), self::STATUS_VERIFIED_PROVIDERS, true);
@@ -88,6 +107,7 @@ final class PaymentGatewayManager
             'airtel_money', 'airtel', 'airtel_momo' => app(AirtelMoneyDriver::class),
             'iotec', 'iotec_pay' => app(IotecPayDriver::class),
             'mobile_money' => app(MobileMoneyPromptDriver::class),
+            self::TEST_PROVIDER => app(\App\Services\Payments\Drivers\TestGatewayDriver::class),
             'flutterwave', 'pesapal', 'stripe', 'paypal', 'http' => app(ConfigurableHttpDriver::class),
             default => app(ConfigurableHttpDriver::class),
         };

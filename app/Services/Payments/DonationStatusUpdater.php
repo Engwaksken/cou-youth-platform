@@ -21,6 +21,11 @@ final class DonationStatusUpdater
         $newStatus = $this->normaliseStatus($status);
         $currentStatus = $this->normaliseStatus((string) $donation->status);
 
+        // Test payments keep their outcome.
+        if ((string) $donation->status === 'test_successful') {
+            return $donation->fresh() ?? $donation;
+        }
+
         if ($currentStatus === 'refunded' && $newStatus !== 'refunded') {
             return $donation->fresh() ?? $donation;
         }

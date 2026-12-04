@@ -33,8 +33,7 @@ final class YouthDonationController extends Controller
             : collect();
 
         $gateways = Schema::hasTable('payment_gateways')
-            ? PaymentGateway::query()
-                ->where('is_enabled', true)
+            ? PaymentGatewayManager::availableFor($request->user())
                 ->orderBy('sort_order')
                 ->get(['id', 'name', 'slug', 'provider', 'currency', 'is_test_mode'])
             : collect();
@@ -98,9 +97,8 @@ final class YouthDonationController extends Controller
         $validated['currency'] = strtoupper($validated['currency']);
         $validated['is_anonymous'] = $request->boolean('is_anonymous');
 
-        $gateway = PaymentGateway::query()
+        $gateway = PaymentGatewayManager::availableFor($request->user())
             ->whereKey($validated['payment_gateway_id'])
-            ->where('is_enabled', true)
             ->first();
 
         if (! $gateway) {
@@ -184,7 +182,11 @@ final class YouthDonationController extends Controller
                 ->with('success', (string) ($payment['message'] ?? 'Donation payment started successfully.'));
         } catch (Throwable $exception) {
             report($exception);
-            $donation->forceFill(['status' => 'failed'])->save();
+            // Keep the reason so admins can see it on the donation.
+            $donation->forceFill([
+                'status' => 'failed',
+                'gateway_response' => ['error' => mb_substr($exception->getMessage(), 0, 500), 'stage' => 'start'],
+            ])->save();
 
             return back()
                 ->withInput()

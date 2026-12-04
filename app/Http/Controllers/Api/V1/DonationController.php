@@ -33,10 +33,10 @@ class DonationController extends Controller
         return response()->json(['success' => true, 'data' => $campaigns]);
     }
 
-    public function gateways(): JsonResponse
+    public function gateways(Request $request): JsonResponse
     {
-        $gateways = PaymentGateway::query()
-            ->where('is_enabled', true)
+        // A public route: the app sends its token when signed in, so admins also see test gateways.
+        $gateways = PaymentGatewayManager::availableFor($request->user() ?? auth('sanctum')->user())
             ->orderBy('sort_order')
             ->get(['id', 'name', 'slug', 'provider', 'currency', 'is_test_mode']);
 
@@ -70,7 +70,7 @@ class DonationController extends Controller
             ], 422);
         }
 
-        if (in_array($donation->status, ['successful', 'paid', 'completed'], true)) {
+        if (in_array($donation->status, ['successful', 'paid', 'completed', 'test_successful'], true)) {
             $donation->load(['campaign:id,title,slug', 'gateway:id,name,slug,provider,currency']);
 
             return response()->json([
@@ -128,9 +128,8 @@ class DonationController extends Controller
         $validated['currency'] = strtoupper($validated['currency']);
         $validated['is_anonymous'] = (bool) ($validated['is_anonymous'] ?? false);
 
-        $gateway = PaymentGateway::query()
+        $gateway = PaymentGatewayManager::availableFor($request->user())
             ->whereKey($validated['payment_gateway_id'])
-            ->where('is_enabled', true)
             ->first();
 
         if (! $gateway) {
@@ -207,7 +206,11 @@ class DonationController extends Controller
             ], 201);
         } catch (Throwable $exception) {
             report($exception);
-            $donation->forceFill(['status' => 'failed'])->save();
+            // Keep the reason so admins can see it on the donation.
+            $donation->forceFill([
+                'status' => 'failed',
+                'gateway_response' => ['error' => mb_substr($exception->getMessage(), 0, 500), 'stage' => 'start'],
+            ])->save();
 
             return response()->json([
                 'success' => false,
