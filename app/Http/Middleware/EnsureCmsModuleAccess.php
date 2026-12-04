@@ -24,6 +24,8 @@ final class EnsureCmsModuleAccess
         'admin.activity-logs.*',
         // Public-page wording is the organisation's official voice.
         'admin.page-content.texts.*',
+        // Social media accounts hold access tokens to the official handles.
+        'admin.social.accounts.*',
     ];
 
     /** Pages every CMS user may open: they only ever act on the signed-in account. */
@@ -85,6 +87,8 @@ final class EnsureCmsModuleAccess
             'admin.notifications.*',
             'admin.page-content.*',
             'admin.bulk.*',
+            'admin.social.index',
+            'admin.social.posts.*',
         ],
         'events_manager' => [
             'admin.dashboard',

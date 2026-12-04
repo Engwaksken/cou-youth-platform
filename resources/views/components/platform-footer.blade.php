@@ -10,6 +10,14 @@
                 <strong>{{ $brand['name'] ?? $brand['short_name'] ?? 'Church of Uganda Youth Platform' }}</strong>
             </a>
             <p>{{ $brand['tagline'] ?? 'Connecting Young People. Growing Disciples. Transforming Nations.' }}</p>
+            @php $socialLinks = \App\Models\SocialAccount::footerLinks(); @endphp
+            @if($socialLinks->isNotEmpty())
+                <ul class="platform-footer-social" aria-label="Follow COU Youth">
+                    @foreach($socialLinks as $social)
+                        <li><a href="{{ $social->profile_url }}" target="_blank" rel="noopener noreferrer" aria-label="{{ $social->name }} ({{ \App\Models\SocialAccount::PLATFORMS[$social->platform]['label'] ?? $social->platform }})" title="{{ $social->handle ?: $social->name }}"><i class="{{ \App\Models\SocialAccount::PLATFORMS[$social->platform]['icon'] ?? 'fas fa-share-nodes' }}" aria-hidden="true"></i></a></li>
+                    @endforeach
+                </ul>
+            @endif
             @if(!empty($brand['app_links']['play_store']) || !empty($brand['app_links']['app_store']))
                 <div class="platform-footer-apps">
                     <h2>Get the app</h2>

@@ -38,6 +38,20 @@ final class PaymentGatewayManager
         return in_array(strtolower((string) $provider), self::STATUS_VERIFIED_PROVIDERS, true);
     }
 
+    /** Generic providers handled by the configurable HTTP driver. */
+    public const GENERIC_PROVIDERS = ['flutterwave', 'pesapal', 'stripe', 'paypal', 'http'];
+
+    /** Whether the platform can ask this gateway for a payment's status. */
+    public static function supportsStatus(PaymentGateway $gateway): bool
+    {
+        if (self::verifiesStatus($gateway->provider)) {
+            return true;
+        }
+
+        return in_array(strtolower((string) $gateway->provider), self::GENERIC_PROVIDERS, true)
+            && filled(($gateway->settings ?? [])['status_url'] ?? null);
+    }
+
     public static function needsPhone(?string $provider): bool
     {
         return in_array(strtolower((string) $provider), self::PHONE_PROVIDERS, true);

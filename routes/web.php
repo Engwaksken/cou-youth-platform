@@ -242,6 +242,16 @@ Route::middleware(['auth', 'cms.access', 'two-factor'])->prefix('admin')->name('
     Route::resource('church-locations', ChurchLocationController::class)->except(['show', 'create', 'edit']);
     Route::resource('payment-gateways', PaymentGatewayController::class)->except(['show', 'create', 'edit']);
 
+    // Social media: connect COU Youth's handles once, write each post once.
+    Route::get('social', [\App\Http\Controllers\Admin\SocialMediaController::class, 'index'])->name('social.index');
+    Route::post('social/posts', [\App\Http\Controllers\Admin\SocialMediaController::class, 'storePost'])->middleware('throttle:20,1')->name('social.posts.store');
+    Route::post('social/targets/{target}/retry', [\App\Http\Controllers\Admin\SocialMediaController::class, 'retryTarget'])->middleware('throttle:20,1')->name('social.posts.retry');
+    Route::delete('social/posts/{post}', [\App\Http\Controllers\Admin\SocialMediaController::class, 'destroyPost'])->name('social.posts.destroy');
+    Route::post('social/accounts', [\App\Http\Controllers\Admin\SocialMediaController::class, 'storeAccount'])->name('social.accounts.store');
+    Route::put('social/accounts/{account}', [\App\Http\Controllers\Admin\SocialMediaController::class, 'updateAccount'])->name('social.accounts.update');
+    Route::delete('social/accounts/{account}', [\App\Http\Controllers\Admin\SocialMediaController::class, 'destroyAccount'])->name('social.accounts.destroy');
+    Route::post('social/accounts/{account}/verify', [\App\Http\Controllers\Admin\SocialMediaController::class, 'verifyAccount'])->middleware('throttle:20,1')->name('social.accounts.verify');
+
     Route::get('donations', [DonationController::class, 'index'])->name('donations.index');
     Route::post('donations/campaigns', [DonationController::class, 'storeCampaign'])->name('donations.campaigns.store');
     Route::put('donations/campaigns/{campaign}', [DonationController::class, 'updateCampaign'])->name('donations.campaigns.update');

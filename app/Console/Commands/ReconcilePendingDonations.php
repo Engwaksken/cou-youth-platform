@@ -15,7 +15,7 @@ final class ReconcilePendingDonations extends Command
 {
     protected $signature = 'payments:reconcile-pending {--limit=100 : Maximum pending donations to check} {--hours=168 : Only check donations created within this many hours}';
 
-    protected $description = 'Reconcile pending MTN MoMo, Airtel Money and ioTec Pay donations with provider status APIs';
+    protected $description = 'Reconcile pending donations with provider status APIs (MTN, Airtel, ioTec and gateways with a status URL) with provider status APIs';
 
     public function handle(
         PaymentGatewayManager $payments,
@@ -23,7 +23,7 @@ final class ReconcilePendingDonations extends Command
     ): int {
         $limit = max(1, min(500, (int) $this->option('limit')));
         $hours = max(1, min(24 * 30, (int) $this->option('hours')));
-        $providers = PaymentGatewayManager::STATUS_VERIFIED_PROVIDERS;
+        $providers = [...PaymentGatewayManager::STATUS_VERIFIED_PROVIDERS, ...PaymentGatewayManager::GENERIC_PROVIDERS];
 
         $donations = Donation::query()
             ->where('status', 'pending')
@@ -34,7 +34,10 @@ final class ReconcilePendingDonations extends Command
             ->with('gateway')
             ->oldest('created_at')
             ->limit($limit)
-            ->get();
+            ->get()
+            // Generic gateways can only be checked when they have a status URL.
+            ->filter(fn (Donation $donation) => $donation->gateway && PaymentGatewayManager::supportsStatus($donation->gateway))
+            ->values();
 
         $confirmed = 0;
         $updated = 0;

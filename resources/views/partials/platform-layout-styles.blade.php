@@ -34,6 +34,7 @@
     .platform-footer-column{min-width:0}
     .platform-footer-brand{display:flex;align-items:center;gap:12px;color:#fff;text-decoration:none}
     .platform-footer-brand img{flex-shrink:0;width:3rem;height:3rem;object-fit:contain;background:#fff;padding:3px;border-radius:10px}
+    .platform-footer-social{list-style:none;display:flex;flex-wrap:wrap;gap:8px;margin:14px 0 0;padding:0}.platform-footer-social a{width:2.5rem;height:2.5rem;display:grid;place-items:center;border-radius:50%;background:rgba(255,255,255,.12);color:#fff;font-size:1.1rem}.platform-footer-social a:hover,.platform-footer-social a:focus-visible{background:#fff;color:#24183f}
     .platform-footer-column h2{font-size:1rem;font-weight:800;color:#fff;margin:0 0 12px}
     .platform-footer-column p{color:#ddd4ef;font-size:.94rem;margin:14px 0 0}
     .platform-footer-column ul{list-style:none;margin:0;padding:0}

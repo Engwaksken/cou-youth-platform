@@ -18,6 +18,11 @@ Schedule::command('cou:send-notifications')
     ->withoutOverlapping(2)
     ->onOneServer();
 
+Schedule::command('social:publish-due')
+    ->everyMinute()
+    ->withoutOverlapping(5)
+    ->onOneServer();
+
 Schedule::command('audit:archive')
     ->monthlyOn(1, '02:00')
     ->withoutOverlapping(120)

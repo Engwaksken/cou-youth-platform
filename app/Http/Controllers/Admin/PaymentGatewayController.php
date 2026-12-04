@@ -142,6 +142,13 @@ final class PaymentGatewayController extends Controller
             'callback_url' => ['nullable', 'url:http,https', 'max:2048'],
             'webhook_url' => ['nullable', 'url:http,https', 'max:2048'],
             'initialize_url' => ['nullable', 'url:http,https', 'max:2048'],
+            // May contain {reference}, which the URL rule would reject, so check it with a sample value.
+            'status_url' => ['nullable', 'string', 'max:2048', function (string $attribute, mixed $value, \Closure $fail): void {
+                $sample = str_replace('{reference}', 'sample-reference', (string) $value);
+                if (! filter_var($sample, FILTER_VALIDATE_URL) || ! in_array(strtolower((string) parse_url($sample, PHP_URL_SCHEME)), ['http', 'https'], true)) {
+                    $fail('The status URL must be a valid http or https address. Use {reference} where the gift reference goes.');
+                }
+            }],
             'base_url' => ['nullable', 'url:http,https', 'max:2048'],
             'target_environment' => ['nullable', 'string', 'max:80'],
             'country' => ['nullable', 'string', 'size:2'],
@@ -165,7 +172,7 @@ final class PaymentGatewayController extends Controller
         }
 
         $errors = [];
-        foreach (['callback_url', 'webhook_url', 'initialize_url', 'base_url'] as $field) {
+        foreach (['callback_url', 'webhook_url', 'initialize_url', 'status_url', 'base_url'] as $field) {
             if (! $request->filled($field)) {
                 continue;
             }
@@ -210,7 +217,7 @@ final class PaymentGatewayController extends Controller
         $settings = $existing;
         unset($settings['webhook_secret']);
 
-        foreach (['callback_url', 'webhook_url', 'initialize_url', 'base_url', 'target_environment', 'country', 'charges_category'] as $field) {
+        foreach (['callback_url', 'webhook_url', 'initialize_url', 'status_url', 'base_url', 'target_environment', 'country', 'charges_category'] as $field) {
             if ($request->filled($field)) {
                 $value = trim((string) $request->input($field));
                 $settings[$field] = $field === 'country' ? strtoupper($value) : $value;
