@@ -29,87 +29,65 @@
         $unreadMessages = 0;
     }
 
-    // Youth menu. Each item: route, query params, route pattern for highlighting, icon, label.
+    // Youth menu. Each item: route, query params, route pattern(s) for highlighting, icon, label.
+    // Pages that filter themselves (calendar levels, talent areas, media types) get one link;
+    // their filters live on the page. Personal pages live in the account menu under the avatar.
     // Items marked 'soon' are planned features: shown greyed out, never as links.
-    // A link with a 'badge' opens a page that explains a feature still being built.
-    $link = fn (string $route, string $icon, string $label, array $params = [], ?string $pattern = null) => compact('route', 'icon', 'label', 'params') + ['pattern' => $pattern ?? $route];
+    $link = fn (string $route, string $icon, string $label, array $params = [], string|array|null $pattern = null) => compact('route', 'icon', 'label', 'params') + ['pattern' => $pattern ?? $route];
     $soon = fn (string $icon, string $label) => ['soon' => true, 'icon' => $icon, 'label' => $label];
 
     $nav = [
         '' => [
             $link('youth.dashboard', 'fa-house', 'Home'),
         ],
-        'Discipleship' => [
+        'Grow' => [
             $link('public.news', 'fa-book-bible', 'Bible', ['type' => 'bible_study']),
             $link('public.news', 'fa-sun', 'Devotions', ['type' => 'devotion']),
-            $link('youth.learning', 'fa-book-open', 'Courses'),
-            $link('youth.life-groups', 'fa-people-group', 'Life Groups', [], 'youth.life-groups*'),
             $link('public.prayer', 'fa-hands-praying', 'Prayer', [], 'public.prayer*'),
-            $link('youth.annual-theme', 'fa-star', "This year's theme"),
+            $link('youth.learning', 'fa-book-open', 'Courses', [], ['youth.learning', 'youth.courses.*']),
+            $link('youth.academy', 'fa-graduation-cap', 'Leadership', [], 'youth.academy*'),
+            $link('youth.mentoring', 'fa-handshake', 'Mentoring', [], 'youth.mentoring*'),
+            $link('youth.skills', 'fa-briefcase', 'Skills & Careers', [], ['youth.skills', 'youth.entrepreneurship', 'youth.careers', 'youth.scholarships']),
         ],
         'Connect' => [
-            $link('youth.directory', 'fa-address-book', 'Youth Directory'),
             $link('youth.life-groups', 'fa-people-group', 'Life Groups', [], 'youth.life-groups*'),
             $link('public.churches', 'fa-people-roof', 'Fellowships', ['type' => 'fellowship']),
             $link('public.churches', 'fa-church', 'Church Locator'),
+            $link('youth.directory', 'fa-address-book', 'Youth Directory'),
         ],
-        'Events' => [
-            $link('youth.calendar', 'fa-calendar-days', 'All events'),
-            $link('youth.calendar', 'fa-landmark', 'Provincial', ['level' => 'provincial']),
-            $link('youth.calendar', 'fa-church', 'Diocesan', ['level' => 'diocesan']),
-            $link('youth.calendar', 'fa-location-dot', 'Local', ['level' => 'local']),
-            $link('youth.calendar', 'fa-hands-praying', 'Missions', ['category' => 'mission']),
-            $link('youth.calendar', 'fa-chalkboard-user', 'Training', ['category' => 'training']),
-        ],
-        'Grow' => [
-            $link('youth.academy', 'fa-graduation-cap', 'Leadership', [], 'youth.academy*'),
-            $link('youth.mentoring', 'fa-handshake', 'Mentoring', [], 'youth.mentoring*'),
-            $link('youth.skills', 'fa-screwdriver-wrench', 'Skills'),
-            $link('youth.entrepreneurship', 'fa-lightbulb', 'Entrepreneurship'),
-            $link('youth.careers', 'fa-briefcase', 'Careers'),
-            $link('youth.scholarships', 'fa-award', 'Scholarships'),
+        'Events & Missions' => [
+            $link('youth.calendar', 'fa-calendar-days', 'Calendar'),
+            $link('youth.events', 'fa-ticket', 'My Events', [], 'youth.events*'),
+            $link('youth.missions', 'fa-hands-praying', 'Mission Teams', [], 'youth.missions*'),
+            $link('public.missions', 'fa-earth-africa', 'Outreach', [], 'public.missions*'),
         ],
         'Serve' => [
-            $link('youth.missions', 'fa-hands-praying', 'Missions', [], 'youth.missions*'),
-            $link('public.missions', 'fa-earth-africa', 'Outreach', [], 'public.missions*'),
-            $link('youth.volunteering', 'fa-hand-holding-heart', 'Volunteering'),
-            $link('youth.community', 'fa-seedling', 'Community Transformation'),
-            $link('youth.advocacy', 'fa-bullhorn', 'Advocacy'),
+            $link('youth.volunteering', 'fa-hand-holding-heart', 'Volunteer & Serve', [], ['youth.volunteering', 'youth.community', 'youth.advocacy']),
             $link('youth.donations', 'fa-hand-holding-dollar', 'Give', [], 'youth.donations*'),
         ],
-        'Talent' => [
-            $link('youth.talent', 'fa-music', 'Music', ['area' => 'music']),
-            $link('youth.talent', 'fa-futbol', 'Sports', ['area' => 'sports']),
-            $link('youth.talent', 'fa-palette', 'Arts', ['area' => 'arts']),
-            $link('youth.talent', 'fa-camera', 'Media', ['area' => 'media']),
-            $link('youth.talent', 'fa-star', 'Other Talents', ['area' => 'other']),
-        ],
-        'Media' => [
-            $link('youth.media', 'fa-film', 'Videos', ['type' => 'video']),
-            $link('youth.media', 'fa-headphones', 'Audio', ['type' => 'audio']),
-            $link('youth.media', 'fa-file-lines', 'Documents', ['type' => 'document']),
+        'Media & Talent' => [
+            $link('youth.media', 'fa-photo-film', 'Media Library'),
             $link('youth.podcasts', 'fa-podcast', 'Podcasts'),
+            $link('youth.talent', 'fa-star', 'Talent'),
         ],
         'News' => [
-            $link('public.news', 'fa-bullhorn', 'Announcements', ['type' => 'announcement']),
-            $link('public.news', 'fa-newspaper', 'Youth News', ['type' => 'news']),
+            $link('public.news', 'fa-newspaper', 'News & Announcements'),
             $link('youth.pastoral-messages', 'fa-envelope-open-text', 'Pastoral Messages'),
+            $link('youth.annual-theme', 'fa-star', "This Year's Theme"),
         ],
-        'Profile' => [
-            $link('youth.profile', 'fa-user', 'My Profile', [], 'youth.profile*'),
-            $link('youth.progress', 'fa-chart-line', 'My Progress'),
-            $link('youth.life-groups', 'fa-people-group', 'My Groups', [], 'youth.life-groups*'),
-            $link('youth.learning', 'fa-book-open', 'My Courses'),
-            $link('youth.events', 'fa-ticket', 'My Events', [], 'youth.events*'),
-            $link('youth.certificates', 'fa-award', 'My Certificates'),
-            $link('youth.messages', 'fa-envelope', 'Messages', [], 'youth.messages*'),
-            $link('youth.notifications', 'fa-bell', 'Updates'),
-            $link('youth.surveys', 'fa-square-poll-vertical', 'Surveys', [], 'youth.surveys*'),
-            $link('youth.feedback', 'fa-comment-dots', 'Send feedback', [], 'youth.feedback*'),
-            $link('youth.notification-preferences', 'fa-sliders', 'Settings', [], 'youth.notification-preferences*'),
-            $link('account.security', 'fa-shield-halved', 'Security'),
-            $link('safeguarding.concerns.create', 'fa-hand', 'Report a concern', [], 'safeguarding.concerns.*'),
-        ],
+    ];
+
+    // Personal pages, opened from the avatar in the top bar.
+    $accountMenu = [
+        $link('youth.profile', 'fa-user', 'My Profile', [], 'youth.profile*'),
+        $link('youth.progress', 'fa-chart-line', 'My Progress'),
+        $link('youth.certificates', 'fa-award', 'My Certificates', [], 'youth.certificates*'),
+        $link('youth.notifications', 'fa-bell', 'Updates'),
+        $link('youth.surveys', 'fa-square-poll-vertical', 'Surveys', [], 'youth.surveys*'),
+        $link('youth.feedback', 'fa-comment-dots', 'Send Feedback', [], 'youth.feedback*'),
+        $link('youth.notification-preferences', 'fa-sliders', 'Settings', [], 'youth.notification-preferences*'),
+        $link('account.security', 'fa-shield-halved', 'Security'),
+        $link('safeguarding.concerns.create', 'fa-hand', 'Report a Concern', [], 'safeguarding.concerns.*'),
     ];
 
     // Query keys each route is filtered by in the menu, so "All events" isn't highlighted on "Training".
@@ -127,7 +105,7 @@
     $activeItem = null;
     foreach ($nav as $groupName => $groupLinks) {
         foreach ($groupLinks as $index => $item) {
-            if ($activeItem !== null || ! empty($item['soon']) || ! request()->routeIs($item['pattern'])) {
+            if ($activeItem !== null || ! empty($item['soon']) || ! request()->routeIs(...(array) $item['pattern'])) {
                 continue;
             }
             $matches = true;
@@ -169,8 +147,23 @@
         .me-chip{display:inline-flex;align-items:center;gap:9px;padding:4px 14px 4px 4px;border-radius:999px;border:1.5px solid var(--line);background:#fff;font-weight:700;color:var(--ink);transition:.15s ease}
         .me-chip:hover{border-color:var(--edge-strong)}
         .avatar{width:34px;height:34px;border-radius:50%;display:grid;place-items:center;background:var(--sun);color:var(--ink);font-family:var(--font-display);font-weight:800;font-size:.85rem;border:var(--bw) solid var(--edge)}
-        .logout-btn{width:44px;height:44px;border-radius:50%;border:1.5px solid var(--line);background:#fff;color:var(--ink-soft);cursor:pointer;display:grid;place-items:center}
-        .logout-btn:hover{border-color:var(--edge-strong);color:var(--ink)}
+        .me-menu{position:relative}
+        .me-menu>summary{list-style:none;cursor:pointer}
+        .me-menu>summary::-webkit-details-marker{display:none}
+        .me-menu[open]>summary{border-color:var(--edge-strong)}
+        .me-caret{font-size:.65rem;color:var(--muted);transition:transform .15s ease}
+        .me-menu[open] .me-caret{transform:rotate(180deg)}
+        .me-pop{position:absolute;right:0;top:calc(100% + 8px);width:min(17rem,calc(100vw - 24px));background:#fff;border:1.5px solid var(--line);border-radius:16px;box-shadow:0 18px 40px rgba(29,21,48,.16);padding:6px;z-index:120}
+        .me-head{display:flex;flex-direction:column;padding:10px 12px 8px;border-bottom:1px solid var(--line);margin-bottom:4px;min-width:0}
+        .me-head strong{font-size:.92rem;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+        .me-links a,.me-logout button{display:flex;align-items:center;gap:10px;width:100%;padding:9px 12px;border-radius:10px;font-size:.9rem;font-weight:650;color:var(--ink);background:none;border:0;cursor:pointer;text-align:left;font-family:inherit}
+        .me-links a i,.me-logout i{width:16px;text-align:center;color:var(--muted)}
+        .me-links a:hover,.me-logout button:hover{background:var(--surface-soft)}
+        .me-links a.active{background:var(--primary-soft);color:var(--primary)}
+        .me-links a.active i{color:var(--primary)}
+        .me-links .count{margin-left:auto;min-width:20px;height:20px;padding:0 6px;border-radius:999px;background:var(--coral);color:#fff;font-size:.7rem;font-weight:800;display:grid;place-items:center}
+        .me-links .me-concern{color:#b42318}.me-links .me-concern i{color:#b42318}
+        .me-logout{margin:4px 0 0;padding-top:4px;border-top:1px solid var(--line)}
         .mobile-menu-btn{display:none}
 
         .wrap{display:grid}
@@ -267,7 +260,7 @@
             .side.open{display:block;position:fixed;top:var(--top-h);left:0;bottom:0;width:min(var(--side-w),calc(100vw - 32px));height:calc(100dvh - var(--top-h));z-index:90}
             .mobile-menu-btn{display:inline-flex;align-items:center;justify-content:center}
             .main{padding-block:18px calc(96px + env(safe-area-inset-bottom))}
-            .me-chip{display:none}.brand{max-width:52vw}
+            .me-name,.me-caret{display:none}.me-chip{padding:4px}.brand{max-width:52vw}
             .branded-menu-toggle{border:1.5px solid var(--line)!important;border-radius:14px!important;color:var(--ink)!important}
             .tabbar{display:grid;grid-template-columns:repeat(5,1fr);position:fixed;left:10px;right:10px;bottom:calc(10px + env(safe-area-inset-bottom));z-index:95;background:var(--ink);border-radius:22px;padding:6px;box-shadow:0 10px 30px rgba(29,21,48,.25)}
             .tabbar a{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;min-height:52px;border-radius:16px;color:rgba(255,255,255,.7);font-size:.7rem;font-weight:700}
@@ -300,11 +293,26 @@
             <i class="fas fa-bell" aria-hidden="true"></i>
             @if($unreadCount)<span class="dot" aria-hidden="true">{{ $unreadCount > 9 ? '9+' : $unreadCount }}</span>@endif
         </a>
-        <a class="me-chip" href="{{ route('youth.profile') }}" title="Your profile">
-            <span class="avatar" aria-hidden="true">@if($initials){{ $initials }}@else<i class="fas fa-user"></i>@endif</span>
-            <span>{{ $me->name }}</span>
-        </a>
-        <form method="POST" action="{{ route('logout') }}">@csrf<button class="logout-btn" type="submit" aria-label="Log out" title="Log out"><i class="fas fa-right-from-bracket" aria-hidden="true"></i></button></form>
+        <details class="me-menu" data-me-menu>
+            <summary class="me-chip" aria-label="Your account menu" title="Your account">
+                <span class="avatar" aria-hidden="true">@if($initials){{ $initials }}@else<i class="fas fa-user"></i>@endif</span>
+                <span class="me-name">{{ $firstName }}</span>
+                <i class="fas fa-chevron-down me-caret" aria-hidden="true"></i>
+            </summary>
+            <div class="me-pop">
+                <div class="me-head"><strong>{{ $me->name }}</strong></div>
+                <nav class="me-links" aria-label="Your account">
+                    @foreach($accountMenu as $item)
+                        @php($isActive = request()->routeIs(...(array) $item['pattern']))
+                        <a href="{{ route($item['route'], $item['params']) }}" class="{{ $isActive ? 'active' : '' }} {{ $item['route'] === 'safeguarding.concerns.create' ? 'me-concern' : '' }}" @if($isActive) aria-current="page" @endif>
+                            <i class="fas {{ $item['icon'] }}" aria-hidden="true"></i> <span class="label">{{ $item['label'] }}</span>
+                            @if($item['route'] === 'youth.notifications' && $unreadCount)<span class="count">{{ $unreadCount > 9 ? '9+' : $unreadCount }}</span>@endif
+                        </a>
+                    @endforeach
+                </nav>
+                <form method="POST" action="{{ route('logout') }}" class="me-logout">@csrf<button type="submit"><i class="fas fa-right-from-bracket" aria-hidden="true"></i> Log out</button></form>
+            </div>
+        </details>
     </div>
 </div>
 <div class="wrap">
@@ -340,6 +348,7 @@
         <div class="side-foot">
             Looking for something else?
             <a href="{{ route('home') }}" target="_blank" rel="noopener noreferrer"><i class="fas fa-arrow-up-right-from-square"></i>&nbsp;Main website</a>
+            <br><a class="side-foot-link" href="{{ route('safeguarding.concerns.create') }}"><i class="fas fa-hand" aria-hidden="true"></i>&nbsp;Report a concern</a>
             @if(!empty($brand['support_email']))<br><a class="side-foot-link" href="{{ route('youth.messages.compose', ['to' => 'team']) }}"><i class="fas fa-envelope" aria-hidden="true"></i>&nbsp;Message the team</a>@endif
         </div>
     </aside>
@@ -366,6 +375,14 @@
     document.querySelectorAll('[data-dialog-open]').forEach(function (b) {
         b.addEventListener('click', function () { var d = document.getElementById(b.dataset.dialogOpen); if (d && d.showModal) d.showModal(); });
     });
+})();
+</script>
+<script>
+(function () {
+    var menu = document.querySelector('[data-me-menu]');
+    if (!menu) return;
+    document.addEventListener('click', function (e) { if (menu.open && !menu.contains(e.target)) menu.open = false; });
+    document.addEventListener('keydown', function (e) { if (e.key === 'Escape' && menu.open) { menu.open = false; menu.querySelector('summary').focus(); } });
 })();
 </script>
 <script>

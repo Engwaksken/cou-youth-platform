@@ -10,6 +10,16 @@
     @endif
 </section>
 
+@php($siblings = collect(\App\Http\Controllers\YouthHubController::HUBS)->where('kicker', $hub['kicker']))
+@if($siblings->count() > 1)
+<nav class="hub-tabs" aria-label="{{ ucfirst(strtolower($hub['kicker'])) }} pages">
+    @foreach($siblings as $sibling)
+        @php($on = $sibling['route'] === $hub['route'])
+        <a href="{{ route($sibling['route']) }}" class="{{ $on ? 'active' : '' }}" @if($on) aria-current="page" @endif><i class="fas {{ $sibling['icon'] }}" aria-hidden="true"></i> {{ ucfirst(trim($sibling['title'] === 'Youth' ? $sibling['highlight'] : $sibling['title'].' '.$sibling['highlight'])) }}</a>
+    @endforeach
+</nav>
+@endif
+
 <form class="hub-search" method="GET" action="{{ route($hub['route']) }}" role="search">
     <label class="sr-only" for="hub-q">Search {{ strtolower($hub['title'].' '.$hub['highlight']) }}</label>
     <input id="hub-q" name="q" value="{{ $search }}" maxlength="100" placeholder="Search {{ strtolower($hub['title'].' '.$hub['highlight']) }}">
@@ -51,6 +61,12 @@
 
 <style>
 .hub-hero .btn{margin-top:14px}
+.hub-tabs{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 16px}
+.hub-tabs a{display:inline-flex;align-items:center;gap:7px;padding:8px 14px;border-radius:999px;border:1.5px solid var(--line);background:#fff;font-weight:700;font-size:.88rem;color:var(--ink-soft)}
+.hub-tabs a i{color:var(--primary)}
+.hub-tabs a:hover{border-color:var(--edge-strong);color:var(--ink)}
+.hub-tabs a.active{background:var(--ink);border-color:var(--ink);color:#fff}
+.hub-tabs a.active i{color:var(--sun)}
 .hub-search{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 20px}
 .hub-search input{flex:1 1 16rem;min-width:0;border:1.5px solid var(--line);border-radius:12px;padding:10px 14px;background:#fff}
 .hub-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(17rem,1fr));gap:16px}
