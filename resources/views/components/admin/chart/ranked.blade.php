@@ -4,12 +4,15 @@
     'rows' => [],      // list of ['label' => 'Course', 'value' => 12, 'note' => 'optional, e.g. "40% of enrolled"']
     'unit' => '',
     'empty' => 'Nothing to show yet.',
+    'labelHeading' => 'Course', // heading of the first table column, e.g. "Diocese"
+    'open' => false,
 ])
 @php
     $rows = collect($rows)->values();
     $max = max(1, (float) $rows->max('value'));
     $chartId = 'chart-'.\Illuminate\Support\Str::random(6);
     $format = fn ($v) => number_format((float) $v).($unit !== '' ? ' '.$unit : '');
+    $hasNotes = $rows->contains(fn ($row) => ! empty($row['note']));
 @endphp
 <figure {{ $attributes->merge(['class' => 'viz-card card']) }} aria-labelledby="{{ $chartId }}-title">
     <figcaption class="viz-head">
@@ -35,13 +38,16 @@
         </div>
     @endif
 
-    <details class="viz-table">
+    @if($rows->isNotEmpty())
+    <details class="viz-table" @if($open) open @endif>
         <summary>View as table</summary>
-        <table>
-            <thead><tr><th scope="col">Course</th><th scope="col">{{ $unit !== '' ? ucfirst($unit) : 'Count' }}</th><th scope="col">Note</th></tr></thead>
-            <tbody>@foreach($rows as $row)<tr><td>{{ $row['label'] }}</td><td>{{ number_format((float) $row['value']) }}</td><td>{{ $row['note'] ?? '' }}</td></tr>@endforeach</tbody>
-        </table>
+        <div class="viz-table-wrap"><table>
+            <thead><tr><th scope="col">{{ $labelHeading }}</th><th scope="col" class="num">{{ $unit !== '' ? ucfirst($unit) : 'Count' }}</th>@if($hasNotes)<th scope="col">Note</th>@endif</tr></thead>
+            <tbody>@foreach($rows as $row)<tr><td>{{ $row['label'] }}</td><td class="num">{{ number_format((float) $row['value']) }}</td>@if($hasNotes)<td>{{ $row['note'] ?? '' }}</td>@endif</tr>@endforeach</tbody>
+            <tfoot><tr><td>Total</td><td class="num">{{ number_format((float) $rows->sum('value')) }}</td>@if($hasNotes)<td></td>@endif</tr></tfoot>
+        </table></div>
     </details>
+    @endif
 </figure>
 @once
     @include('components.admin.chart._styles')

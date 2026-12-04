@@ -35,8 +35,17 @@
 .viz-seg:focus-visible{box-shadow:0 0 0 2px #fff,0 0 0 4px var(--viz-ink)}
 .viz-stack-total{font-size:.78rem;color:var(--viz-ink-2);text-align:right;font-variant-numeric:tabular-nums}
 .viz-table summary{cursor:pointer;font-size:.75rem;color:var(--viz-ink-2);font-weight:600}
-.viz-table table{width:100%;margin-top:8px;font-size:.78rem;font-variant-numeric:tabular-nums}
-.viz-table th,.viz-table td{padding:4px 6px;text-align:left}
+.viz-table-wrap{overflow-x:auto;margin-top:8px;border:1px solid var(--viz-grid);border-radius:10px}
+.viz-table table{width:100%;min-width:0;border-collapse:collapse;font-size:.8rem;font-variant-numeric:tabular-nums}
+.viz-table th,.viz-table td{padding:8px 12px;text-align:left;vertical-align:middle;border-bottom:1px solid var(--viz-grid)}
+.viz-table th{font-size:.7rem;white-space:nowrap}
+.viz-table tbody tr:last-child td{border-bottom:0}
+.viz-table tfoot td{border-top:1px solid var(--viz-base);border-bottom:0;font-weight:700;background:#fafafa}
+.viz-table .num{text-align:right;white-space:nowrap}
+.viz-table td:first-child{overflow-wrap:anywhere}
+.viz-tabs{margin-top:16px}
+.viz-tabs>.tabs{margin:0 0 12px}
+.viz-tabs>.tab-panel>.viz-card{margin:0}
 .viz-chart-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:16px;margin-top:16px}
 .viz-chart-grid .viz-wide{grid-column:1/-1}
 @media(forced-colors:active){.viz-bar,.viz-seg{forced-color-adjust:none;border:1px solid CanvasText}}

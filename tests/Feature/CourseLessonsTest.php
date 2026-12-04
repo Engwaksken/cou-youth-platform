@@ -283,6 +283,21 @@ final class CourseLessonsTest extends TestCase
             ->assertSee('Learner progress by course');
     }
 
+    public function test_dashboard_progress_charts_sit_in_tabs_with_their_tables_open(): void
+    {
+        $course = $this->course();
+        CourseEnrolment::create(['course_id' => $course->id, 'user_id' => User::factory()->create()->id, 'progress_percent' => 100, 'completed_at' => now()]);
+
+        $response = $this->actingAs($this->admin())->get(route('admin.dashboard'))->assertOk();
+
+        foreach (['progress-youth', 'progress-enrolments', 'progress-lessons', 'progress-events', 'progress-courses'] as $panel) {
+            $response->assertSee('data-tab-target="'.$panel.'"', false)->assertSee('id="'.$panel.'"', false);
+        }
+        $response->assertSee('<details class="viz-table"  open >', false)
+            ->assertSee('Completed %')
+            ->assertSee('<tfoot>', false);
+    }
+
     public function test_sidebar_groups_collapse_and_open_the_current_section(): void
     {
         $response = $this->actingAs($this->admin())->get(route('admin.courses.index'))->assertOk()

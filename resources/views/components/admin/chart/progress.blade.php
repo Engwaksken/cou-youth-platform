@@ -3,6 +3,7 @@
     'subtitle' => null,
     'rows' => [],   // list of ['label' => 'Course', 'total' => 10, 'segments' => ['not_started' => 2, 'in_progress' => 5, 'completed' => 3]]
     'empty' => 'No one has enrolled yet.',
+    'open' => false,
 ])
 @php
     $rows = collect($rows)->values();
@@ -54,13 +55,16 @@
         </div>
     @endif
 
-    <details class="viz-table">
+    @if($rows->isNotEmpty())
+    <details class="viz-table" @if($open) open @endif>
         <summary>View as table</summary>
-        <table>
-            <thead><tr><th scope="col">Course</th>@foreach($stages as $stage)<th scope="col">{{ $stage['label'] }}</th>@endforeach<th scope="col">Enrolled</th></tr></thead>
-            <tbody>@foreach($rows as $row)<tr><td>{{ $row['label'] }}</td>@foreach($stages as $key => $stage)<td>{{ number_format($row['segments'][$key] ?? 0) }}</td>@endforeach<td>{{ number_format($row['total']) }}</td></tr>@endforeach</tbody>
-        </table>
+        <div class="viz-table-wrap"><table>
+            <thead><tr><th scope="col">Course</th>@foreach($stages as $stage)<th scope="col" class="num">{{ $stage['label'] }}</th>@endforeach<th scope="col" class="num">Enrolled</th><th scope="col" class="num">Completed %</th></tr></thead>
+            <tbody>@foreach($rows as $row)<tr><td>{{ $row['label'] }}</td>@foreach($stages as $key => $stage)<td class="num">{{ number_format($row['segments'][$key] ?? 0) }}</td>@endforeach<td class="num">{{ number_format($row['total']) }}</td><td class="num">{{ $row['total'] > 0 ? round(($row['segments']['completed'] ?? 0) / $row['total'] * 100) : 0 }}%</td></tr>@endforeach</tbody>
+            <tfoot><tr><td>Total</td>@foreach($stages as $key => $stage)<td class="num">{{ number_format($sum($key)) }}</td>@endforeach<td class="num">{{ number_format($enrolled) }}</td><td class="num">{{ $completionRate }}%</td></tr></tfoot>
+        </table></div>
     </details>
+    @endif
 </figure>
 @once
     @include('components.admin.chart._styles')

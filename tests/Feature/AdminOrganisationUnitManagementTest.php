@@ -162,4 +162,13 @@ final class AdminOrganisationUnitManagementTest extends TestCase
 
         $this->assertDatabaseHas('organisation_units', ['name' => 'Form Local Church', 'parent_id' => $diocese->id]);
     }
+
+    public function test_unit_charts_sit_in_tabs(): void
+    {
+        $response = $this->actingAs($this->superAdmin())->get(route('admin.organisation-units.index'))->assertOk();
+
+        foreach (['units-chart-type', 'units-chart-added', 'units-chart-dioceses', 'units-chart-youth'] as $panel) {
+            $response->assertSee('data-tab-target="'.$panel.'"', false)->assertSee('id="'.$panel.'"', false);
+        }
+    }
 }

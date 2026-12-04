@@ -5,6 +5,7 @@
     'unit' => '',         // e.g. 'UGX' for money, shown in tooltips and the table
     'decimals' => 0,
     'empty' => 'No activity in this period yet.',
+    'open' => false,      // show the table without the "View as table" click
 ])
 @php
     $series = collect($series)->values();
@@ -58,12 +59,13 @@
         </div>
     @endif
 
-    <details class="viz-table">
+    <details class="viz-table" @if($open) open @endif>
         <summary>View as table</summary>
-        <table>
-            <thead><tr><th scope="col">Period</th><th scope="col">{{ $unit !== '' ? 'Amount ('.$unit.')' : 'Count' }}</th></tr></thead>
-            <tbody>@foreach($series as $point)<tr><td>{{ $point['full_label'] ?? $point['label'] }}</td><td>{{ number_format((float) $point['value'], $decimals) }}</td></tr>@endforeach</tbody>
-        </table>
+        <div class="viz-table-wrap"><table>
+            <thead><tr><th scope="col">Period</th><th scope="col" class="num">{{ $unit !== '' ? 'Amount ('.$unit.')' : 'Count' }}</th></tr></thead>
+            <tbody>@foreach($series as $point)<tr><td>{{ $point['full_label'] ?? $point['label'] }}</td><td class="num">{{ number_format((float) $point['value'], $decimals) }}</td></tr>@endforeach</tbody>
+            <tfoot><tr><td>Total</td><td class="num">{{ number_format($total, $decimals) }}</td></tr></tfoot>
+        </table></div>
     </details>
 </figure>
 @once
