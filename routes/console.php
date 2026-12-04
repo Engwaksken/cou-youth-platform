@@ -34,3 +34,11 @@ Schedule::command('notifications:send-digests')
     ->timezone((string) config('cou_youth.engagement_timezone', 'Africa/Kampala'))
     ->withoutOverlapping(30)
     ->onOneServer();
+
+// Online backups, when switched on in Admin > Settings > Backups. The command itself
+// skips days that are not due (weekly backups run on Mondays).
+Schedule::command('cou:backup-online')
+    ->dailyAt('02:30')
+    ->timezone((string) config('cou_youth.engagement_timezone', 'Africa/Kampala'))
+    ->withoutOverlapping(120)
+    ->onOneServer();

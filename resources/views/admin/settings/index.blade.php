@@ -13,6 +13,7 @@
         <button type="button" class="tab" data-tab-target="settings-mobile-app"><i class="fas fa-mobile-screen-button"></i> Mobile App</button>
         <button type="button" class="tab" data-tab-target="settings-sms"><i class="fas fa-comment-sms"></i> SMS</button>
         <button type="button" class="tab" data-tab-target="settings-mail"><i class="fas fa-envelope"></i> Email</button>
+        <button type="button" class="tab" data-tab-target="settings-security"><i class="fas fa-lock"></i> Security</button>
         <button type="button" class="tab" data-tab-target="settings-backups"><i class="fas fa-database"></i> Backups</button>
     </div>
 
@@ -95,25 +96,107 @@
         </div>
     </section>
 
+    <section id="settings-security" class="tab-panel">
+        <div class="card settings-card">
+            <div class="settings-section-head"><div><h2><i class="fas fa-lock"></i> Sign-in</h2><p>How long people stay signed in on the website and the admin area.</p></div></div>
+            <div class="form-grid">
+                <label>Sign people out after this long without activity
+                    <select name="session_lifetime">
+                        @foreach(\App\Services\Auth\SignInTimeouts::SESSION_CHOICES as $minutes => $label)
+                            <option value="{{ $minutes }}" @selected((int) old('session_lifetime', $timeouts['session'] ?? config('session.lifetime')) === $minutes)>{{ $label }}</option>
+                        @endforeach
+                    </select>
+                    <small>Every page they open starts the count again. People who tick "Remember me" when signing in stay signed in on that device even longer.</small>
+                </label>
+                <label>Ask again before sensitive actions after
+                    <select name="step_up_minutes">
+                        @foreach(\App\Services\Auth\SignInTimeouts::STEP_UP_CHOICES as $minutes => $label)
+                            <option value="{{ $minutes }}" @selected((int) old('step_up_minutes', $timeouts['step_up'] ?? config('cou_auth.step_up.minutes')) === $minutes)>{{ $label }}</option>
+                        @endforeach
+                    </select>
+                    <small>Changing roles, removing users, saving settings and downloading backups ask admins to confirm it is them again after this time.</small>
+                </label>
+            </div>
+        </div>
+    </section>
+
     <section id="settings-backups" class="tab-panel">
         <div class="card settings-card">
-            <div class="settings-section-head"><div><h2><i class="fas fa-database"></i> Backups</h2><p>Create a downloadable system backup or send a backup to the configured remote storage.</p></div></div>
-            <div class="backup-grid">
-                <div class="backup-option"><span class="backup-icon"><i class="fas fa-file-zipper"></i></span><div><strong>Download backup</strong><p>Create and download a ZIP backup to this device.</p><a class="btn btn-light" href="{{ route('admin.settings.backup') }}"><i class="fas fa-download"></i> Download backup</a></div></div>
-                <div class="backup-option"><span class="backup-icon"><i class="fas fa-cloud-arrow-up"></i></span><div><strong>Remote backup</strong><p>Send the backup to the configured S3 or remote/local backup destination.</p><button class="btn btn-light" type="submit" form="remoteBackupForm"><i class="fas fa-cloud-arrow-up"></i> Run remote backup</button></div></div>
+            <div class="settings-section-head"><div><h2><i class="fas fa-cloud-arrow-up"></i> Online backups</h2><p>Keep copies of the database and uploaded files with an online storage provider, so the platform can be restored if the server is lost. Any storage that works with Amazon S3 can be used.</p></div></div>
+            @if($errors->has('backup'))<div class="alert alert-error" role="alert">{{ $errors->first('backup') }}</div>@endif
+            @if(! $backupDriver)
+                <div class="alert alert-error backup-driver-note" role="status"><i class="fas fa-triangle-exclamation"></i> The server needs one more package before it can reach online storage. Ask your developer to run <code>composer require league/flysystem-aws-s3-v3</code> on the server.</div>
+            @endif
+            @php($backupProviders = \App\Services\Backups\OnlineBackups::PROVIDERS)
+            <div class="form-grid">
+                <label class="checkbox span-2 backup-switch"><input type="hidden" name="backup_online_enabled" value="0"><input type="checkbox" name="backup_online_enabled" value="1" @checked(old('backup_online_enabled', $backup['enabled']))> Back up automatically</label>
+                <label>How often
+                    <select name="backup_frequency">@foreach(\App\Services\Backups\OnlineBackups::FREQUENCIES as $value => $label)<option value="{{ $value }}" @selected(old('backup_frequency', $backup['frequency']) === $value)>{{ $label }}</option>@endforeach</select>
+                    <small>Backups run at 2:30 at night (Kampala time).</small>
+                </label>
+                <label>Backups to keep<input type="number" name="backup_keep" min="1" max="365" value="{{ old('backup_keep', $backup['keep']) }}" placeholder="e.g. 14"><small>Older copies are deleted from the storage after each backup.</small></label>
+                <label>Storage provider
+                    <select name="backup_provider" data-backup-provider>@foreach($backupProviders as $value => $provider)<option value="{{ $value }}" data-endpoint="{{ $provider['endpoint'] }}" @selected(old('backup_provider', $backup['provider']) === $value)>{{ $provider['label'] }}</option>@endforeach</select>
+                </label>
+                <label>Storage address (endpoint)<input type="url" name="backup_endpoint" inputmode="url" spellcheck="false" autocapitalize="off" value="{{ old('backup_endpoint', $backup['endpoint']) }}" placeholder="{{ $backupProviders[$backup['provider']]['endpoint'] ?: 'Leave blank for Amazon S3' }}" data-backup-endpoint><small>Shown in your provider's bucket details. Leave blank for Amazon S3.</small></label>
+                <label>Bucket name<input name="backup_bucket" spellcheck="false" autocapitalize="off" value="{{ old('backup_bucket', $backup['bucket']) }}" placeholder="e.g. cou-youth-backups"></label>
+                <label>Region<input name="backup_region" spellcheck="false" autocapitalize="off" value="{{ old('backup_region', $backup['region']) }}" placeholder="e.g. us-east-1, eu-central-003 or auto"></label>
+                <label>Access key ID<input name="backup_key" spellcheck="false" autocapitalize="off" autocomplete="off" value="{{ old('backup_key', $backup['key']) }}" placeholder="Key ID from your provider"></label>
+                <label>Secret access key<input type="password" name="backup_secret" autocomplete="new-password" placeholder="{{ $backup['secret'] !== '' ? 'Saved. Enter a new key only to change it' : 'Secret key from your provider' }}"><small>Stored encrypted and never shown again.</small></label>
+                <label>Folder in the bucket<input name="backup_folder" spellcheck="false" autocapitalize="off" value="{{ old('backup_folder', $backup['folder']) }}" placeholder="e.g. cou-youth-backups"></label>
+                <div class="backup-checks">
+                    <label class="checkbox"><input type="hidden" name="backup_include_uploads" value="0"><input type="checkbox" name="backup_include_uploads" value="1" @checked(old('backup_include_uploads', $backup['include_uploads']))> Include uploaded files (photos, logos, documents)</label>
+                    <label class="checkbox"><input type="hidden" name="backup_path_style" value="0"><input type="checkbox" name="backup_path_style" value="1" @checked(old('backup_path_style', $backup['path_style']))> Use path-style addresses (needed for MinIO and some providers)</label>
+                </div>
             </div>
+            <p class="backup-tip"><i class="fas fa-shield-halved"></i> Create a key that can only reach this one bucket. The server's .env file (passwords and APP_KEY) is never uploaded; keep a copy of it somewhere safe.</p>
+
+            <div class="backup-status">
+                <div>
+                    <strong>Last online backup</strong>
+                    @if($backupLast['at'])
+                        <p class="{{ $backupLast['ok'] ? 'is-ok' : 'is-failed' }}"><i class="fas {{ $backupLast['ok'] ? 'fa-circle-check' : 'fa-circle-xmark' }}"></i> {{ \Illuminate\Support\Carbon::parse($backupLast['at'])->timezone(config('cou_youth.engagement_timezone', 'Africa/Kampala'))->format('j M Y, H:i') }}: {{ $backupLast['message'] }}</p>
+                    @else
+                        <p>No online backup has run yet.</p>
+                    @endif
+                </div>
+                <div class="backup-status-actions">
+                    <button class="btn btn-light" type="submit" form="backupTestForm" @disabled(! $backupReady)><i class="fas fa-plug"></i> Test connection</button>
+                    <button class="btn btn-primary" type="submit" form="remoteBackupForm" @disabled(! $backupReady)><i class="fas fa-cloud-arrow-up"></i> Back up now</button>
+                </div>
+            </div>
+            @unless($backupReady)<p class="backup-tip">Fill in the bucket, access key and secret key, then press <strong>Save settings</strong> to test the connection.</p>@endunless
+        </div>
+
+        <div class="card settings-card backup-download">
+            <div class="settings-section-head"><div><h2><i class="fas fa-file-zipper"></i> Download a backup</h2><p>Save a ZIP backup to this device. It includes the .env file, so keep it private.</p></div><a class="btn btn-light" href="{{ route('admin.settings.backup') }}"><i class="fas fa-download"></i> Download backup</a></div>
         </div>
     </section>
 </div>
 
-<div class="settings-savebar"><span><i class="fas fa-circle-info"></i> Save changes made in Branding, Appearance, Mobile App, SMS or Email tabs.</span><button class="btn btn-primary" type="submit"><i class="fas fa-floppy-disk"></i> Save settings</button></div>
+<div class="settings-savebar"><span><i class="fas fa-circle-info"></i> Saves every tab: Branding, Appearance, Mobile App, SMS, Email, Security and Backups.</span><button class="btn btn-primary" type="submit"><i class="fas fa-floppy-disk"></i> Save settings</button></div>
 </form>
 
 <form id="remoteBackupForm" method="POST" action="{{ route('admin.settings.backup-remote') }}" hidden>
     @csrf
 </form>
+<form id="backupTestForm" method="POST" action="{{ route('admin.settings.backup-test') }}" hidden>
+    @csrf
+</form>
+<script>
+(() => {
+    // Suggest the storage address format for the chosen provider.
+    const provider = document.querySelector('[data-backup-provider]');
+    const endpoint = document.querySelector('[data-backup-endpoint]');
+    if (!provider || !endpoint) return;
+    provider.addEventListener('change', () => {
+        const hint = provider.selectedOptions[0]?.dataset.endpoint || '';
+        endpoint.placeholder = hint || 'Leave blank for Amazon S3';
+    });
+})();
+</script>
 
 <style>
-.settings-tabs-wrap{min-width:0}.settings-tabs{margin-top:0;position:sticky;top:var(--top-h);background:var(--bg);z-index:20;padding-top:4px}.settings-card{max-width:1000px}.settings-section-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:18px}.settings-section-head h2{margin:0;font-size:1.25rem}.settings-section-head h2 i{color:var(--primary);margin-right:8px}.settings-section-head p{margin:6px 0 0;color:var(--muted);max-width:720px}.form-grid small{display:block;margin-top:6px;color:var(--muted);font-weight:400;line-height:1.4}.brand-preview{border:1px solid var(--border);border-radius:11px;padding:12px;background:#fafafa}.brand-preview>span{display:block;font-size:0.75rem;font-weight:800;color:#4b5563;margin-bottom:9px}.preview-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.preview-box{display:grid;place-items:center;border:1px solid var(--border);background:#fff;border-radius:11px;overflow:hidden}.preview-logo{width:150px;height:76px}.preview-favicon{width:52px;height:52px}.preview-box img{display:block;max-width:100%;max-height:100%;object-fit:contain;padding:5px}.preview-empty{color:#9ca3af;gap:4px}.preview-empty small{margin:0}.app-links-preview{margin-top:16px;background:#24183f;border-color:#24183f}.app-links-preview>span{color:#ddd4ef}.app-links-preview p{margin:0;color:#ddd4ef}.brand-display{border:1px solid var(--border);border-radius:11px;padding:12px 14px;margin:0}.brand-display legend{font-weight:700;padding:0 6px}.backup-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.backup-option{display:flex;gap:14px;border:1px solid var(--border);border-radius:12px;padding:16px;background:#fafafa}.backup-icon{width:46px;height:46px;min-width:46px;border-radius:11px;display:grid;place-items:center;background:#ede9fe;color:var(--primary);font-size:1.1875rem}.backup-option strong{display:block;margin-bottom:4px}.backup-option p{margin:0 0 13px;color:var(--muted);line-height:1.5}.settings-savebar{position:sticky;bottom:0;z-index:30;margin-top:16px;padding:12px 14px;background:rgba(255,255,255,.96);backdrop-filter:blur(8px);border:1px solid var(--border);border-radius:12px;display:flex;align-items:center;justify-content:space-between;gap:12px;box-shadow:0 -6px 24px rgba(15,23,42,.06)}.settings-savebar span{color:var(--muted);font-size:0.8125rem}.settings-savebar span i{color:var(--primary);margin-right:5px}@media(max-width:800px){.settings-tabs{top:68px}.backup-grid{grid-template-columns:1fr}.settings-savebar{align-items:stretch;flex-direction:column}.settings-savebar .btn{width:100%}.preview-logo{width:120px;height:66px}}
+.settings-tabs-wrap{min-width:0}.settings-tabs{margin-top:0;position:sticky;top:var(--top-h);background:var(--bg);z-index:20;padding-top:4px}.settings-card{max-width:1000px}.settings-section-head{display:flex;justify-content:space-between;align-items:flex-start;gap:16px;margin-bottom:18px}.settings-section-head h2{margin:0;font-size:1.25rem}.settings-section-head h2 i{color:var(--primary);margin-right:8px}.settings-section-head p{margin:6px 0 0;color:var(--muted);max-width:720px}.form-grid small{display:block;margin-top:6px;color:var(--muted);font-weight:400;line-height:1.4}.brand-preview{border:1px solid var(--border);border-radius:11px;padding:12px;background:#fafafa}.brand-preview>span{display:block;font-size:0.75rem;font-weight:800;color:#4b5563;margin-bottom:9px}.preview-row{display:flex;align-items:center;gap:12px;flex-wrap:wrap}.preview-box{display:grid;place-items:center;border:1px solid var(--border);background:#fff;border-radius:11px;overflow:hidden}.preview-logo{width:150px;height:76px}.preview-favicon{width:52px;height:52px}.preview-box img{display:block;max-width:100%;max-height:100%;object-fit:contain;padding:5px}.preview-empty{color:#9ca3af;gap:4px}.preview-empty small{margin:0}.app-links-preview{margin-top:16px;background:#24183f;border-color:#24183f}.app-links-preview>span{color:#ddd4ef}.app-links-preview p{margin:0;color:#ddd4ef}.brand-display{border:1px solid var(--border);border-radius:11px;padding:12px 14px;margin:0}.brand-display legend{font-weight:700;padding:0 6px}.backup-switch{font-size:.95rem!important}.backup-checks{display:grid;gap:8px;align-content:start;padding-top:22px}.backup-tip{margin:14px 0 0;color:var(--muted);font-size:.85rem}.backup-tip i{color:var(--primary);margin-right:5px}.backup-driver-note code{background:#fff;padding:1px 6px;border-radius:6px}.backup-status{margin-top:16px;padding:14px;border:1px solid var(--border);border-radius:12px;background:#fafafa;display:flex;justify-content:space-between;gap:14px;align-items:center;flex-wrap:wrap}.backup-status p{margin:4px 0 0;font-size:.88rem;color:var(--muted)}.backup-status .is-ok{color:#15803d}.backup-status .is-failed{color:#b91c1c}.backup-status-actions{display:flex;gap:8px;flex-wrap:wrap}.backup-download{margin-top:16px}.backup-download .settings-section-head{margin:0;align-items:center}.backup-grid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:14px}.backup-option{display:flex;gap:14px;border:1px solid var(--border);border-radius:12px;padding:16px;background:#fafafa}.backup-icon{width:46px;height:46px;min-width:46px;border-radius:11px;display:grid;place-items:center;background:#ede9fe;color:var(--primary);font-size:1.1875rem}.backup-option strong{display:block;margin-bottom:4px}.backup-option p{margin:0 0 13px;color:var(--muted);line-height:1.5}.settings-savebar{position:sticky;bottom:0;z-index:30;margin-top:16px;padding:12px 14px;background:rgba(255,255,255,.96);backdrop-filter:blur(8px);border:1px solid var(--border);border-radius:12px;display:flex;align-items:center;justify-content:space-between;gap:12px;box-shadow:0 -6px 24px rgba(15,23,42,.06)}.settings-savebar span{color:var(--muted);font-size:0.8125rem}.settings-savebar span i{color:var(--primary);margin-right:5px}@media(max-width:800px){.settings-tabs{top:68px}.backup-grid{grid-template-columns:1fr}.settings-savebar{align-items:stretch;flex-direction:column}.settings-savebar .btn{width:100%}.preview-logo{width:120px;height:66px}}
 </style>
 @endsection

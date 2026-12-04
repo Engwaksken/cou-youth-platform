@@ -39,6 +39,9 @@ class AppServiceProvider extends ServiceProvider
 
         $this->configureRateLimiters();
 
+        // Sign-in timeouts chosen in Admin > Settings > Security (must run before the session starts).
+        \App\Services\Auth\SignInTimeouts::apply();
+
         // @pageText('home.hero_title') prints editable public-page wording (escaped).
         Blade::directive('pageText', fn (string $expression): string => "<?php echo \\App\\Support\\PageText::render({$expression}); ?>");
 

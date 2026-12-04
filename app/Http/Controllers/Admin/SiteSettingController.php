@@ -6,7 +6,10 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\SiteSetting;
+use App\Services\Auth\SignInTimeouts;
+use App\Services\Backups\OnlineBackups;
 use App\Services\Branding\AppearanceService;
+use Illuminate\Support\Facades\Crypt;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
 use Illuminate\Support\Facades\Storage;
@@ -20,9 +23,16 @@ class SiteSettingController extends Controller
             $settings = SiteSetting::pluck('value', 'key')->toArray();
         } catch (\Throwable $e) {
         }
+        $backups = app(OnlineBackups::class);
+
         return view('admin.settings.index', [
             'settings' => $settings,
             'appearance' => app(AppearanceService::class)->data(),
+            'timeouts' => SignInTimeouts::saved(),
+            'backup' => $backups->settings(),
+            'backupReady' => $backups->isConfigured(),
+            'backupDriver' => OnlineBackups::driverInstalled(),
+            'backupLast' => $backups->lastRun(),
         ]);
     }
 
@@ -62,7 +72,25 @@ class SiteSettingController extends Controller
             'body_font' => ['nullable', Rule::in(array_keys(AppearanceService::FONTS))],
             'theme_style' => ['nullable', Rule::in(array_keys(AppearanceService::STYLES))],
             'reset_appearance' => ['nullable', 'boolean'],
+            'session_lifetime' => ['nullable', Rule::in(array_keys(SignInTimeouts::SESSION_CHOICES))],
+            'step_up_minutes' => ['nullable', Rule::in(array_keys(SignInTimeouts::STEP_UP_CHOICES))],
+            'backup_online_enabled' => ['nullable', 'boolean'],
+            'backup_provider' => ['nullable', Rule::in(array_keys(OnlineBackups::PROVIDERS))],
+            'backup_endpoint' => ['nullable', 'string', 'max:300', 'url:https,http'],
+            'backup_region' => ['nullable', 'string', 'max:60', 'regex:/^[a-z0-9-]+$/i'],
+            'backup_bucket' => ['nullable', 'string', 'max:120', 'regex:/^[a-z0-9.\-_]+$/i'],
+            'backup_key' => ['nullable', 'string', 'max:200'],
+            'backup_secret' => ['nullable', 'string', 'max:300'],
+            'backup_folder' => ['nullable', 'string', 'max:120', 'regex:/^[a-zA-Z0-9._\-\/]+$/'],
+            'backup_path_style' => ['nullable', 'boolean'],
+            'backup_frequency' => ['nullable', Rule::in(array_keys(OnlineBackups::FREQUENCIES))],
+            'backup_keep' => ['nullable', 'integer', 'min:1', 'max:365'],
+            'backup_include_uploads' => ['nullable', 'boolean'],
         ], [
+            'backup_endpoint.url' => 'Enter the full storage address, starting with https://.',
+            'backup_region.regex' => 'Enter the region code, for example us-east-1 or eu-central-003.',
+            'backup_bucket.regex' => 'A bucket name has only letters, numbers, dots, dashes and underscores.',
+            'backup_folder.regex' => 'A folder name has only letters, numbers, dots, dashes, underscores and slashes.',
             '*.regex' => 'Choose a colour from the colour picker.',
             'cou_logo.mimes' => 'Upload the Church of Uganda logo as a PNG or JPEG image.',
             'cou_logo.max' => 'The Church of Uganda logo must be 1.5 MB or smaller.',
@@ -116,6 +144,25 @@ class SiteSettingController extends Controller
         }
 
         AppearanceService::forget();
+
+        foreach (['session_lifetime', 'step_up_minutes'] as $key) {
+            if (! empty($data[$key])) SiteSetting::set($key, $data[$key]);
+        }
+        SignInTimeouts::forget();
+
+        // Online backups: the form always sends these, so only save when the backup fields are present.
+        if ($request->has('backup_bucket')) {
+            foreach (['backup_provider', 'backup_endpoint', 'backup_region', 'backup_bucket', 'backup_key', 'backup_folder', 'backup_frequency', 'backup_keep'] as $key) {
+                SiteSetting::set($key, isset($data[$key]) ? trim((string) $data[$key]) : null);
+            }
+            foreach (['backup_online_enabled', 'backup_path_style', 'backup_include_uploads'] as $key) {
+                SiteSetting::set($key, $request->boolean($key) ? '1' : '0');
+            }
+            // The secret is never shown again; a blank field keeps the saved one.
+            if (! empty($data['backup_secret'])) {
+                SiteSetting::set('backup_secret', Crypt::encryptString($data['backup_secret']));
+            }
+        }
 
         return back()->with('success', $request->boolean('reset_appearance') ? 'Settings saved. Appearance is back to the default look.' : 'Settings saved.');
     }
@@ -175,26 +222,27 @@ class SiteSettingController extends Controller
         return response()->download($full);
     }
 
-    public function backupRemote()
+    /** Back up to the online storage now (Settings > Backups > Back up now). */
+    public function backupRemote(OnlineBackups $backups)
     {
-        $dir = storage_path('app/backups');
-        if (! is_dir($dir)) mkdir($dir, 0755, true);
-        $file = 'backup-' . date('Ymd-His') . '.zip';
-        $full = $dir . DIRECTORY_SEPARATOR . $file;
-        $zip = new \ZipArchive();
-        $zip->open($full, \ZipArchive::CREATE | \ZipArchive::OVERWRITE);
-        $db = database_path('database.sqlite');
-        if (file_exists($db)) $zip->addFile($db, 'database.sqlite');
-        $zip->close();
         try {
-            $s3 = config('filesystems.disks.s3.key') ? 's3' : null;
-            if ($s3) {
-                Storage::disk('s3')->put('backups/' . $file, file_get_contents($full));
-                return back()->with('success', 'Backup stored to S3: backups/' . $file);
-            }
+            $name = $backups->run();
+
+            return redirect()->to(route('admin.settings.index').'#settings-backups')->with('success', 'Backup uploaded to online storage: '.$name);
         } catch (\Throwable $e) {
-            return back()->with('success', 'Remote backup failed, kept locally: ' . $file);
+            return redirect()->to(route('admin.settings.index').'#settings-backups')->withErrors(['backup' => 'Online backup failed: '.$e->getMessage()]);
         }
-        return back()->with('success', 'S3 not configured; backup kept locally: ' . $file);
+    }
+
+    /** Checks the saved online storage settings by writing and removing a small file. */
+    public function backupTest(OnlineBackups $backups)
+    {
+        try {
+            $backups->testConnection();
+
+            return redirect()->to(route('admin.settings.index').'#settings-backups')->with('success', 'Connected to the online storage. Backups can be saved there.');
+        } catch (\Throwable $e) {
+            return redirect()->to(route('admin.settings.index').'#settings-backups')->withErrors(['backup' => 'Could not connect: '.$e->getMessage()]);
+        }
     }
 }

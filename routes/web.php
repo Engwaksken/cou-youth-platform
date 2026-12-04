@@ -348,7 +348,8 @@ Route::middleware(['auth', 'cms.access', 'two-factor'])->prefix('admin')->name('
     Route::get('settings', [SiteSettingController::class, 'index'])->name('settings.index');
     Route::put('settings', [SiteSettingController::class, 'update'])->middleware('step.up')->name('settings.update');
     Route::get('settings/backup', [SiteSettingController::class, 'backup'])->middleware('step.up')->name('settings.backup');
-    Route::post('settings/backup-remote', [SiteSettingController::class, 'backupRemote'])->middleware('step.up')->name('settings.backup-remote');
+    Route::post('settings/backup-remote', [SiteSettingController::class, 'backupRemote'])->middleware(['step.up', 'throttle:6,1'])->name('settings.backup-remote');
+    Route::post('settings/backup-test', [SiteSettingController::class, 'backupTest'])->middleware(['step.up', 'throttle:10,1'])->name('settings.backup-test');
     Route::get('bulk-messages', [BulkMessageController::class, 'index'])->name('bulk.index');
     Route::post('bulk-messages', [BulkMessageController::class, 'store'])->middleware('step.up')->name('bulk.store');
 });
