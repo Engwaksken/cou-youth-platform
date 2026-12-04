@@ -28,7 +28,7 @@
             @foreach($p['courses'] as $row)
                 <li class="{{ $row['done'] ? 'is-done' : '' }}">
                     <i class="fas {{ $row['done'] ? 'fa-circle-check' : ($row['enrolled'] ? 'fa-circle-half-stroke' : 'fa-circle') }}" aria-hidden="true"></i>
-                    <a href="{{ route('public.courses.show', $row['course']) }}">{{ $row['course']->title }}</a>
+                    <a href="{{ route('youth.courses.show', $row['course']) }}">{{ $row['course']->title }}</a>
                     <small class="muted">
                         @if($row['done']) Done
                         @elseif($row['completed']) Quizzes {{ $row['quizzes_passed'] }}/{{ $row['quizzes_total'] }} passed

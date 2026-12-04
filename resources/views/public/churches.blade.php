@@ -307,17 +307,31 @@
     if (!btn) return;
     var err = document.getElementById('near-me-error');
     function fail(message) { err.textContent = message; err.hidden = false; btn.disabled = false; }
+    function go(pos) {
+        var url = new URL(window.location.href);
+        url.searchParams.set('lat', pos.coords.latitude.toFixed(2));
+        url.searchParams.set('lng', pos.coords.longitude.toFixed(2));
+        url.searchParams.delete('page');
+        window.location.assign(url.toString());
+    }
+    function explain(error) {
+        if (error && error.code === 1) {
+            fail('Location access is blocked for this site. Allow location for this page in your browser settings, then try again.');
+        } else if (error && error.code === 3) {
+            fail('Finding your location took too long. Move somewhere with better signal and try again, or search by name.');
+        } else {
+            fail('We could not get your location. Make sure location is turned on, or search by name instead.');
+        }
+    }
     btn.addEventListener('click', function () {
+        err.hidden = true;
+        if (!window.isSecureContext) { fail('Location only works when the site is opened over https://. Search by name instead.'); return; }
         if (!('geolocation' in navigator)) { fail('Your browser cannot share your location. Try searching by name instead.'); return; }
         btn.disabled = true;
-        navigator.geolocation.getCurrentPosition(function (pos) {
-            var url = new URL(window.location.href);
-            url.searchParams.set('lat', pos.coords.latitude.toFixed(2));
-            url.searchParams.set('lng', pos.coords.longitude.toFixed(2));
-            url.searchParams.delete('page');
-            window.location.assign(url.toString());
-        }, function () {
-            fail('We could not get your location. Check your browser permissions, or search by name instead.');
+        // Try a quick network fix first; if that fails (common indoors on phones), ask for GPS.
+        navigator.geolocation.getCurrentPosition(go, function (first) {
+            if (first && first.code === 1) { explain(first); return; }
+            navigator.geolocation.getCurrentPosition(go, explain, { enableHighAccuracy: true, timeout: 20000, maximumAge: 0 });
         }, { enableHighAccuracy: false, timeout: 10000, maximumAge: 600000 });
     });
 })();

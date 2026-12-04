@@ -76,17 +76,43 @@ final class YouthPortalTest extends TestCase
 
         $this->actingAs($user)->get('/profile')->assertOk()
             ->assertSee('Your local church')
-            ->assertSee('value="'.$localChurch->id.'" data-diocese="'.$dioceseId.'"', false)
+            ->assertSee('"id":'.$localChurch->id.',"d":'.$dioceseId, false)
             ->assertSee('St Mark Local Church')
-            ->assertSee('value="'.$otherChurch->id.'" data-diocese="'.$otherDiocese->id.'"', false)
+            ->assertSee('"id":'.$otherChurch->id.',"d":'.$otherDiocese->id, false)
             ->assertSee('St Luke Local Church')
-            ->assertSee("option.dataset.diocese !== selectedDiocese", false);
+            ->assertSee('c.d === dioceseId', false)
+            ->assertSee('Other (type my church)', false);
 
         $this->from('/profile')->put('/profile', [
             'diocese_id' => $dioceseId,
             'organisation_unit_id' => $otherChurch->id,
             'date_of_birth' => '2003-04-15',
         ])->assertRedirect('/profile')->assertSessionHasErrors('organisation_unit_id');
+    }
+
+    public function test_youth_can_type_a_church_that_is_not_listed(): void
+    {
+        $user = User::factory()->create();
+        $dioceseId = $this->dioceseId();
+
+        $this->actingAs($user)->from('/profile')->put('/profile', [
+            'diocese_id' => $dioceseId,
+            'organisation_unit_id' => 'other',
+            'date_of_birth' => '2003-04-15',
+        ])->assertRedirect('/profile')->assertSessionHasErrors('other_church_name');
+
+        $this->actingAs($user)->put('/profile', [
+            'diocese_id' => $dioceseId,
+            'organisation_unit_id' => 'other',
+            'other_church_name' => "St Peter's Church, Kyebando",
+            'date_of_birth' => '2003-04-15',
+        ])->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('youth_profiles', [
+            'user_id' => $user->id,
+            'organisation_unit_id' => null,
+            'other_church_name' => "St Peter's Church, Kyebando",
+        ]);
     }
 
     public function test_youth_can_join_and_leave_an_active_life_group(): void

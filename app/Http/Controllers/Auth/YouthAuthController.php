@@ -13,6 +13,7 @@ use App\Services\Auth\RegistrationFollowUp;
 use App\Services\Auth\VerificationService;
 use App\Services\Safeguarding\AgeCategoryService;
 use App\Support\ChurchOfUgandaDioceses;
+use App\Support\LocalChurches;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
@@ -75,7 +76,10 @@ final class YouthAuthController extends Controller
 
     public function showRegister(): View
     {
-        return view('auth.youth-register', ['dioceses' => ChurchOfUgandaDioceses::options()]);
+        return view('auth.youth-register', [
+            'dioceses' => ChurchOfUgandaDioceses::options(),
+            'churches' => LocalChurches::all(),
+        ]);
     }
 
     public function register(Request $request): RedirectResponse
@@ -88,6 +92,8 @@ final class YouthAuthController extends Controller
             'password' => ['required', 'confirmed', Password::min(8)->mixedCase()->numbers()],
             'date_of_birth' => ['required', 'date', 'before:today'],
             'diocese_id' => ['required', 'integer', ChurchOfUgandaDioceses::existsRule()],
+            'organisation_unit_id' => ['nullable', 'string', 'max:20'],
+            'other_church_name' => ['nullable', 'string', 'max:190'],
             'school_institution' => ['nullable', 'string', 'max:255'],
             'guardian_name' => ['nullable', 'string', 'max:150'],
             'guardian_relationship' => ['nullable', 'string', 'max:100'],
@@ -95,6 +101,8 @@ final class YouthAuthController extends Controller
             'guardian_email' => ['nullable', 'email', 'max:190'],
             'guardian_confirmed' => ['nullable', 'boolean'],
         ], [], ['diocese_id' => 'diocese']);
+
+        $church = LocalChurches::resolveChoice($data['organisation_unit_id'] ?? null, $data['other_church_name'] ?? null, (int) $data['diocese_id']);
 
         try {
             $category = $this->ages->resolve($data['date_of_birth']);
@@ -113,7 +121,7 @@ final class YouthAuthController extends Controller
 
         $phone = $this->checkPhones($data);
 
-        $user = DB::transaction(function () use ($data, $category, $phone): User {
+        $user = DB::transaction(function () use ($data, $category, $phone, $church): User {
             $user = User::create([
                 'name' => $data['name'],
                 'email' => $data['email'],
@@ -126,6 +134,8 @@ final class YouthAuthController extends Controller
                 'date_of_birth' => $data['date_of_birth'],
                 'age_category' => $category,
                 'diocese_id' => (int) $data['diocese_id'],
+                'organisation_unit_id' => $church['organisation_unit_id'],
+                'other_church_name' => $church['other_church_name'],
                 'school_institution' => $data['school_institution'] ?? null,
                 'interests' => [],
                 'safeguarding_verified' => false,

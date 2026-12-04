@@ -29,7 +29,9 @@ final class YouthEngagementController extends Controller
             'user_id' => $request->user()->id,
         ]);
 
-        return back()->with('success', 'You are now enrolled in '.$course->title.'.');
+        // Lessons and progress live in the youth portal, not on the public site.
+        return redirect()->route('youth.courses.show', $course)
+            ->with('success', 'You are now enrolled in '.$course->title.'.');
     }
 
     public function completeLesson(Request $request, Lesson $lesson, CertificateService $certificates): RedirectResponse
@@ -82,7 +84,7 @@ final class YouthEngagementController extends Controller
             $certificates->issue($course, $request->user());
         }
 
-        return back()->with('success', $progress === 100
+        return redirect()->route('youth.courses.show', $course)->with('success', $progress === 100
             ? 'Course completed. Your certificate is ready.'
             : 'Lesson completed. Course progress is now '.$progress.'%.');
     }

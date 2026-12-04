@@ -174,11 +174,19 @@ final class PublicSiteController extends Controller
         ));
     }
 
-    public function courseShow(Course $course): View
+    public function courseShow(Request $request, Course $course): View|RedirectResponse
     {
         abort_unless((bool) $course->is_published, 404);
 
-        $course->load('lessons');
+        // Enrolled youth study inside their portal, where lessons and progress live.
+        if ($request->user() && \App\Models\CourseEnrolment::query()
+            ->where('course_id', $course->id)
+            ->where('user_id', $request->user()->id)
+            ->exists()) {
+            return redirect()->route('youth.courses.show', $course);
+        }
+
+        $course->load(['lessons' => fn ($query) => $query->where('is_published', true)]);
         $relatedCourses = Course::query()
             ->where('is_published', true)
             ->whereKeyNot($course->getKey())
@@ -236,7 +244,8 @@ final class PublicSiteController extends Controller
             $near = ['lat' => round($lat, 2), 'lng' => round($lng, 2)];
             $scale = cos(deg2rad($near['lat']));
             // Equirectangular approximation: accurate enough to rank nearby churches.
-            $query->whereNotNull('latitude')->whereNotNull('longitude')
+            // Churches without map coordinates still show, after the mapped ones.
+            $query->orderByRaw('CASE WHEN latitude IS NULL OR longitude IS NULL THEN 1 ELSE 0 END')
                 ->orderByRaw(
                     '((latitude - ?) * (latitude - ?)) + (((longitude - ?) * ?) * ((longitude - ?) * ?))',
                     [$near['lat'], $near['lat'], $near['lng'], $scale, $near['lng'], $scale],
@@ -247,10 +256,12 @@ final class PublicSiteController extends Controller
 
         $items = $query->paginate(12)->withQueryString();
         if ($near !== null) {
-            $items->getCollection()->each(fn (ChurchLocation $church) => $church->setAttribute(
-                'distance_km',
-                $this->distanceKm($near['lat'], $near['lng'], (float) $church->latitude, (float) $church->longitude),
-            ));
+            $items->getCollection()
+                ->filter(fn (ChurchLocation $church) => $church->latitude !== null && $church->longitude !== null)
+                ->each(fn (ChurchLocation $church) => $church->setAttribute(
+                    'distance_km',
+                    $this->distanceKm($near['lat'], $near['lng'], (float) $church->latitude, (float) $church->longitude),
+                ));
         }
 
         return view('public.churches', array_merge(

@@ -6,6 +6,7 @@ namespace App\Support;
 
 use Illuminate\Support\Collection;
 use Illuminate\Support\Facades\DB;
+use Illuminate\Validation\ValidationException;
 
 /**
  * Active local churches with the diocese each one sits in, worked out by
@@ -57,6 +58,47 @@ final class LocalChurches
     public static function inDiocese(int $dioceseId): Collection
     {
         return self::all()->where('diocese_id', $dioceseId)->values();
+    }
+
+    /** Value of the "Other" option in church pickers, for a church not in the list. */
+    public const OTHER = 'other';
+
+    /**
+     * Validate a church picker answer against the chosen diocese.
+     *
+     * @return array{organisation_unit_id: ?int, other_church_name: ?string}
+     *
+     * @throws ValidationException
+     */
+    public static function resolveChoice(mixed $churchId, mixed $otherName, int $dioceseId, bool $required = false): array
+    {
+        $churchId = is_string($churchId) ? trim($churchId) : $churchId;
+        $otherName = trim((string) $otherName);
+
+        if ($churchId === self::OTHER) {
+            if ($otherName === '') {
+                throw ValidationException::withMessages(['other_church_name' => 'Type the name of your church.']);
+            }
+            if (mb_strlen($otherName) > 190) {
+                throw ValidationException::withMessages(['other_church_name' => 'Keep the church name under 190 characters.']);
+            }
+
+            return ['organisation_unit_id' => null, 'other_church_name' => $otherName];
+        }
+
+        if ($churchId === null || $churchId === '') {
+            if ($required) {
+                throw ValidationException::withMessages(['organisation_unit_id' => 'Choose your church, or pick "Other" and type it in.']);
+            }
+
+            return ['organisation_unit_id' => null, 'other_church_name' => null];
+        }
+
+        if (! ctype_digit((string) $churchId) || ! self::belongsTo((int) $churchId, $dioceseId)) {
+            throw ValidationException::withMessages(['organisation_unit_id' => 'Choose a local church in your selected diocese.']);
+        }
+
+        return ['organisation_unit_id' => (int) $churchId, 'other_church_name' => null];
     }
 
     /** Whether the church is active and in the given diocese. */

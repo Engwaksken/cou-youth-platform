@@ -108,6 +108,19 @@
                         </div>
 
                         <div class="form-field">
+                            <label for="register-church">Local church <span class="optional">(optional)</span></label>
+                            @include('partials.church-picker', [
+                                'id' => 'register-church',
+                                'churches' => $churches,
+                                'dioceseSelect' => '#diocese_id',
+                                'selectedChurch' => old('organisation_unit_id'),
+                                'otherChurch' => old('other_church_name'),
+                                'selectClass' => 'field',
+                                'inputClass' => 'field',
+                            ])
+                        </div>
+
+                        <div class="form-field">
                             <label for="school_institution">School / institution</label>
                             <input id="school_institution" class="field" name="school_institution" value="{{ old('school_institution') }}" placeholder="School, college, university or work">
                         </div>
@@ -488,7 +501,7 @@
             activatePanel('account-panel');
         @elseif($errors->has('guardian_name') || $errors->has('guardian_relationship') || $errors->has('guardian_phone') || $errors->has('guardian_email') || $errors->has('guardian_confirmed'))
             activatePanel('guardian-panel');
-        @elseif($errors->has('date_of_birth') || $errors->has('diocese_id') || $errors->has('school_institution'))
+        @elseif($errors->has('date_of_birth') || $errors->has('diocese_id') || $errors->has('organisation_unit_id') || $errors->has('other_church_name') || $errors->has('school_institution'))
             activatePanel('profile-panel');
         @endif
     });

@@ -90,7 +90,7 @@
             <div class="collapse-body" id="dash-learn">
                 @if($continueCourse)
                     @php($pct = (int) $continueCourse->progress_percent)
-                    <a class="course-row" href="{{ route('public.courses.show', $continueCourse->course) }}">
+                    <a class="course-row" href="{{ route('youth.courses.show', $continueCourse->course) }}">
                         <span class="row-icon"><i class="{{ $continueCourse->course->iconClasses('fa-book-open') }}" aria-hidden="true"></i></span>
                         <span class="row-copy">
                             <strong>{{ $continueCourse->course->title }}</strong>

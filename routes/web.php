@@ -126,6 +126,7 @@ Route::middleware(['auth', 'phone.verified'])->group(function (): void {
     Route::patch('/notifications/read-all', [YouthPortalController::class, 'readAllNotifications'])->name('youth.notifications.read-all');
     Route::patch('/notifications/{receipt}/read', [YouthPortalController::class, 'readNotification'])->name('youth.notifications.read');
     Route::get('/my-learning', [YouthPortalController::class, 'learning'])->name('youth.learning');
+    Route::get('/my-learning/{course}', [YouthPortalController::class, 'course'])->name('youth.courses.show');
     Route::get('/my-progress', [YouthPortalController::class, 'progress'])->name('youth.progress');
     Route::get('/media-services', [YouthPortalController::class, 'media'])->name('youth.media');
     Route::get('/annual-theme', [YouthPortalController::class, 'annualTheme'])->name('youth.annual-theme');

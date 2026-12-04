@@ -74,7 +74,7 @@
                     @php([$badgeClass, $badgeIcon, $badgeText] = $statusBadge[$row['status']])
                     <tr>
                         <td data-label="Course">
-                            @if($row['course'])<a href="{{ route('public.courses.show', $row['course']) }}"><strong>{{ $row['course']->title }}</strong></a>@else<strong>Course no longer available</strong>@endif
+                            @if($row['course'])<a href="{{ route('youth.courses.show', $row['course']) }}"><strong>{{ $row['course']->title }}</strong></a>@else<strong>Course no longer available</strong>@endif
                             <span class="badge {{ $badgeClass }}"><i class="fas {{ $badgeIcon }}" aria-hidden="true"></i> {{ $badgeText }}</span>
                         </td>
                         <td data-label="Progress">

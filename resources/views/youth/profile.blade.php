@@ -8,7 +8,7 @@
     $photoUrl = auth()->user()->photoUrl();
     // Open the tab that has a problem after a failed save.
     $tabErrors = [
-        'basics' => $errors->hasAny(['date_of_birth', 'diocese_id', 'organisation_unit_id', 'school_institution', 'phone', 'photo', 'remove_photo']),
+        'basics' => $errors->hasAny(['date_of_birth', 'diocese_id', 'organisation_unit_id', 'other_church_name', 'school_institution', 'phone', 'photo', 'remove_photo']),
         'interests' => $errors->hasAny(['interests', 'talents', 'skills', 'ministry_interests']),
         'privacy' => $errors->has('profile_public'),
     ];
@@ -43,7 +43,7 @@
             <h1>{{ $me->name }}</h1>
             <p class="pf-headline">
                 @if($profile?->school_institution)<span><i class="fas fa-graduation-cap" aria-hidden="true"></i> {{ $profile->school_institution }}</span>@endif
-                @if($profile?->organisationUnit)<span><i class="fas fa-church" aria-hidden="true"></i> {{ $profile->organisationUnit->name }}</span>@endif
+                @if($profile?->organisationUnit || $profile?->other_church_name)<span><i class="fas fa-church" aria-hidden="true"></i> {{ $profile->organisationUnit?->name ?? $profile->other_church_name }}</span>@endif
                 @if($profile?->diocese)<span><i class="fas fa-location-dot" aria-hidden="true"></i> {{ $profile->diocese->name }}</span>@endif
             </p>
             <div class="pf-badges">
@@ -118,7 +118,7 @@
                     <dl class="pf-details">
                         <div><dt>Email</dt><dd>{{ $maskEmail($me->email) ?: 'Not added' }}</dd></div>
                         <div><dt>Phone</dt><dd>{{ $maskedPhone ?: 'Not added' }}</dd></div>
-                        <div><dt>Local church</dt><dd>{{ $profile?->organisationUnit?->name ?: 'Not chosen' }}</dd></div>
+                        <div><dt>Local church</dt><dd>{{ $profile?->organisationUnit?->name ?: ($profile?->other_church_name ?: 'Not chosen') }}</dd></div>
                         <div><dt>Diocese</dt><dd>{{ $profile?->diocese?->name ?: 'Not chosen' }}</dd></div>
                         <div><dt>Age group</dt><dd>{{ $ageLabel ?: 'Not set' }}</dd></div>
                         <div><dt>Visibility</dt><dd>{{ $profile?->profile_public && $profile?->age_category !== 'teen' ? 'Listed in the Youth Directory' : 'Private' }}</dd></div>
@@ -156,18 +156,20 @@
                 <small>We use this to show you the right age group. It's never shown publicly.</small>
             </label>
             <label>Your diocese
-                <select name="diocese_id" required>
+                <select name="diocese_id" id="profile-diocese" required>
                     <option value="">Choose your Church of Uganda diocese</option>
                     @foreach($dioceses as $diocese)<option value="{{ $diocese->id }}" @selected((string) old('diocese_id', $profile?->diocese_id) === (string) $diocese->id)>{{ $diocese->name }}</option>@endforeach
                 </select>
             </label>
-            <label>Your local church
-                <select name="organisation_unit_id" id="profile-local-church">
-                    <option value="">Choose your local church</option>
-                    @foreach($units as $unit)<option value="{{ $unit->id }}" data-diocese="{{ $unit->diocese_id }}" @selected((string) old('organisation_unit_id', $profile?->organisation_unit_id) === (string) $unit->id)>{{ $unit->name }}{{ $unit->parish ? " ({$unit->parish})" : "" }}</option>@endforeach
-                </select>
-                <small>Churches are filtered by the diocese you selected.</small>
-            </label>
+            <div class="form-field-group">
+                <span class="form-field-label">Your local church</span>
+                @include('partials.church-picker', [
+                    'churches' => $units,
+                    'dioceseSelect' => '#profile-diocese',
+                    'selectedChurch' => old('organisation_unit_id', $profile?->organisation_unit_id),
+                    'otherChurch' => old('other_church_name', $profile?->other_church_name),
+                ])
+            </div>
             <label>Mobile number <span class="optional">(optional)</span>
                 @if($user->hasVerifiedPhone())
                     <input type="tel" value="{{ $user->phone }}" readonly aria-describedby="profile-phone-help">
@@ -235,21 +237,6 @@ document.addEventListener('DOMContentLoaded', () => {
     // Links such as /profile#profile-privacy open the matching section of the edit form.
     const hash = decodeURIComponent(location.hash.slice(1));
     if (hash.startsWith('profile-') && document.getElementById(hash)) setTimeout(() => openTab('account-panel-profile', hash), 0);
- = document.querySelector('[name="diocese_id"]');
-    const church = document.getElementById('profile-local-church');
-    if (!diocese || !church) return;
-    const filterChurches = reset => {
-        const selectedDiocese = diocese.value;
-        if (reset) church.value = '';
-        [...church.options].forEach(option => {
-            if (!option.value) return;
-            option.hidden = option.dataset.diocese !== selectedDiocese;
-            option.disabled = option.hidden;
-        });
-        if (church.selectedOptions[0]?.disabled) church.value = '';
-    };
-    filterChurches(false);
-    diocese.addEventListener('change', () => filterChurches(true));
 });
 </script>
 
@@ -299,7 +286,7 @@ document.addEventListener('DOMContentLoaded', () => {
 .form-block h2{font-size:1.1rem;margin:0 0 4px}
 .form-block>p{margin:0 0 14px}
 .form-grid{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:12px}
-.form-grid label{display:flex;flex-direction:column;gap:6px;font-weight:700;color:var(--ink)}
+.form-grid label,.form-grid .form-field-group{display:flex;flex-direction:column;gap:6px;font-weight:700;color:var(--ink)}.form-field-group .church-other{display:flex;flex-direction:column;gap:6px}
 .form-grid small{font-weight:500;color:var(--muted)}
 .form-grid input,.form-grid select{border:1.5px solid var(--line);border-radius:12px!important;background:#fff;color:var(--ink);padding-inline:12px}
 .form-grid input:focus,.form-grid select:focus{border-color:var(--edge-strong);box-shadow:0 0 0 4px var(--sun-soft);outline:none}

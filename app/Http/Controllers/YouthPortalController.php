@@ -198,7 +198,8 @@ final class YouthPortalController extends Controller
     {
         $data = $request->validate([
             'date_of_birth' => ['required', 'date', 'before:today'],
-            'organisation_unit_id' => ['nullable', Rule::exists('organisation_units', 'id')->where('type', 'local_church')->where('is_active', true)],
+            'organisation_unit_id' => ['nullable', 'string', 'max:20'],
+            'other_church_name' => ['nullable', 'string', 'max:190'],
             'diocese_id' => ['required', 'integer', ChurchOfUgandaDioceses::existsRule()],
             'school_institution' => ['nullable', 'string', 'max:190'],
             'phone' => ['nullable', 'string', 'max:40'],
@@ -210,14 +211,11 @@ final class YouthPortalController extends Controller
             ...UserProfilePhoto::rules(),
         ], [], ['diocese_id' => 'diocese']);
 
-        if (! empty($data['organisation_unit_id'])) {
-            $church = \App\Support\LocalChurches::all()->firstWhere('id', (int) $data['organisation_unit_id']);
-            if (! $church || (int) $church->diocese_id !== (int) $data['diocese_id']) {
-                throw ValidationException::withMessages([
-                    'organisation_unit_id' => 'Choose a local church in your selected diocese.',
-                ]);
-            }
-        }
+        $data = array_merge($data, \App\Support\LocalChurches::resolveChoice(
+            $data['organisation_unit_id'] ?? null,
+            $data['other_church_name'] ?? null,
+            (int) $data['diocese_id'],
+        ));
 
         try {
             $data['age_category'] = $this->ages->resolve($data['date_of_birth']);
@@ -406,6 +404,39 @@ final class YouthPortalController extends Controller
             ->get();
 
         return view('youth.learning', compact('enrolments', 'availableCourses'));
+    }
+
+    /** An enrolled course inside the portal: every lesson in full, with progress. */
+    public function course(Request $request, Course $course): View|RedirectResponse
+    {
+        abort_unless((bool) $course->is_published, 404);
+
+        $enrolment = CourseEnrolment::query()
+            ->where('course_id', $course->id)
+            ->where('user_id', $request->user()->id)
+            ->first();
+
+        // Not enrolled yet: the public course page has the "Enrol" button.
+        if (! $enrolment) {
+            return redirect()->route('public.courses.show', $course);
+        }
+
+        $lessons = $course->lessons()->where('is_published', true)->get();
+        $completedLessonIds = DB::table('lesson_progress')
+            ->where('user_id', $request->user()->id)
+            ->whereIn('lesson_id', $lessons->pluck('id'))
+            ->whereNotNull('completed_at')
+            ->pluck('lesson_id')
+            ->map(fn ($id) => (int) $id)
+            ->all();
+
+        // Open the first unfinished lesson unless the youth picked one.
+        $selectedId = (int) $request->query('lesson', 0);
+        $current = $lessons->firstWhere('id', $selectedId)
+            ?? $lessons->first(fn ($lesson) => ! in_array((int) $lesson->id, $completedLessonIds, true))
+            ?? $lessons->first();
+
+        return view('youth.course', compact('course', 'enrolment', 'lessons', 'completedLessonIds', 'current'));
     }
 
     public function media(Request $request): View

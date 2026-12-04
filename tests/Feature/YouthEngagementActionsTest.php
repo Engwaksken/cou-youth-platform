@@ -64,6 +64,33 @@ final class YouthEngagementActionsTest extends TestCase
         ]);
     }
 
+    public function test_enrolled_course_lessons_and_progress_live_in_the_youth_portal(): void
+    {
+        $user = User::factory()->create();
+        $course = Course::create(['title' => 'Walking with Jesus', 'age_category' => 'all', 'is_published' => true]);
+        $lesson = Lesson::create(['course_id' => $course->id, 'title' => 'Prayer basics', 'body' => 'Full lesson text here.', 'position' => 1, 'is_published' => true]);
+
+        // Before enrolling: the public page lists lesson titles only, and the portal page sends them back.
+        $this->actingAs($user)->get(route('public.courses.show', $course))
+            ->assertOk()->assertSee('Prayer basics')->assertDontSee('Full lesson text here.')->assertSee('Enrol in course');
+        $this->actingAs($user)->get(route('youth.courses.show', $course))
+            ->assertRedirect(route('public.courses.show', $course));
+
+        $this->actingAs($user)->post(route('youth.courses.enrol', $course))
+            ->assertRedirect(route('youth.courses.show', $course));
+
+        // Enrolled: the public page forwards to the portal, which shows the lesson in full.
+        $this->actingAs($user)->get(route('public.courses.show', $course))
+            ->assertRedirect(route('youth.courses.show', $course));
+        $this->actingAs($user)->get(route('youth.courses.show', $course))
+            ->assertOk()->assertSee('Full lesson text here.')->assertSee('Mark complete')->assertSee('0%');
+
+        $this->actingAs($user)->post(route('youth.lessons.complete', $lesson))
+            ->assertRedirect(route('youth.courses.show', $course));
+        $this->actingAs($user)->get(route('youth.courses.show', $course))
+            ->assertOk()->assertSee('100%')->assertSee('View certificate');
+    }
+
     public function test_youth_can_register_for_a_published_event(): void
     {
         $user = User::factory()->create(['name' => 'Youth Member']);

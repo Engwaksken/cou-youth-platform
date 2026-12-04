@@ -3,6 +3,8 @@
     img,video,svg{max-width:100%}
     a,a:hover,a:focus,a:active,a:visited{text-decoration:none!important}
     html,body{overflow-x:clip}
+    /* Older iPhones (before iOS 16) ignore clip: stop sideways scrolling there too. */
+    @supports not (overflow:clip){html,body{overflow-x:hidden}}
     main{overflow-wrap:anywhere}
     main input,main select,main textarea{max-width:100%;min-width:0}
     main iframe,main embed,main object{max-width:100%}
@@ -22,6 +24,10 @@
     .wrap{min-height:calc(100vh - var(--top-h));min-height:calc(100dvh - var(--top-h))}
     @media(min-width:801px){.wrap{grid-template-columns:var(--side-w) minmax(0,1fr)}.wrap>.side{top:var(--top-h);height:calc(100vh - var(--top-h));height:calc(100dvh - var(--top-h))}}
     .side-brand .brand-logo-shell{width:2.5rem;height:2.5rem;min-width:2.5rem}
+    /* Logo boxes: size the image against the box itself. A percentage height inside a
+       grid cell can resolve to 0 on iPhone Safari, which hid the logo on phones. */
+    .brand-mark,.brand-logo-shell{position:relative;flex-shrink:0}
+    .brand-mark>.brand-logo,.brand-logo-shell>.brand-logo{position:absolute;inset:0;width:100%;height:100%;max-width:100%;box-sizing:border-box;object-fit:contain;padding:3px}
 
     .platform-footer{margin-top:40px;background:#24183f;color:#fff;line-height:1.6;overflow-wrap:anywhere}
     .platform-footer-grid{display:grid;grid-template-columns:minmax(0,1.4fr) repeat(3,minmax(0,1fr));gap:2rem;padding-block:2.75rem}

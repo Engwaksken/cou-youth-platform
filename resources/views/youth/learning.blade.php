@@ -39,7 +39,7 @@
                     <strong>{{ $pct }}%</strong>
                 </div>
                 @if($enrolment->course)
-                    <a class="btn {{ $enrolment->completed_at ? '' : 'btn-primary' }}" href="{{ route('public.courses.show', $enrolment->course) }}">
+                    <a class="btn {{ $enrolment->completed_at ? '' : 'btn-primary' }}" href="{{ route('youth.courses.show', $enrolment->course) }}">
                         {{ $enrolment->completed_at ? 'Look back through it' : ($pct > 0 ? 'Keep going' : 'Start lesson one') }} <i class="fas fa-arrow-right"></i>
                     </a>
                 @endif

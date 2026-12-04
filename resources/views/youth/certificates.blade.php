@@ -14,7 +14,7 @@
             <h2>{{ $certificate->course?->title ?? 'Course certificate' }}</h2>
             <p class="cert-date">{{ ($certificate->issued_at ?? $certificate->created_at)?->format('j F Y') }}</p>
             <p class="cert-no">No. {{ $certificate->certificate_number }}</p>
-            @if($certificate->course)<a class="btn btn-ghost" href="{{ route('public.courses.show', $certificate->course) }}">Revisit the course <i class="fas fa-arrow-right"></i></a>@endif
+            @if($certificate->course)<a class="btn btn-ghost" href="{{ route('youth.courses.show', $certificate->course) }}">Revisit the course <i class="fas fa-arrow-right"></i></a>@endif
         </article>
     @empty
         <div class="card empty-card">
