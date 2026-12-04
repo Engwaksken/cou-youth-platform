@@ -42,7 +42,10 @@ class PageTextEditingTest extends TestCase
             ->assertOk()
             ->assertSee('Page text')
             ->assertSee('name="texts[feature_6_body]"', false)
-            ->assertSee('About COU Youth');
+            ->assertSee('About COU Youth')
+            ->assertSee('data-form-tabs', false)
+            ->assertSee('role="tab"', false)
+            ->assertDontSee('The larger boxes take simple HTML');
     }
 
     public function test_super_admin_can_change_and_reset_page_text(): void

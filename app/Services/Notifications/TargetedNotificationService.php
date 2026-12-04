@@ -29,7 +29,8 @@ class TargetedNotificationService
             $q->where('age_category', $notification->age_category);
         }
 
-        $ids = $this->withoutOptedOut($q->pluck('user_id')->unique(), $notification->topic);
+        // A broadcast without a topic is a general update, which members can switch off as "General news".
+        $ids = $this->withoutOptedOut($q->pluck('user_id')->unique(), $notification->topic ?? 'general');
         $this->deliverTo($notification, $ids);
         $notification->update(['sent_at' => now()]);
 
@@ -50,10 +51,14 @@ class TargetedNotificationService
         return $ids->count();
     }
 
-    /** Drops members who switched this topic off. Members without saved preferences get everything. */
+    /**
+     * Drops members who switched this topic off. Members without saved preferences get everything.
+     * Personal updates sent to named members with no topic always arrive.
+     */
     private function withoutOptedOut(Collection $ids, ?string $topic): Collection
     {
-        if ($topic === null || ! array_key_exists($topic, PlatformNotification::TOPICS) || $ids->isEmpty()) {
+        $known = $topic === 'general' ? NotificationPreference::hasPersonalSettings() : array_key_exists((string) $topic, PlatformNotification::TOPICS);
+        if ($topic === null || ! $known || $ids->isEmpty()) {
             return $ids->values();
         }
 

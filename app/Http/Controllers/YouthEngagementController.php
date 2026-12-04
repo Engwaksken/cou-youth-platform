@@ -226,9 +226,7 @@ final class YouthEngagementController extends Controller
 
     public function preferences(Request $request): View
     {
-        $preferences = NotificationPreference::firstOrCreate([
-            'user_id' => $request->user()->id,
-        ]);
+        $preferences = NotificationPreference::forUser($request->user()->id);
 
         return view('youth.notification-preferences', compact('preferences'));
     }
@@ -247,9 +245,25 @@ final class YouthEngagementController extends Controller
             'missions',
         ];
 
+        $request->validate([
+            'quiet_start' => ['nullable', 'date_format:H:i'],
+            'quiet_end' => ['nullable', 'date_format:H:i'],
+            'email_frequency' => ['nullable', 'in:'.implode(',', array_keys(NotificationPreference::EMAIL_FREQUENCIES))],
+        ]);
+
+        $personal = NotificationPreference::hasPersonalSettings();
+        if ($personal) {
+            array_push($fields, 'general', 'quiet_hours');
+        }
+
         $data = [];
         foreach ($fields as $field) {
             $data[$field] = $request->boolean($field);
+        }
+        if ($personal) {
+            $data['quiet_start'] = $request->input('quiet_start') ?: '21:00';
+            $data['quiet_end'] = $request->input('quiet_end') ?: '07:00';
+            $data['email_frequency'] = $request->input('email_frequency') ?: 'instant';
         }
 
         NotificationPreference::updateOrCreate(

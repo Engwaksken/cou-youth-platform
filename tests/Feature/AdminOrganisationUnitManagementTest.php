@@ -36,7 +36,11 @@ final class AdminOrganisationUnitManagementTest extends TestCase
             ->assertOk()
             ->assertSee('Diocese')
             ->assertSee('data-parent-type="province"', false)
-            ->assertSee('data-diocese-picker', false);
+            ->assertSee('data-diocese-picker', false)
+            ->assertSee('Units by type')
+            ->assertSee('Units added')
+            ->assertSee('Largest dioceses')
+            ->assertSee('Youth by diocese');
 
         $this->post(route('admin.organisation-units.store'), [
             'type' => 'diocese',

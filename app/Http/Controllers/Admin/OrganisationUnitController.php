@@ -6,7 +6,9 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\OrganisationUnit;
+use App\Models\YouthProfile;
 use App\Services\Access\HierarchyScopeService;
+use App\Services\Insights\ProgressInsights;
 use App\Services\Organisation\ChurchImport;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -18,7 +20,7 @@ use Illuminate\View\View;
 
 final class OrganisationUnitController extends Controller
 {
-    public function __construct(private HierarchyScopeService $scope) {}
+    public function __construct(private HierarchyScopeService $scope, private ProgressInsights $insights) {}
 
     public function index(Request $request): View
     {
@@ -79,6 +81,7 @@ final class OrganisationUnitController extends Controller
                 'dioceses' => (clone $base)->where('type', 'diocese')->count(),
                 'local_churches' => (clone $base)->where('type', 'local_church')->count(),
             ],
+            'charts' => $this->overviewCharts($base),
             'filters' => ['q' => $search, 'type' => $type, 'status' => $status, 'diocese_id' => $dioceseId],
             'parentUnits' => $parentUnits,
             'dioceses' => OrganisationUnit::query()->where('type', 'diocese')->where('is_active', true)->orderBy('name')->get(['id', 'name']),
@@ -384,6 +387,52 @@ final class OrganisationUnitController extends Controller
         if (! $parentDiocese || (int) ($data['diocese_picker'] ?? 0) !== $parentDiocese) {
             throw ValidationException::withMessages(['parent_id' => 'Choose a parent unit within the selected diocese.']);
         }
+    }
+
+    /**
+     * Charts for the Overview tab, over the units this admin may see.
+     *
+     * @return array{byType: list<array>, added: list<array>, unitsByDiocese: list<array>, youthByDiocese: list<array>}
+     */
+    private function overviewCharts($base): array
+    {
+        $units = (clone $base)->get(['id', 'parent_id', 'type', 'name']);
+        $dioceseFor = $this->dioceseResolver(OrganisationUnit::query()->get(['id', 'parent_id', 'type']));
+        $dioceseNames = OrganisationUnit::query()->where('type', 'diocese')->pluck('name', 'id');
+        $label = fn (string $type): string => ucwords(str_replace('_', ' ', $type));
+
+        $byType = $units->countBy('type')->sortDesc()
+            ->map(fn (int $count, string $type) => ['label' => $label($type), 'value' => $count])
+            ->values()->all();
+
+        // Every unit below a diocese counts towards it; the diocese itself does not.
+        $unitsByDiocese = $units->reject(fn ($unit) => $unit->type === 'diocese')
+            ->map(fn ($unit) => $dioceseFor($unit))->filter()->countBy()->sortDesc()->take(8)
+            ->map(fn (int $count, int $id) => ['label' => $dioceseNames[$id] ?? 'Unknown diocese', 'value' => $count])
+            ->values()->all();
+
+        $unitById = OrganisationUnit::query()->get(['id', 'parent_id', 'type'])->keyBy('id');
+        $youthByDiocese = YouthProfile::query()->whereIn('organisation_unit_id', $units->pluck('id'))
+            ->selectRaw('organisation_unit_id, COUNT(*) as total')->groupBy('organisation_unit_id')->pluck('total', 'organisation_unit_id')
+            ->reduce(function (array $carry, $total, $unitId) use ($dioceseFor, $unitById): array {
+                $dioceseId = $dioceseFor($unitById->get($unitId));
+                if ($dioceseId !== null) {
+                    $carry[$dioceseId] = ($carry[$dioceseId] ?? 0) + (int) $total;
+                }
+
+                return $carry;
+            }, []);
+        arsort($youthByDiocese);
+        $youthByDiocese = collect($youthByDiocese)->take(8)
+            ->map(fn (int $count, int $id) => ['label' => $dioceseNames[$id] ?? 'Unknown diocese', 'value' => $count])
+            ->values()->all();
+
+        return [
+            'byType' => $byType,
+            'added' => $this->insights->monthly(clone $base),
+            'unitsByDiocese' => $unitsByDiocese,
+            'youthByDiocese' => $youthByDiocese,
+        ];
     }
 
     /** @param \Illuminate\Support\Collection<int, OrganisationUnit> $units */

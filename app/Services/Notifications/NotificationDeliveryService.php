@@ -22,13 +22,16 @@ class NotificationDeliveryService
             return;
         }
 
-      $preferences = NotificationPreference::firstOrCreate(
-    ['user_id' => $user->id],
-    ['push' => true],
-);
+        $preferences = NotificationPreference::forUser($user->id);
         $channel = $notification->channel ?: 'in_app';
 
-        if (in_array($channel, ['email', 'all'], true) && $preferences->email && $user->email) {
+        // With "In the app" off the update is still kept in their list, but it never adds to the unread count.
+        if (! $preferences->in_app && $receipt->read_at === null) {
+            $receipt->update(['read_at' => now()]);
+        }
+
+        // Members on a daily or weekly summary get this update in that email instead (notifications:send-digests).
+        if (in_array($channel, ['email', 'all'], true) && $preferences->email && $preferences->sendsInstantEmail() && $user->email) {
             $brand = $this->branding->data();
 
             Mail::send('emails.branded-message', [
@@ -45,7 +48,7 @@ class NotificationDeliveryService
             });
         }
 
-        if (in_array($channel, ['push', 'all'], true) && $preferences->push) {
+        if (in_array($channel, ['push', 'all'], true) && $preferences->push && ! $preferences->inQuietHours()) {
             $tokens = DB::table('user_devices')
                 ->where('user_id', $user->id)
                 ->whereNotNull('push_token')

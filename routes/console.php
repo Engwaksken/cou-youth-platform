@@ -27,3 +27,10 @@ Schedule::command('audit:archive')
     ->monthlyOn(1, '02:00')
     ->withoutOverlapping(120)
     ->onOneServer();
+
+// Daily (and, on Mondays, weekly) summary emails for members who chose them in their notification settings.
+Schedule::command('notifications:send-digests')
+    ->dailyAt('07:00')
+    ->timezone((string) config('cou_youth.engagement_timezone', 'Africa/Kampala'))
+    ->withoutOverlapping(30)
+    ->onOneServer();

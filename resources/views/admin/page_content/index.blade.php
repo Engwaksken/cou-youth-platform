@@ -42,35 +42,38 @@
 <div class="tab-panel active" id="tabText">
     <form method="POST" action="{{ route('admin.page-content.texts.update', $page) }}" class="page-text-form">
         @csrf @method('PUT')
-        <p class="muted page-text-help"><i class="fas fa-code"></i> The larger boxes take simple HTML: <code>&lt;p&gt;</code> for a paragraph, <code>&lt;ul&gt;</code> with <code>&lt;li&gt;</code> for bullet points, <code>&lt;strong&gt;</code> for bold, <code>&lt;em&gt;</code> for italics, <code>&lt;h3&gt;</code> for a sub-heading and <code>&lt;a href="https://…"&gt;</code> for a link. Other tags are removed. Keep words in curly braces, like <code>{support_email}</code>, as they are: they become links.</p>
         @if(collect($textFields)->flatten(1)->contains('rich', true))
             <p class="muted page-text-help"><i class="fas fa-paragraph"></i> In the larger boxes: leave a blank line to start a new paragraph, start a line with <code>- </code> for a bullet point, and wrap words in <code>**double stars**</code> to make them bold. Keep words in curly braces, like <code>{support_email}</code>, as they are: they become links.</p>
         @endif
-        @foreach($textFields as $group => $fields)
-            <section class="card page-text-group">
-                <h2>{{ $group }}</h2>
-                <div class="form-grid">
-                    @foreach($fields as $field)
-                        <div class="page-text-field @if($field['type'] === 'textarea') span-2 @endif">
-                            <label for="text-{{ $field['key'] }}">
-                                {{ $field['label'] }}
-                                @if($field['customised'])<span class="badge badge-warning">Edited</span>@endif
-                            </label>
-                            @if($field['type'] === 'textarea')
-                                <textarea placeholder="{{ $field['default'] ?? '' }}" id="text-{{ $field['key'] }}" name="texts[{{ $field['key'] }}]" rows="{{ $field['rich'] ? 10 : 3 }}" maxlength="{{ $field['max'] }}">{{ old('texts.'.$field['key'], $field['value']) }}</textarea>
-                            @else
-                                <input placeholder="{{ $field['default'] ?? '' }}" id="text-{{ $field['key'] }}" name="texts[{{ $field['key'] }}]" maxlength="{{ $field['max'] }}" value="{{ old('texts.'.$field['key'], $field['value']) }}">
-                            @endif
-                            @if($field['customised'])
-                                <div class="page-text-meta">
-                                    <label class="checkbox"><input type="checkbox" name="reset[{{ $field['key'] }}]" value="1"> Go back to the original text</label>
+        @php($sectionTabs = collect($textFields)->keys()->mapWithKeys(fn ($group, $i) => ['s'.$i => $group])->all())
+        <section class="card page-text-group">
+            <x-admin.form-tabs :prefix="'page-text-'.$page" :tabs="$sectionTabs">
+                @foreach(collect($textFields)->values() as $i => $fields)
+                    <x-admin.form-tab :name="'s'.$i">
+                        <div class="form-grid">
+                            @foreach($fields as $field)
+                                <div class="page-text-field @if($field['type'] === 'textarea') span-2 @endif">
+                                    <label for="text-{{ $field['key'] }}">
+                                        {{ $field['label'] }}
+                                        @if($field['customised'])<span class="badge badge-warning">Edited</span>@endif
+                                    </label>
+                                    @if($field['type'] === 'textarea')
+                                        <textarea placeholder="{{ $field['default'] ?? '' }}" id="text-{{ $field['key'] }}" name="texts[{{ $field['key'] }}]" rows="{{ $field['rich'] ? 10 : 3 }}" maxlength="{{ $field['max'] }}">{{ old('texts.'.$field['key'], $field['value']) }}</textarea>
+                                    @else
+                                        <input placeholder="{{ $field['default'] ?? '' }}" id="text-{{ $field['key'] }}" name="texts[{{ $field['key'] }}]" maxlength="{{ $field['max'] }}" value="{{ old('texts.'.$field['key'], $field['value']) }}">
+                                    @endif
+                                    @if($field['customised'])
+                                        <div class="page-text-meta">
+                                            <label class="checkbox"><input type="checkbox" name="reset[{{ $field['key'] }}]" value="1"> Go back to the original text</label>
+                                        </div>
+                                    @endif
                                 </div>
-                            @endif
+                            @endforeach
                         </div>
-                    @endforeach
-                </div>
-            </section>
-        @endforeach
+                    </x-admin.form-tab>
+                @endforeach
+            </x-admin.form-tabs>
+        </section>
         <div class="page-text-actions"><button class="btn btn-primary" type="submit"><i class="fas fa-floppy-disk"></i> Save {{ $pageLabel }} text</button></div>
     </form>
 </div>
@@ -103,7 +106,6 @@
 @push('styles')<style>
 .page-text-help{margin:0 0 14px}
 .page-text-group{margin-bottom:16px}
-.page-text-group h2{margin:0 0 14px;font-size:1.05rem}
 .page-text-field{display:grid;gap:6px;min-width:0}
 .page-text-field>label{display:flex;align-items:center;gap:8px;font-weight:700;font-size:.875rem}
 .page-text-field textarea{min-height:84px}
