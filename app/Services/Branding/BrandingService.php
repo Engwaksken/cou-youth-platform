@@ -127,6 +127,21 @@ final class BrandingService
         return $path ? route('pwa.logo', ['v' => substr(sha1($path), 0, 10)]) : null;
     }
 
+    /** Path of the Church of Uganda logo uploaded in Settings, or null when there is none. */
+    public function couLogoPath(): ?string
+    {
+        $path = trim((string) $this->setting('cou_logo'));
+        if ($path === '') {
+            return null;
+        }
+
+        try {
+            return \Illuminate\Support\Facades\Storage::disk('public')->exists($path) ? $path : null;
+        } catch (\Throwable) {
+            return null;
+        }
+    }
+
     /** Path of the logo on the public disk, or null when there is none. */
     public function logoPath(): ?string
     {

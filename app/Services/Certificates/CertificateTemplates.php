@@ -205,10 +205,21 @@ final class CertificateTemplates
         ]);
     }
 
-    /** The site logo as a data URI, so it also shows in PDFs; null when there is none. */
+    /** The site (COU Youth) logo as a data URI, so it also shows in PDFs; null when there is none. */
     public function logoDataUri(): ?string
     {
-        $path = $this->branding->logoPath();
+        return $this->imageDataUri($this->branding->logoPath());
+    }
+
+    /** The Church of Uganda logo from Settings > Branding as a data URI; null when there is none. */
+    public function couLogoDataUri(): ?string
+    {
+        return $this->imageDataUri($this->branding->couLogoPath());
+    }
+
+    private function imageDataUri(?string $path): ?string
+    {
+        // DomPDF cannot draw SVG reliably, so SVG logos are left off certificates.
         if (! $path || str_ends_with(strtolower($path), '.svg')) {
             return null;
         }

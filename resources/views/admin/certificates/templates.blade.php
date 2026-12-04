@@ -88,7 +88,7 @@
                 <div class="form-grid">
                     <label>Main colour<span class="ct-color"><input type="color" name="accent_color" value="{{ old('accent_color', $t['accent_color']) }}"><code>{{ old('accent_color', $t['accent_color']) }}</code></span><small>Heading and outer border.</small></label>
                     <label>Border colour<span class="ct-color"><input type="color" name="border_color" value="{{ old('border_color', $t['border_color']) }}"><code>{{ old('border_color', $t['border_color']) }}</code></span><small>Inner line and seal.</small></label>
-                    <label class="checkbox span-2"><input type="hidden" name="show_logo" value="0"><input type="checkbox" name="show_logo" value="1" @checked(old('show_logo', $t['show_logo']))> Show the site logo (set under Settings)</label>
+                    <label class="checkbox span-2"><input type="hidden" name="show_logo" value="0"><input type="checkbox" name="show_logo" value="1" @checked(old('show_logo', $t['show_logo']))> Show the logos: Church of Uganda on the left, COU Youth on the right (set under Settings)</label>
                 </div>
             </x-admin.form-tab>
         </x-admin.form-tabs>

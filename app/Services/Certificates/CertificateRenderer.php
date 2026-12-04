@@ -126,7 +126,9 @@ final class CertificateRenderer
             'type' => $type,
             'template' => $this->templates->get($type),
             'templates' => $this->templates,
-            'logo' => $this->templates->logoDataUri(),
+            // Not 'logo': a global view composer shares $logo as a bare storage path.
+            'youthLogo' => $this->templates->logoDataUri(),
+            'couLogo' => $this->templates->couLogoDataUri(),
             'design' => $this->design($this->templates->activeDesign($type)),
             'signatureOverrides' => [],
             'details' => [],

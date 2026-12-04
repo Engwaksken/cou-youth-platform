@@ -35,6 +35,9 @@ class SiteSettingController extends Controller
             'mission' => 'nullable|string|max:5000',
             'vision' => 'nullable|string|max:5000',
             'logo' => 'nullable|file|image|max:2048',
+            // PNG or JPEG only: certificates are drawn to PDF, which cannot show SVG or WebP reliably.
+            'cou_logo' => 'nullable|file|mimes:png,jpg,jpeg|max:1500',
+            'remove_cou_logo' => ['nullable', 'boolean'],
             'favicon' => 'nullable|file|mimes:ico,png,svg,webp|max:1024',
             'sms_username' => 'nullable|string|max:120',
             'sms_api_key' => 'nullable|string|max:255',
@@ -59,6 +62,8 @@ class SiteSettingController extends Controller
             'reset_appearance' => ['nullable', 'boolean'],
         ], [
             '*.regex' => 'Choose a colour from the colour picker.',
+            'cou_logo.mimes' => 'Upload the Church of Uganda logo as a PNG or JPEG image.',
+            'cou_logo.max' => 'The Church of Uganda logo must be 1.5 MB or smaller.',
             'android_package_name.regex' => 'Enter a package name like org.couyouth.app (letters, digits and underscores, separated by dots).',
             'mobile_api_base_url.url' => 'Enter the full https:// address of the API, e.g. https://couyp.kemmytech.com/api/v1.',
             'play_store_url.url' => 'Enter the full https:// link to the app on Google Play.',
@@ -67,6 +72,16 @@ class SiteSettingController extends Controller
         if ($request->hasFile('logo')) {
             $path = $request->file('logo')->store('branding', 'public');
             SiteSetting::set('logo', $path);
+        }
+        if ($request->hasFile('cou_logo')) {
+            $old = SiteSetting::get('cou_logo');
+            SiteSetting::set('cou_logo', $request->file('cou_logo')->store('branding', 'public'));
+            if ($old) {
+                Storage::disk('public')->delete($old);
+            }
+        } elseif ($request->boolean('remove_cou_logo') && ($old = SiteSetting::get('cou_logo'))) {
+            SiteSetting::set('cou_logo', null);
+            Storage::disk('public')->delete($old);
         }
         if ($request->hasFile('favicon')) {
             $path = $request->file('favicon')->store('branding', 'public');

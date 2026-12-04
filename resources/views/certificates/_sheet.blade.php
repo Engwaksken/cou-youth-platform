@@ -26,7 +26,10 @@ body{font-family:DejaVu Serif,Georgia,'Times New Roman',serif;color:#1f2937;back
 .frame{height:183mm;border:1.3mm solid {{ $accent }};padding:3mm}
 .inner{position:relative;height:163mm;border:.4mm solid {{ $border }};text-align:center;padding:12mm 16mm 7mm}
 .bottom{position:absolute;left:16mm;right:16mm;bottom:8mm}
-.logo{height:20mm;margin-bottom:2mm}
+.logo{position:absolute;top:7mm;height:24mm;max-width:42mm}
+.logo-left{left:9mm}
+.logo-right{right:9mm}
+.has-logos .org,.has-logos h1{margin-left:44mm;margin-right:44mm}
 .org{font-family:DejaVu Sans,Arial,sans-serif;letter-spacing:3px;text-transform:uppercase;font-size:11px;font-weight:bold;color:{{ $accent }}}
 h1{font-size:40px;font-weight:normal;margin:5mm 0 1mm;color:{{ $accent }};letter-spacing:1px}
 .rule{width:60mm;height:0;border-top:1.5px solid {{ $border }};margin:3mm auto}
@@ -75,9 +78,15 @@ table.foot td{vertical-align:bottom;text-align:center;padding:0 6mm;font-size:12
     </div>
     @endif
 @endunless
-<div class="page">@if($design)<img class="design-bg" src="{{ $design['image'] }}" alt="">@endif<div class="frame"><div class="inner">
+@php($couLogo = $couLogo ?? null)
+@php($youthLogo = $youthLogo ?? null)
+@php($logos = $showHeading && $t['show_logo'] && ($couLogo || $youthLogo))
+<div class="page">@if($design)<img class="design-bg" src="{{ $design['image'] }}" alt="">@endif<div class="frame"><div @class(['inner', 'has-logos' => $logos])>
     @if($showHeading)
-    @if($t['show_logo'] && $logo)<img class="logo" src="{{ $logo }}" alt="">@endif
+    @if($logos)
+        @if($couLogo)<img class="logo logo-left" src="{{ $couLogo }}" alt="Church of Uganda logo">@endif
+        @if($youthLogo)<img class="logo logo-right" src="{{ $youthLogo }}" alt="COU Youth logo">@endif
+    @endif
     <div class="org">{{ $t['organisation'] }}</div>
     <h1>{{ $t['heading'] }}</h1>
     <div class="rule"></div>

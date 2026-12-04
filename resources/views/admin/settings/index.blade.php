@@ -24,6 +24,18 @@
                 <label class="span-2">Tagline<input name="tagline" maxlength="255" placeholder="Connecting Young People. Growing Disciples. Transforming Nations." value="{{ old('tagline', $settings['tagline'] ?? '') }}"><small>Shown in the website footer and the mobile app.</small></label>
                 <label class="span-2">Mission<textarea name="mission" rows="4" placeholder="Enter the ministry mission statement">{{ old('mission', $settings['mission'] ?? '') }}</textarea><small>Displayed in the mobile Annual Theme screen.</small></label>
                 <label class="span-2">Vision<textarea name="vision" rows="4" placeholder="Enter the ministry vision statement">{{ old('vision', $settings['vision'] ?? '') }}</textarea><small>Displayed in the mobile Annual Theme screen.</small></label>
+                <label>Church of Uganda logo<input type="file" name="cou_logo" accept="image/png,image/jpeg"><small>PNG or JPEG, up to 1.5 MB. Printed at the top left of every certificate, with the COU Youth logo (Appearance tab) at the top right.</small></label>
+                <div class="brand-preview">
+                    <span>Current Church of Uganda logo</span>
+                    <div class="preview-row">
+                        @if(!empty($settings['cou_logo']))
+                            <div class="preview-box preview-logo"><img src="{{ asset('storage/'.$settings['cou_logo']) }}" alt="Current Church of Uganda logo"></div>
+                            <label class="checkbox"><input type="checkbox" name="remove_cou_logo" value="1"> Remove</label>
+                        @else
+                            <div class="preview-box preview-logo preview-empty"><i class="fas fa-church"></i><small>No logo yet</small></div>
+                        @endif
+                    </div>
+                </div>
             </div>
         </div>
     </section>
