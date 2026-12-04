@@ -26,6 +26,7 @@ final class CourseController extends Controller
         private HierarchyScopeService $scope,
         private LessonMedia $media,
         private ProgressInsights $insights,
+        private \App\Services\Courses\LessonQuizBuilder $quizzes,
     ) {}
 
     public function index(Request $request): View
@@ -33,7 +34,7 @@ final class CourseController extends Controller
         $base = Course::query();
         $this->scope->scopeQuery($base, $request->user());
 
-        $query = (clone $base)->with('lessons')->withCount('lessons');
+        $query = (clone $base)->with('lessons.quiz')->withCount('lessons');
         $search = trim((string) $request->query('q', ''));
         $status = (string) $request->query('status', '');
 
@@ -58,6 +59,13 @@ final class CourseController extends Controller
             ->get(['id', 'name']);
 
         $courseIds = (clone $base)->select('id');
+        $certificates = DB::table('course_certificates')->whereIn('course_id', $courseIds);
+        $enrolled = DB::table('course_enrolments')->whereIn('course_id', $courseIds)->count();
+        $certTotal = (clone $certificates)->count();
+        $examIds = \App\Models\CourseQuiz::query()->exams()->whereIn('course_id', $courseIds)->select('id');
+        $examAttempts = DB::table('quiz_attempts')->whereIn('course_quiz_id', $examIds);
+        $examTakers = (clone $examAttempts)->distinct()->count('user_id');
+        $examPassers = (clone $examAttempts)->where('passed', true)->distinct()->count('user_id');
 
         return view('admin.courses.index', [
             'courses' => $query->latest()->paginate(12)->withQueryString(),
@@ -67,6 +75,12 @@ final class CourseController extends Controller
                 'published' => (clone $base)->where('is_published', true)->count(),
                 'draft' => (clone $base)->where('is_published', false)->count(),
                 'lessons' => Lesson::query()->whereIn('course_id', $courseIds)->count(),
+            ],
+            'certStats' => [
+                'total' => $certTotal,
+                'month' => (clone $certificates)->where('issued_at', '>=', now()->startOfMonth())->count(),
+                'rate' => $enrolled > 0 ? (int) round($certTotal / $enrolled * 100) : null,
+                'exam_pass' => $examTakers > 0 ? (int) round($examPassers / $examTakers * 100) : null,
             ],
             'filters' => ['q' => $search, 'status' => $status],
             'charts' => [
@@ -78,6 +92,22 @@ final class CourseController extends Controller
                 ),
                 'lessonsAdded' => $this->insights->monthly(Lesson::query()->whereIn('course_id', $courseIds)),
                 'progress' => $this->insights->courseProgress($courseIds),
+                'certificates' => $this->insights->monthly(clone $certificates, 'issued_at'),
+                'certificatesByCourse' => DB::table('course_certificates')
+                    ->join('courses', 'courses.id', '=', 'course_certificates.course_id')
+                    ->whereIn('course_certificates.course_id', $courseIds)
+                    ->groupBy('courses.id', 'courses.title')
+                    ->orderByDesc('total')->limit(8)
+                    ->get(['courses.id', 'courses.title', DB::raw('COUNT(*) as total')])
+                    ->map(function ($row) {
+                        $enrolledHere = DB::table('course_enrolments')->where('course_id', $row->id)->count();
+
+                        return [
+                            'label' => $row->title,
+                            'value' => (int) $row->total,
+                            'note' => $enrolledHere > 0 ? round($row->total / $enrolledHere * 100).'% of '.number_format($enrolledHere).' enrolled' : null,
+                        ];
+                    })->all(),
             ],
         ]);
     }
@@ -189,14 +219,23 @@ final class CourseController extends Controller
         $validated = $request->validate($rules, $this->media->messages(), $names);
         $validatedRows = $prefix === null ? [$validated] : $validated['lessons'];
 
+        // Check every quick quiz before saving anything.
+        $quizzes = [];
+        foreach ($validatedRows as $index => $row) {
+            $quizzes[$index] = $this->quizzes->questions($row['quiz_questions'] ?? [], $prefix === null ? 'quiz_questions' : "lessons.{$index}.quiz_questions");
+        }
+
         $nextPosition = (int) $course->lessons()->max('position');
         $created = collect();
         foreach ($validatedRows as $index => $row) {
             $file = $request->file($prefix === null ? 'media_file' : "lessons.{$index}.media_file");
-            $created->push($course->lessons()->create([
+            unset($row['quiz_questions']);
+            $lesson = $course->lessons()->create([
                 ...$this->media->attributes($row, $file instanceof UploadedFile ? $file : null, null, $course->id),
                 'position' => $row['position'] ?? ++$nextPosition,
-            ]));
+            ]);
+            $this->quizzes->create($lesson, $quizzes[$index], (bool) $lesson->is_published);
+            $created->push($lesson);
         }
 
         $published = $created->where('is_published', true);
@@ -227,11 +266,15 @@ final class CourseController extends Controller
         $needsFile = $type !== null && $type !== 'url' && ! ($lesson->media_path && $lesson->media_type === $type);
         $data = $request->validate($this->media->rules('', $type, $needsFile), $this->media->messages(), $this->media->attributeNames('', 'lesson'));
 
+        $questions = $this->quizzes->questions($data['quiz_questions'] ?? [], 'quiz_questions');
+        unset($data['quiz_questions']);
+
         $file = $request->file('media_file');
         $lesson->update([
             ...$this->media->attributes($data, $file instanceof UploadedFile ? $file : null, $lesson),
             'position' => $data['position'] ?? $lesson->position,
         ]);
+        $this->quizzes->create($lesson, $questions, (bool) $lesson->is_published);
 
         return back()->with('success', 'Lesson updated.');
     }

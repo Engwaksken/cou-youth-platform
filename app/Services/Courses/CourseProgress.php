@@ -13,6 +13,7 @@ use App\Models\QuizAttempt;
 use App\Models\QuizQuestion;
 use App\Models\User;
 use App\Services\Certificates\CertificateService;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\DB;
 
 /**
@@ -72,29 +73,90 @@ final class CourseProgress
             ->count();
         $progress = $total === 0 ? 0 : (int) round($done / $total * 100);
 
-        $quizIds = $course->quizzes()->where('is_published', true)->whereHas('questions')->pluck('id');
+        $published = $course->quizzes()->where('is_published', true)->whereHas('questions')->get(['id', 'kind']);
+        $quizIds = $published->reject(fn ($q) => $q->kind === 'exam')->pluck('id');
+        $examIds = $published->where('kind', 'exam')->pluck('id');
         $best = QuizAttempt::query()
             ->where('user_id', $user->id)
-            ->whereIn('course_quiz_id', $quizIds)
+            ->whereIn('course_quiz_id', $published->pluck('id'))
             ->selectRaw('course_quiz_id, MAX(percentage) as best')
             ->groupBy('course_quiz_id')
             ->pluck('best', 'course_quiz_id');
 
         $passMark = $course->passMark();
-        $score = $quizIds->isEmpty() ? null : (int) round($quizIds->sum(fn ($id) => (int) ($best[$id] ?? 0)) / $quizIds->count());
-        $passed = $score === null || $score >= $passMark;
+        $average = fn ($ids) => $ids->isEmpty() ? null : (int) round($ids->sum(fn ($id) => (int) ($best[$id] ?? 0)) / $ids->count());
+        $quizScore = $average($quizIds);
+        $examScore = $average($examIds);
+
+        // With a final exam, the exam decides the certificate and quizzes are practice.
+        // Without one, the average quiz score must reach the pass mark.
+        $passed = $examIds->isNotEmpty()
+            ? $examIds->every(fn ($id) => (int) ($best[$id] ?? -1) >= $passMark)
+            : ($quizScore === null || $quizScore >= $passMark);
+        $lessonsDone = $total > 0 && $done >= $total;
 
         return [
             'progress_percent' => $progress,
             'lessons_total' => $total,
             'lessons_done' => $done,
-            'score' => $score,
+            'score' => $examIds->isNotEmpty() ? $examScore : $quizScore,
+            'quiz_score' => $quizScore,
+            'exam_score' => $examScore,
             'pass_mark' => $passMark,
             'quizzes_total' => $quizIds->count(),
             'quizzes_passed' => $quizIds->filter(fn ($id) => (int) ($best[$id] ?? -1) >= $passMark)->count(),
+            'has_exam' => $examIds->isNotEmpty(),
+            'exam_unlocked' => $lessonsDone,
+            'exam_passed' => $examIds->isNotEmpty() && $passed,
             'passed' => $passed,
-            'completed' => $total > 0 && $done >= $total && $passed,
+            'completed' => $lessonsDone && $passed,
         ];
+    }
+
+    /** Whether the youth may sit this quiz now; returns a reason when not. */
+    public function lockReason(CourseQuiz $quiz, User $user): ?string
+    {
+        $course = $quiz->course;
+        if (! $course->isOpen()) return $course->lockedMessage() ?? 'This course is not open.';
+        if ($quiz->isExam() && ! $this->summary($course, $user)['exam_unlocked']) {
+            return 'The final exam opens once you have completed every lesson.';
+        }
+        if ($this->attemptsLeft($quiz, $user) === 0) return 'You have used every attempt for this '.($quiz->isExam() ? 'exam' : 'quiz').'.';
+
+        return null;
+    }
+
+    /** Starts (or continues) a timed exam and returns the seconds left, or null when untimed. */
+    public function startTimer(CourseQuiz $quiz, User $user): ?int
+    {
+        if (! $quiz->time_limit_minutes) return null;
+        $key = $this->timerKey($quiz, $user);
+        $started = (int) Cache::get($key, 0);
+        if ($started === 0) {
+            $started = now()->getTimestamp();
+            Cache::put($key, $started, now()->addMinutes($quiz->time_limit_minutes + 60));
+        }
+
+        return max(0, $started + $quiz->time_limit_minutes * 60 - now()->getTimestamp());
+    }
+
+    /** Whether a timed exam was handed in too late (two minutes' grace for slow connections). */
+    public function isLate(CourseQuiz $quiz, User $user): bool
+    {
+        if (! $quiz->time_limit_minutes) return false;
+        $started = (int) Cache::get($this->timerKey($quiz, $user), 0);
+
+        return $started > 0 && now()->getTimestamp() > $started + $quiz->time_limit_minutes * 60 + 120;
+    }
+
+    public function stopTimer(CourseQuiz $quiz, User $user): void
+    {
+        Cache::forget($this->timerKey($quiz, $user));
+    }
+
+    private function timerKey(CourseQuiz $quiz, User $user): string
+    {
+        return 'exam-started:'.$quiz->id.':'.$user->id;
     }
 
     /**
@@ -104,6 +166,8 @@ final class CourseProgress
      */
     public function gradeQuiz(CourseQuiz $quiz, User $user, array $answers): QuizAttempt
     {
+        $late = $this->isLate($quiz, $user);
+        $this->stopTimer($quiz, $user);
         $questions = $quiz->questions()->get();
         $total = max(1, (int) $questions->sum('points'));
         $score = 0;
@@ -113,6 +177,7 @@ final class CourseProgress
                 $score += (int) $question->points;
             }
         }
+        if ($late) $score = 0;
         $percentage = (int) round($score / $total * 100);
         $passMark = $quiz->course?->passMark() ?? (int) $quiz->pass_mark;
 

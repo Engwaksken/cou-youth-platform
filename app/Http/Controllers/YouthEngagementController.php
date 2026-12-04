@@ -51,11 +51,14 @@ final class YouthEngagementController extends Controller
         }
 
         CourseEnrolment::firstOrCreate(['course_id' => $course->id, 'user_id' => $request->user()->id]);
+        if ($reason = app(\App\Services\Courses\LessonAssignments::class)->completionBlock($lesson, $request->user())) {
+            return redirect()->to(route('youth.courses.show', ['course' => $course, 'lesson' => $lesson->id]).'#assignment')->with('error', $reason);
+        }
         $summary = $progress->markLessonComplete($lesson, $request->user());
 
         $message = match (true) {
             $summary['completed'] => 'Course completed. Your certificate is ready.',
-            $summary['lessons_done'] >= $summary['lessons_total'] && ! $summary['passed'] => 'All lessons done. Reach '.$summary['pass_mark'].'% in the quizzes to get your certificate.',
+            $summary['lessons_done'] >= $summary['lessons_total'] && ! $summary['passed'] => $summary['has_exam'] ? 'All lessons done. The final exam is now open: pass it with '.$summary['pass_mark'].'% to get your certificate.' : 'All lessons done. Reach '.$summary['pass_mark'].'% in the quizzes to get your certificate.',
             default => 'Lesson completed. Course progress is now '.$summary['progress_percent'].'%.',
         };
 

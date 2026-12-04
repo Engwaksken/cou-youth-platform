@@ -2,6 +2,8 @@
     $fieldValue = fn (string $field) => $restoreInput ? old($field) : $editingUser?->{$field};
     $selectedDiocese = (string) $fieldValue('diocese_id');
 @endphp
+<x-admin.form-tabs :prefix="'user-'.$formId" :tabs="['details' => 'Details', 'password' => 'Password']">
+<x-admin.form-tab name="details">
 <div class="form-grid">
     <label for="{{ $formId }}-name">Name
         <input placeholder="e.g. Grace Akello" id="{{ $formId }}-name" name="name" value="{{ $fieldValue('name') }}" maxlength="255" required autocomplete="name" autofocus @if($restoreInput && $errors->has('name')) aria-invalid="true" aria-describedby="{{ $formId }}-name-error" @endif>
@@ -39,6 +41,10 @@
             @if($restoreInput) @error('role')<span class="user-field-error" id="{{ $formId }}-role-error">{{ $message }}</span>@enderror @endif
         </label>
     @endunless
+</div>
+</x-admin.form-tab>
+<x-admin.form-tab name="password">
+<div class="form-grid">
     <label for="{{ $formId }}-password">{{ $editingUser ? 'New password (optional)' : 'Password' }}
         <input placeholder="At least 8 characters" id="{{ $formId }}-password" name="password" type="password" @required(!$editingUser) autocomplete="new-password" @if($restoreInput && $errors->has('password')) aria-invalid="true" aria-describedby="{{ $formId }}-password-error" @endif>
         @if($restoreInput) @error('password')<span class="user-field-error" id="{{ $formId }}-password-error">{{ $message }}</span>@enderror @endif
@@ -47,6 +53,8 @@
         <input placeholder="Type the password again" id="{{ $formId }}-password-confirmation" name="password_confirmation" type="password" @required(!$editingUser) autocomplete="new-password">
     </label>
 </div>
+</x-admin.form-tab>
+</x-admin.form-tabs>
 @if($editingUser)
     <p class="user-password-help">Leave both password fields blank to keep the current password. Manage roles on the <a href="{{ route('admin.user-organisation-roles.index') }}">role assignments</a> page.</p>
 @else

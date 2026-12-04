@@ -3,6 +3,8 @@
     $provider = old('provider', $current->provider ?? 'openai');
 @endphp
 
+<x-admin.form-tabs :prefix="'ai-'.($current?->id ?? 'new')" :tabs="['provider' => 'Provider', 'limits' => 'Limits', 'prompts' => 'Prompts']">
+<x-admin.form-tab name="provider">
 <div class="form-grid">
     <label>
         Provider
@@ -43,6 +45,23 @@
         <small class="field-help" id="ai-endpoint-help">OpenAI default: https://api.openai.com/v1</small>
     </label>
 
+    <label class="checkbox span-2">
+        <input name="is_enabled" type="checkbox" value="1" @checked(old('is_enabled', $current->is_enabled ?? false))>
+        <span>Make this the active AI setting</span>
+    </label>
+
+    <div class="span-2 ai-active-note">
+        <i class="fas fa-circle-info"></i>
+        <div>
+            <strong>Only one provider is active at a time.</strong><br>
+            The connection test uses the saved active provider, model, endpoint and encrypted API key. If the provider rejects the request, the page will now show the actual reason without displaying the secret key.
+        </div>
+    </div>
+</div>
+</x-admin.form-tab>
+<x-admin.form-tab name="limits">
+<div class="form-grid">
+
     <label>
         Temperature
         <input placeholder="e.g. 0.7" name="temperature" type="number" min="0" max="2" step="0.1" value="{{ old('temperature', $current->temperature ?? 0.3) }}" required>
@@ -81,20 +100,10 @@
         Retry Count
         <input placeholder="e.g. 2" name="retry_count" type="number" min="0" max="5" value="{{ old('retry_count', $current->retry_count ?? 1) }}" required>
     </label>
-
-    <label class="checkbox span-2">
-        <input name="is_enabled" type="checkbox" value="1" @checked(old('is_enabled', $current->is_enabled ?? false))>
-        <span>Make this the active AI setting</span>
-    </label>
-
-    <div class="span-2 ai-active-note">
-        <i class="fas fa-circle-info"></i>
-        <div>
-            <strong>Only one provider is active at a time.</strong><br>
-            The connection test uses the saved active provider, model, endpoint and encrypted API key. If the provider rejects the request, the page will now show the actual reason without displaying the secret key.
-        </div>
-    </div>
-
+</div>
+</x-admin.form-tab>
+<x-admin.form-tab name="prompts">
+<div class="form-grid">
     <label class="span-2">
         System Prompt
         <textarea name="system_prompt" rows="5" placeholder="Platform-wide system instructions">{{ old('system_prompt', $current->system_prompt ?? '') }}</textarea>
@@ -105,6 +114,8 @@
         <textarea name="safety_prompt" rows="5" placeholder="Safety and safeguarding instructions">{{ old('safety_prompt', $current->safety_prompt ?? '') }}</textarea>
     </label>
 </div>
+</x-admin.form-tab>
+</x-admin.form-tabs>
 
 <style>
     .ai-active-note{display:flex;align-items:flex-start;gap:8px;padding:11px 12px;border-radius:10px;background:#f5f3ff;color:#5b21b6;font-size:.9rem;line-height:1.45}

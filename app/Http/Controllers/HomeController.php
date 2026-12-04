@@ -161,7 +161,10 @@ class HomeController extends Controller
             $cards = PageCard::query()->forPage('home')->active()->ordered()->get();
         }
 
+        $dailyVerse = app(\App\Services\Engagement\DailyVerseService::class)->forPlace('website');
+
         return view('welcome', compact(
+            'dailyVerse',
             'latestNews',
             'upcomingEvents',
             'courses',

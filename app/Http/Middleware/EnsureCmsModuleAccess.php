@@ -89,6 +89,7 @@ final class EnsureCmsModuleAccess
             'admin.bulk.*',
             'admin.social.index',
             'admin.social.posts.*',
+            'admin.daily-verse.*',
         ],
         'events_manager' => [
             'admin.dashboard',

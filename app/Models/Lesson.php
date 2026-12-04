@@ -27,7 +27,30 @@ class Lesson extends Model
     protected $casts = [
         'is_published' => 'boolean',
         'duration_minutes' => 'integer',
+        'assignment_required' => 'boolean',
     ];
+
+    /** How youth hand in a lesson assignment. */
+    public const SUBMISSION_TYPES = [
+        'text' => 'Written answer',
+        'file' => 'File upload',
+        'either' => 'Written answer or file',
+    ];
+
+    public function hasAssignment(): bool
+    {
+        return trim((string) $this->assignment_instructions) !== '';
+    }
+
+    public function submissionType(): string
+    {
+        return array_key_exists((string) $this->assignment_submission, self::SUBMISSION_TYPES) ? $this->assignment_submission : 'either';
+    }
+
+    public function assignmentSubmissions(): \Illuminate\Database\Eloquent\Relations\HasMany
+    {
+        return $this->hasMany(LessonAssignmentSubmission::class);
+    }
 
     public function course(): BelongsTo
     {

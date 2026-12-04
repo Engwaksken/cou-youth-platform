@@ -4,13 +4,19 @@ declare(strict_types=1);
 
 namespace Tests\Feature;
 
+use App\Models\AiSetting;
+use App\Models\ChurchLocation;
 use App\Models\Content;
 use App\Models\Course;
+use App\Models\DonationCampaign;
 use App\Models\Event;
 use App\Models\OrganisationUnit;
+use App\Models\PlatformNotification;
+use App\Models\SocialAccount;
 use App\Models\User;
 use App\Models\UserOrganisationRole;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Support\Facades\DB;
 use Tests\TestCase;
 
 /** Long admin modal forms are split into tabs; every page with them must still render. */
@@ -33,6 +39,12 @@ class AdminModalTabsTest extends TestCase
         Event::query()->create(['title' => 'Camp', 'starts_at' => now()->addWeek(), 'status' => 'draft', 'currency' => 'UGX']);
         Content::query()->create(['type' => 'news', 'title' => 'Story', 'slug' => 'story', 'body' => 'Body', 'status' => 'draft']);
         Course::query()->create(['title' => 'Course', 'is_published' => true, 'organisation_unit_id' => $unit->id]);
+        ChurchLocation::query()->create(['organisation_unit_id' => $unit->id, 'address' => 'Ntinda']);
+        DonationCampaign::query()->create(['title' => 'Bursaries', 'slug' => 'bursaries', 'currency' => 'UGX', 'status' => 'draft']);
+        DB::table('membership_fees')->insert(['name' => 'Annual fee', 'year' => 2026, 'amount' => 20000, 'currency' => 'UGX', 'is_active' => true, 'created_at' => now(), 'updated_at' => now()]);
+        PlatformNotification::query()->create(['title' => 'Hello', 'body' => 'Body', 'channel' => 'push', 'is_active' => true]);
+        SocialAccount::query()->create(['platform' => 'facebook', 'name' => 'COU Youth FB', 'is_active' => true]);
+        $ai = AiSetting::query()->create(['provider' => 'openai', 'model' => 'test-model', 'api_key' => 'secret', 'temperature' => 0.2, 'max_tokens' => 500, 'timeout_seconds' => 30, 'retry_count' => 0, 'is_enabled' => false]);
         $admin = $this->admin();
 
         $pages = [
@@ -46,6 +58,13 @@ class AdminModalTabsTest extends TestCase
             'admin.payment-gateways.index' => ['Credentials', 'Endpoints &amp; status'],
             'admin.work-plans.index' => ['Owner &amp; schedule'],
             'admin.online-services.index' => ['Description &amp; thumbnail'],
+            'admin.ai.index' => ['Provider', 'Limits', 'Prompts', 'ai-new-provider', 'ai-'.$ai->id.'-provider'],
+            'admin.church-locations.index' => ['Services &amp; contact', 'location-new-place'],
+            'admin.donations.index' => ['Goal &amp; dates', 'campaign-new-main'],
+            'admin.membership-fees.index' => ['Unit &amp; description', 'Member &amp; reference', 'fee-new-main', 'payment-new-main'],
+            'admin.notifications.index' => ['Audience &amp; schedule', 'notification-new-message'],
+            'admin.social.index' => ['API keys', 'social-account-new-account'],
+            'admin.users.index' => ['user-create-password', 'user-edit-'.$admin->id.'-password'],
         ];
 
         foreach ($pages as $route => $tabLabels) {

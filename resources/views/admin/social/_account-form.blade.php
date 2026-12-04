@@ -5,7 +5,11 @@
     $settings = $editing && is_array($account->settings) ? $account->settings : [];
     $saved = $editing && is_array($account->credentials) ? $account->credentials : [];
 @endphp
-<div class="form-grid" id="{{ $formId }}" data-social-account-form>
+{{-- The wrapper holds both tabs so the platform picker can show/hide the key sections. --}}
+<div id="{{ $formId }}" data-social-account-form>
+<x-admin.form-tabs :prefix="$formId" :tabs="['account' => 'Account', 'keys' => 'API keys']">
+<x-admin.form-tab name="account">
+<div class="form-grid">
     <label>Platform
         <select name="platform" required data-platform-select>
             @foreach(\App\Models\SocialAccount::PLATFORMS as $key => $meta)
@@ -25,6 +29,15 @@
     <label>Order
         <input type="number" name="sort_order" value="{{ old('sort_order', $account?->sort_order ?? 0) }}" min="0" max="65535" placeholder="e.g. 1">
     </label>
+
+    <div class="span-2 social-toggles">
+        <label class="social-check"><input type="checkbox" name="is_active" value="1" @checked(old('is_active', $account?->is_active ?? true))><span><strong>Active</strong><small>Offer this account when posting.</small></span></label>
+        <label class="social-check"><input type="checkbox" name="show_in_footer" value="1" @checked(old('show_in_footer', $account?->show_in_footer ?? true))><span><strong>Show in website footer</strong><small>Needs a profile link.</small></span></label>
+    </div>
+</div>
+</x-admin.form-tab>
+<x-admin.form-tab name="keys">
+<div class="form-grid">
 
     @foreach(\App\Services\Social\SocialPublisher::DRIVERS as $key => $driver)
         <div class="span-2 social-keys" data-platform-keys="{{ $key }}" @if($platform !== $key) hidden @endif>
@@ -54,11 +67,9 @@
     <div class="span-2 social-keys" data-platform-keys="link-only" @if(\App\Models\SocialAccount::PLATFORMS[$platform]['publish'] ?? false) hidden @endif>
         <p class="muted"><i class="fas fa-link"></i> This platform has no general posting API. It is listed with a link in the website footer.</p>
     </div>
-
-    <div class="span-2 social-toggles">
-        <label class="social-check"><input type="checkbox" name="is_active" value="1" @checked(old('is_active', $account?->is_active ?? true))><span><strong>Active</strong><small>Offer this account when posting.</small></span></label>
-        <label class="social-check"><input type="checkbox" name="show_in_footer" value="1" @checked(old('show_in_footer', $account?->show_in_footer ?? true))><span><strong>Show in website footer</strong><small>Needs a profile link.</small></span></label>
-    </div>
+</div>
+</x-admin.form-tab>
+</x-admin.form-tabs>
 </div>
 <div class="modal-actions">
     <button type="button" class="btn btn-light" data-close-modal><i class="fas fa-xmark"></i> Cancel</button>

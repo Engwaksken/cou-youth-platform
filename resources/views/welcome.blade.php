@@ -4,7 +4,8 @@
 @php
     $slides = $slides ?? collect();
     $cards = $cards ?? collect();
-    $verse = app(\App\Services\Engagement\DailyEngagementService::class)->verseOfTheDay();
+    // The admin's Daily Bible Verse: hidden when it is off or not shown on the website.
+    $verse = $dailyVerse ?? null;
     $nextEvent = $upcomingEvents->first();
     $dailyDevotion = $latestNews->firstWhere('type', 'devotion');
 @endphp
@@ -37,27 +38,27 @@
         @endif
     </div>
 
-    <div class="collage" aria-hidden="true">
+    <div class="collage">
         @if($verse)
-            <div class="sticker s-verse">
+            <figure class="sticker s-verse" aria-label="Verse of the day">
                 <span class="tag">Today's word</span>
-                <p>{{ \Illuminate\Support\Str::limit($verse['text'], 120) }}</p>
-                <cite>{{ $verse['ref'] }}</cite>
-            </div>
+                <blockquote>{{ \Illuminate\Support\Str::limit($verse['text'], 180) }}</blockquote>
+                <cite>{{ $verse['ref'] }} <small>{{ $verse['translation_code'] }}</small></cite>
+            </figure>
         @endif
         @if($nextEvent)
-            <div class="sticker s-event">
+            <div class="sticker s-event" aria-hidden="true">
                 <span class="date-tile"><b>{{ optional($nextEvent->starts_at)->format('j') }}</b><small>{{ optional($nextEvent->starts_at)->format('M') }}</small></span>
                 <span><small>Next up</small><strong>{{ \Illuminate\Support\Str::limit($nextEvent->title, 34) }}</strong></span>
             </div>
         @else
-            <div class="sticker s-event">
+            <div class="sticker s-event" aria-hidden="true">
                 <span class="date-tile"><b><i class="fas fa-people-group"></i></b></span>
                 <span><small>This week</small><strong>Life groups near you</strong></span>
             </div>
         @endif
-        <div class="sticker s-streak"><i class="fas fa-fire"></i> 7-day streak</div>
-        <div class="sticker s-badge"><i class="fas fa-award"></i></div>
+        <div class="sticker s-streak" aria-hidden="true"><i class="fas fa-fire"></i> 7-day streak</div>
+        <div class="sticker s-badge" aria-hidden="true"><i class="fas fa-award"></i></div>
     </div>
 </section>
 
@@ -215,10 +216,10 @@ body .btn.btn-lg{min-height:46px;padding:10px 20px;font-size:.98rem}
 
 .collage{position:relative;min-height:340px}
 .sticker{position:absolute;background:#fff;border:var(--bw) solid var(--edge);border-radius:22px;box-shadow:var(--pop)}
-.s-verse{top:6%;left:4%;right:10%;padding:18px;background:var(--primary);color:#fff;transform:rotate(calc(-3deg * var(--tilt)))}
+.s-verse{margin:0;top:6%;left:4%;right:10%;padding:18px;background:var(--primary);color:#fff;transform:rotate(calc(-3deg * var(--tilt)))}
 .s-verse .tag{display:inline-block;padding:2px 10px;border-radius:6px;background:var(--sun);color:var(--ink);font-weight:800;font-size:.85rem}
-.s-verse p{font-family:var(--font-display);font-size:1.08rem;line-height:1.3;font-weight:600;margin:12px 0 8px;color:#fff}
-.s-verse cite{font-style:normal;font-weight:800;color:var(--sun)}
+.s-verse blockquote{font-family:var(--font-display);font-size:1.08rem;line-height:1.3;font-weight:600;margin:12px 0 8px;color:#fff}
+.s-verse cite{font-style:normal;font-weight:800;color:var(--sun)}.s-verse cite small{opacity:.85;font-weight:600;margin-left:4px}
 .s-event{bottom:12%;right:0;display:flex;align-items:center;gap:12px;padding:12px 18px 12px 12px;transform:rotate(calc(2.5deg * var(--tilt)));max-width:80%}
 .s-event small{display:block;color:var(--muted);font-weight:700}
 .s-event strong{display:block;font-size:1.02rem;line-height:1.2}
@@ -284,7 +285,7 @@ body .btn.join-btn:hover{background:#000;color:#fff}
 @media(max-width:640px){
     .home-devotion{align-items:flex-start;flex-wrap:wrap}.home-devotion .btn{margin-left:62px}
     .collage{min-height:330px}
-    .s-verse{left:0;right:4%;padding:18px}.s-verse p{font-size:1.1rem}
+    .s-verse{left:0;right:4%;padding:18px}.s-verse blockquote{font-size:1.1rem}
     .hero-actions .btn{flex:1 1 100%}
     .join-band .btn{width:100%}
 }

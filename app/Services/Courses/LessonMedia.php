@@ -40,13 +40,17 @@ final class LessonMedia
             $key('media_url') => [$mediaType === 'url' ? 'required' : 'nullable', 'url:http,https', 'max:2048'],
             $key('media_file') => $fileRules,
             $key('is_published') => ['sometimes', 'boolean'],
+            $key('assignment_instructions') => ['nullable', 'string', 'max:5000'],
+            $key('assignment_submission') => ['nullable', 'in:'.implode(',', array_keys(Lesson::SUBMISSION_TYPES))],
+            $key('assignment_required') => ['sometimes', 'boolean'],
+            ...app(LessonQuizBuilder::class)->rules($prefix),
         ];
     }
 
     /** Friendly field names, e.g. "lesson 2 title", for error messages. */
     public function attributeNames(string $prefix, string $label): array
     {
-        $names = ['title' => 'title', 'position' => 'position', 'duration_minutes' => 'duration', 'media_type' => 'media type', 'media_url' => 'link', 'media_file' => 'file'];
+        $names = ['assignment_instructions' => 'assignment instructions', 'assignment_submission' => 'assignment hand-in type', 'title' => 'title', 'position' => 'position', 'duration_minutes' => 'duration', 'media_type' => 'media type', 'media_url' => 'link', 'media_file' => 'file'];
         foreach (Lesson::SECTIONS as $field => [$heading]) {
             $names[$field] = mb_strtolower($heading);
         }
@@ -82,6 +86,11 @@ final class LessonMedia
             'media_url' => $type === 'url' ? ($row['media_url'] ?? null) : null,
             'is_published' => filter_var($row['is_published'] ?? false, FILTER_VALIDATE_BOOL),
         ];
+        // An assignment exists only when it has instructions.
+        $instructions = trim((string) ($row['assignment_instructions'] ?? ''));
+        $attributes['assignment_instructions'] = $instructions === '' ? null : $instructions;
+        $attributes['assignment_submission'] = $instructions === '' ? null : ($row['assignment_submission'] ?? null ?: 'either');
+        $attributes['assignment_required'] = $instructions !== '' && filter_var($row['assignment_required'] ?? false, FILTER_VALIDATE_BOOL);
 
         $keepsFile = $lesson && $lesson->media_path && $type === $lesson->media_type && ! $file;
         if (! $keepsFile && $lesson?->media_path) {

@@ -128,6 +128,8 @@ Route::middleware(['auth', 'phone.verified'])->group(function (): void {
     Route::get('/my-learning', [YouthPortalController::class, 'learning'])->name('youth.learning');
     Route::get('/my-learning/{course}', [YouthPortalController::class, 'course'])->name('youth.courses.show');
     Route::get('/my-learning/{course}/lessons/{lesson}/media', [YouthPortalController::class, 'lessonMedia'])->name('youth.lessons.media');
+    Route::post('/my-learning/{course}/lessons/{lesson}/assignment', [\App\Http\Controllers\LessonAssignmentController::class, 'store'])->middleware('throttle:20,1')->name('youth.lessons.assignment');
+    Route::get('/my-learning/{course}/lessons/{lesson}/assignment/file', [\App\Http\Controllers\LessonAssignmentController::class, 'file'])->name('youth.lessons.assignment.file');
     Route::get('/my-learning/{course}/quizzes/{quiz}', [YouthPortalController::class, 'quiz'])->name('youth.courses.quiz');
     Route::post('/my-learning/{course}/quizzes/{quiz}', [YouthPortalController::class, 'submitQuiz'])->middleware('throttle:20,1')->name('youth.courses.quiz.submit');
     Route::get('/my-progress', [YouthPortalController::class, 'progress'])->name('youth.progress');
@@ -226,11 +228,19 @@ Route::middleware(['auth', 'cms.access', 'two-factor'])->prefix('admin')->name('
     Route::delete('annual-themes/{id}', [PlanningFinanceController::class, 'destroyTheme'])->name('annual-themes.destroy');
     Route::get('calendar', [PlanningFinanceController::class, 'calendar'])->name('calendar.index');
 
+    Route::get('daily-verse', [\App\Http\Controllers\Admin\DailyVerseController::class, 'index'])->name('daily-verse.index');
+    Route::put('daily-verse/settings', [\App\Http\Controllers\Admin\DailyVerseController::class, 'updateSettings'])->name('daily-verse.settings');
+    Route::post('daily-verse', [\App\Http\Controllers\Admin\DailyVerseController::class, 'store'])->middleware('throttle:20,1')->name('daily-verse.store');
+    Route::put('daily-verse/{verse}', [\App\Http\Controllers\Admin\DailyVerseController::class, 'update'])->name('daily-verse.update');
+    Route::delete('daily-verse/{verse}', [\App\Http\Controllers\Admin\DailyVerseController::class, 'destroy'])->name('daily-verse.destroy');
     Route::post('courses/{course}/lessons', [CourseController::class, 'storeLesson'])->name('courses.lessons.store');
     Route::put('courses/{course}/lessons/{lesson}', [CourseController::class, 'updateLesson'])->name('courses.lessons.update');
     Route::get('courses/{course}/lessons/{lesson}/media', [CourseController::class, 'lessonMedia'])->name('courses.lessons.media');
     Route::delete('courses/{course}/lessons/{lesson}', [CourseController::class, 'destroyLesson'])->name('courses.lessons.destroy');
     Route::get('courses/{course}/quizzes', [QuizController::class, 'index'])->name('courses.quizzes.index');
+    Route::get('courses/{course}/assignments', [\App\Http\Controllers\Admin\LessonAssignmentController::class, 'index'])->name('courses.assignments.index');
+    Route::put('courses/{course}/assignments/{submission}', [\App\Http\Controllers\Admin\LessonAssignmentController::class, 'review'])->name('courses.assignments.review');
+    Route::get('courses/{course}/assignments/{submission}/file', [\App\Http\Controllers\Admin\LessonAssignmentController::class, 'file'])->name('courses.assignments.file');
     Route::post('courses/{course}/quizzes', [QuizController::class, 'store'])->name('courses.quizzes.store');
     Route::put('quizzes/{quiz}', [QuizController::class, 'update'])->name('quizzes.update');
     Route::post('quizzes/{quiz}/questions', [QuizController::class, 'storeQuestion'])->name('quizzes.questions.store');

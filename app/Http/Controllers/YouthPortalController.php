@@ -123,7 +123,7 @@ final class YouthPortalController extends Controller
             'currentTheme' => $currentTheme,
             'greeting' => $daily->greeting(),
             'streak' => $daily->streak($user),
-            'verse' => $daily->verseOfTheDay(),
+            'verse' => app(\App\Services\Engagement\DailyVerseService::class)->forPlace('portal', $daily->today()),
             'stats' => [
                 'life_groups' => LifeGroupMember::query()->where('user_id', $user->id)->where('status', 'active')->count(),
                 'courses_done' => CourseEnrolment::query()->where('user_id', $user->id)->whereNotNull('completed_at')->count(),
@@ -440,13 +440,14 @@ final class YouthPortalController extends Controller
         $current?->load('quiz');
 
         $summary = app(\App\Services\Courses\CourseProgress::class)->summary($course, $request->user());
-        $finalQuizzes = $course->quizzes()->where('is_published', true)->whereNull('lesson_id')->whereHas('questions')->get();
+        $finalQuizzes = $course->quizzes()->practiceQuizzes()->where('is_published', true)->whereNull('lesson_id')->whereHas('questions')->get();
+        $exams = $course->quizzes()->exams()->where('is_published', true)->whereHas('questions')->withCount('questions')->get();
         $bestScores = \App\Models\QuizAttempt::query()->where('user_id', $request->user()->id)
             ->whereIn('course_quiz_id', $course->quizzes()->select('id'))
             ->selectRaw('course_quiz_id, MAX(percentage) as best')->groupBy('course_quiz_id')
             ->pluck('best', 'course_quiz_id')->map(fn ($v) => (int) $v)->all();
 
-        return view('youth.course', compact('course', 'enrolment', 'lessons', 'completedLessonIds', 'current', 'summary', 'finalQuizzes', 'bestScores'));
+        return view('youth.course', compact('course', 'enrolment', 'lessons', 'completedLessonIds', 'current', 'summary', 'finalQuizzes', 'exams', 'bestScores'));
     }
 
     /** A lesson's uploaded file, for enrolled youth while the lesson is open. */
@@ -464,6 +465,7 @@ final class YouthPortalController extends Controller
         $this->authoriseQuiz($request, $course, $quiz);
         $quiz->load('questions', 'lesson');
         $attempts = \App\Models\QuizAttempt::query()->where('course_quiz_id', $quiz->id)->where('user_id', $request->user()->id)->latest('id')->get();
+        $lockReason = $progress->lockReason($quiz, $request->user());
 
         return view('youth.quiz', [
             'course' => $course,
@@ -471,26 +473,30 @@ final class YouthPortalController extends Controller
             'attempts' => $attempts,
             'attemptsLeft' => $progress->attemptsLeft($quiz, $request->user()),
             'passMark' => $course->passMark(),
+            'lockReason' => $lockReason,
+            // The clock starts when the youth opens an exam they may sit.
+            'secondsLeft' => $lockReason === null && $quiz->isExam() ? $progress->startTimer($quiz, $request->user()) : null,
         ]);
     }
 
     public function submitQuiz(Request $request, Course $course, \App\Models\CourseQuiz $quiz, \App\Services\Courses\CourseProgress $progress): RedirectResponse
     {
         $this->authoriseQuiz($request, $course, $quiz);
-        if (! $course->isOpen()) {
-            return back()->with('error', $course->lockedMessage());
+        if ($reason = $progress->lockReason($quiz, $request->user())) {
+            return back()->with('error', $reason);
         }
-        if ($progress->attemptsLeft($quiz, $request->user()) === 0) {
-            return back()->with('error', 'You have used all your attempts for this quiz.');
-        }
-        $data = $request->validate(['answers' => 'required|array'], ['answers.required' => 'Answer at least one question.']);
+        // A timed exam that runs out hands in whatever was answered.
+        $data = $request->validate(['answers' => $quiz->time_limit_minutes ? 'nullable|array' : 'required|array'], ['answers.required' => 'Answer at least one question.']);
 
-        $attempt = $progress->gradeQuiz($quiz, $request->user(), $data['answers']);
+        $late = $progress->isLate($quiz, $request->user());
+        $attempt = $progress->gradeQuiz($quiz, $request->user(), $data['answers'] ?? []);
         $summary = $progress->refresh($course, $request->user());
 
-        $message = $attempt->passed
-            ? 'You scored '.$attempt->percentage.'%. Well done, you passed!'
-            : 'You scored '.$attempt->percentage.'%. The pass mark is '.$course->passMark().'%. Review the lesson and try again.';
+        $message = match (true) {
+            $late => 'Time ran out before your answers arrived, so this attempt scores 0%.',
+            $attempt->passed => 'You scored '.$attempt->percentage.'%. Well done, you passed!',
+            default => 'You scored '.$attempt->percentage.'%. The pass mark is '.$course->passMark().'%. Review the '.($quiz->isExam() ? 'lessons' : 'lesson').' and try again.',
+        };
         if ($summary['certificate_issued']) {
             $message .= ' Course completed: your certificate is ready.';
         }

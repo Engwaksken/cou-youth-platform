@@ -4,7 +4,8 @@
 @php
     $best = $attempts->max('percentage');
     $last = $attempts->first();
-    $canSubmit = $course->isOpen() && $attemptsLeft !== 0;
+    $canSubmit = $lockReason === null;
+    $noun = $quiz->isExam() ? 'exam' : 'quiz';
     $back = $quiz->lesson ? route('youth.courses.show', ['course' => $course, 'lesson' => $quiz->lesson_id]) : route('youth.courses.show', $course);
 @endphp
 
@@ -12,27 +13,34 @@
 
 <section class="card yq-head">
     <div>
-        <p class="yq-kicker">{{ $quiz->lesson ? 'Lesson quiz · '.$quiz->lesson->title : 'Course quiz' }}</p>
+        <p class="yq-kicker">{{ $quiz->isExam() ? 'Final exam' : ($quiz->lesson ? 'Lesson quiz · '.$quiz->lesson->title : 'Course quiz') }}</p>
         <h1>{{ $quiz->title }}</h1>
         <ul class="yq-facts">
             <li><i class="fas fa-list-ol" aria-hidden="true"></i> {{ $quiz->questions->count() }} {{ \Illuminate\Support\Str::plural('question', $quiz->questions->count()) }}</li>
             <li><i class="fas fa-award" aria-hidden="true"></i> Pass mark {{ $passMark }}%</li>
             @if($best !== null)<li class="{{ $best >= $passMark ? 'is-good' : 'is-off' }}"><i class="fas fa-star" aria-hidden="true"></i> Best score {{ $best }}%</li>@endif
+            @if($quiz->time_limit_minutes)<li><i class="fas fa-stopwatch" aria-hidden="true"></i> {{ \App\Models\Lesson::durationLabelFor($quiz->time_limit_minutes) }} time limit</li>@endif
             @if($attemptsLeft !== null)<li><i class="fas fa-rotate" aria-hidden="true"></i> {{ $attemptsLeft }} {{ \Illuminate\Support\Str::plural('attempt', $attemptsLeft) }} left</li>@endif
         </ul>
     </div>
 </section>
 
-@if(! $course->isOpen())
-    <div class="yc-banner"><i class="fas fa-lock" aria-hidden="true"></i><div><strong>Quiz closed</strong><p>{{ $course->lockedMessage() }}</p></div></div>
-@elseif($attemptsLeft === 0)
-    <div class="yc-banner"><i class="fas fa-ban" aria-hidden="true"></i><div><strong>No attempts left</strong><p>You have used every attempt for this quiz. Talk to your course leader if you need another try.</p></div></div>
+@if($lockReason)
+    <div class="yc-banner"><i class="fas fa-lock" aria-hidden="true"></i><div><strong>{{ ucfirst($noun) }} not available</strong><p>{{ $lockReason }}</p></div></div>
+@elseif($quiz->isExam())
+    <div class="yc-banner yq-exam-intro"><i class="fas fa-graduation-cap" aria-hidden="true"></i><div><strong>Final exam</strong><p>Pass with {{ $passMark }}% or more to earn your certificate.@if($secondsLeft !== null) The clock is running: your answers are handed in automatically when time runs out.@endif</p></div></div>
 @endif
 
-@if($quiz->questions->isEmpty())
+@if($secondsLeft !== null)
+    <div class="yq-timer" data-exam-timer data-seconds="{{ $secondsLeft }}" role="timer" aria-live="off"><i class="fas fa-stopwatch" aria-hidden="true"></i> Time left <strong data-timer-text>{{ intdiv($secondsLeft, 60) }}:{{ str_pad((string) ($secondsLeft % 60), 2, '0', STR_PAD_LEFT) }}</strong></div>
+@endif
+
+@if($quiz->questions->isEmpty() || ($quiz->isExam() && $lockReason))
+    @if($quiz->questions->isEmpty())
     <div class="card yc-empty"><i class="fas fa-hourglass-half" aria-hidden="true"></i><h2>No questions yet</h2></div>
+    @endif
 @else
-<form method="POST" action="{{ route('youth.courses.quiz.submit', [$course, $quiz]) }}" class="yq-form">
+<form method="POST" action="{{ route('youth.courses.quiz.submit', [$course, $quiz]) }}" class="yq-form" data-quiz-form>
     @csrf
     @foreach($quiz->questions as $index => $question)
         @php($options = $question->type === 'true_false' ? ['True', 'False'] : array_values(array_filter((array) $question->options, fn ($o) => trim((string) $o) !== '')))
@@ -50,7 +58,7 @@
         </fieldset>
     @endforeach
     @if($canSubmit)
-        <div class="yq-submit"><button class="btn btn-primary" type="submit"><i class="fas fa-paper-plane" aria-hidden="true"></i> Submit answers</button></div>
+        <div class="yq-submit"><button class="btn btn-primary" type="submit"><i class="fas fa-paper-plane" aria-hidden="true"></i> Submit {{ $quiz->isExam() ? 'exam' : 'answers' }}</button></div>
     @endif
 </form>
 @endif
@@ -81,6 +89,16 @@
 .yq-submit{display:flex;justify-content:flex-end}
 .yq-history{padding:16px;margin-top:16px}.yq-history h2{margin:0 0 8px;font-size:1rem}.yq-history ol{margin:0;padding-left:20px;display:grid;gap:4px}
 .yc-empty{text-align:center;padding:30px}
+.yq-timer{position:sticky;top:76px;z-index:5;display:flex;gap:8px;align-items:center;justify-content:center;margin-bottom:14px;padding:10px 14px;border-radius:999px;background:var(--primary);color:#fff;font-weight:700;box-shadow:0 8px 20px rgba(0,0,0,.12)}
+.yq-timer strong{font-variant-numeric:tabular-nums;font-size:1.1rem}.yq-timer.is-low{background:#b42318}
+.yq-exam-intro{background:var(--primary-soft);border-color:transparent}.yq-exam-intro>i{color:var(--primary)}
 @media(max-width:600px){.yq-submit .btn{width:100%}}
 </style>
+@if($secondsLeft !== null)
+<script>
+(()=>{const box=document.querySelector('[data-exam-timer]');const form=document.querySelector('[data-quiz-form]');if(!box||!form)return;let left=+box.dataset.seconds;const text=box.querySelector('[data-timer-text]');let sent=false;
+const tick=()=>{left=Math.max(0,left-1);text.textContent=Math.floor(left/60)+':'+String(left%60).padStart(2,'0');box.classList.toggle('is-low',left<=60);if(left===0&&!sent){sent=true;form.submit();}};
+form.addEventListener('submit',()=>{sent=true;});setInterval(tick,1000);})();
+</script>
+@endif
 @endsection

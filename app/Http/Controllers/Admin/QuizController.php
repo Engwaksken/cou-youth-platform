@@ -75,13 +75,24 @@ class QuizController extends Controller
 
     private function quizData(Request $request): array
     {
-        return $request->validate([
+        $data = $request->validate([
             'title' => 'required|string|max:190',
             'pass_mark' => 'required|integer|min:1|max:100',
             'max_attempts' => 'nullable|integer|min:1|max:20',
             'lesson_id' => 'nullable|integer|exists:lessons,id',
+            'kind' => 'nullable|in:quiz,exam',
+            'time_limit_minutes' => 'nullable|integer|in:15,30,45,60,90,120,180',
             'is_published' => 'sometimes|boolean',
         ]);
+        // A final exam covers the whole course; only exams are timed.
+        $data['kind'] = ($data['kind'] ?? 'quiz') === 'exam' ? 'exam' : 'quiz';
+        if ($data['kind'] === 'exam') {
+            $data['lesson_id'] = null;
+        } else {
+            $data['time_limit_minutes'] = null;
+        }
+
+        return $data;
     }
 
     private function questionData(Request $request): array

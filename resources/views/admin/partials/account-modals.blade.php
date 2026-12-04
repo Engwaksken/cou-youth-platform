@@ -15,6 +15,10 @@
     const dialogs = document.querySelectorAll('.user-dialog');
     const open = dialog => {
         if (!dialog || dialog.open) return;
+        // A server-side error on a hidden form tab: show that tab so the message is visible.
+        const invalid = dialog.querySelector('.form-tabs-panel [aria-invalid="true"]');
+        const panel = invalid ? invalid.closest('.form-tabs-panel') : null;
+        if (panel && panel.hidden) document.getElementById(panel.getAttribute('aria-labelledby'))?.click();
         previousOverflow = document.body.style.overflow;
         dialog.showModal();
         document.body.style.overflow = 'hidden';

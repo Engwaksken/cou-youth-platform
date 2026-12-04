@@ -113,26 +113,14 @@ final class DailyEngagementService
         ];
     }
 
-    /** @return array{ref:string,text:string,translation:string}|null */
+    /**
+     * Today's verse, whether or not admins show it anywhere (see DailyVerseService).
+     *
+     * @return array{ref:string,text:string,translation:string}|null
+     */
     public function verseOfTheDay(?CarbonImmutable $day = null): ?array
     {
-        $verses = array_values(array_filter(
-            (array) config('cou_youth.daily_verses', []),
-            fn ($verse): bool => is_array($verse) && ! empty($verse['ref']) && ! empty($verse['text']),
-        ));
-
-        if ($verses === []) {
-            return null;
-        }
-
-        $day ??= $this->today();
-        $verse = $verses[$day->dayOfYear % count($verses)];
-
-        return [
-            'ref' => (string) $verse['ref'],
-            'text' => (string) $verse['text'],
-            'translation' => (string) config('cou_youth.daily_verses_translation', ''),
-        ];
+        return app(DailyVerseService::class)->today($day ?? $this->today());
     }
 
     public function greeting(): string

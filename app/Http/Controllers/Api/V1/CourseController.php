@@ -60,17 +60,32 @@ class CourseController extends Controller
             ? DB::table('lesson_progress')->where('user_id', $user->id)->whereIn('lesson_id', $lessons->pluck('id'))->whereNotNull('completed_at')->pluck('lesson_id')->map(fn ($id) => (int) $id)->all()
             : [];
 
+        $summary = $enrolment ? $this->progress->summary($course, $user) : null;
+        $examBest = $enrolment ? \App\Models\QuizAttempt::query()->where('user_id', $user->id)
+            ->whereIn('course_quiz_id', $course->quizzes()->exams()->select('id'))
+            ->selectRaw('course_quiz_id, MAX(percentage) as best')->groupBy('course_quiz_id')->pluck('best', 'course_quiz_id') : collect();
+
         $data = [
             ...$course->toArray(),
             ...$this->schedule($course),
             'is_enrolled' => (bool) $enrolment,
             'enrolment' => $this->enrolmentJson($enrolment),
-            'progress' => $enrolment ? $this->progress->summary($course, $user) : null,
+            'progress' => $summary,
             'certificate' => $enrolment ? CourseCertificate::query()->where('course_id', $course->id)->where('user_id', $user->id)->first(['uuid', 'certificate_number', 'issued_at']) : null,
-            'quizzes' => $course->quizzes()->where('is_published', true)->whereNull('lesson_id')->whereHas('questions')->get(['id', 'title'])
+            'quizzes' => $course->quizzes()->practiceQuizzes()->where('is_published', true)->whereNull('lesson_id')->whereHas('questions')->get(['id', 'title'])
                 ->map(fn ($quiz) => ['id' => $quiz->id, 'title' => $quiz->title])->values(),
+            'exams' => $course->quizzes()->exams()->where('is_published', true)->whereHas('questions')->withCount('questions')->get()
+                ->map(fn ($exam) => [
+                    'id' => $exam->id,
+                    'title' => $exam->title,
+                    'questions_count' => $exam->questions_count,
+                    'time_limit_minutes' => $exam->time_limit_minutes,
+                    'time_limit_label' => \App\Models\Lesson::durationLabelFor($exam->time_limit_minutes),
+                    'unlocked' => (bool) ($summary['exam_unlocked'] ?? false) && $course->availability() !== 'upcoming',
+                    'best_percentage' => isset($examBest[$exam->id]) ? (int) $examBest[$exam->id] : null,
+                ])->values(),
             'lessons' => $lessons->map(fn (Lesson $lesson, int $index) => $enrolment
-                ? $this->lessonJson($course, $lesson, in_array((int) $lesson->id, $doneIds, true))
+                ? $this->lessonJson($course, $lesson, in_array((int) $lesson->id, $doneIds, true), $user)
                 : ['id' => $lesson->id, 'title' => $lesson->title, 'position' => $index + 1, 'duration_minutes' => $lesson->duration_minutes, 'duration_label' => $lesson->durationLabel(), 'locked' => true]
             )->values(),
         ];
@@ -104,17 +119,33 @@ class CourseController extends Controller
             return response()->json(['message' => 'Enrol in this course first.'], 403);
         }
 
+        if ($reason = app(\App\Services\Courses\LessonAssignments::class)->completionBlock($lesson, $request->user())) {
+            return response()->json(['message' => $reason, 'assignment_required' => true], 422);
+        }
         $summary = $this->progress->markLessonComplete($lesson, $request->user());
 
         return response()->json([
             'message' => match (true) {
                 $summary['completed'] => 'Course completed. Your certificate is ready.',
-                $summary['lessons_done'] >= $summary['lessons_total'] && ! $summary['passed'] => 'All lessons done. Reach '.$summary['pass_mark'].'% in the quizzes to get your certificate.',
+                $summary['lessons_done'] >= $summary['lessons_total'] && ! $summary['passed'] => $summary['has_exam'] ? 'All lessons done. The final exam is now open: pass it with '.$summary['pass_mark'].'% to get your certificate.' : 'All lessons done. Reach '.$summary['pass_mark'].'% in the quizzes to get your certificate.',
                 default => 'Lesson completed.',
             },
             'progress_percent' => $summary['progress_percent'],
             'progress' => $summary,
         ]);
+    }
+
+    /** Hands in a lesson assignment: a written answer and/or a file (multipart). */
+    public function submitAssignment(Request $request, Lesson $lesson, \App\Services\Courses\LessonAssignments $assignments)
+    {
+        abort_unless($lesson->is_published && $lesson->course?->is_published, 404);
+        if ($reason = $assignments->submitBlock($lesson, $request->user())) {
+            return response()->json(['message' => $reason], 422);
+        }
+        $data = $request->validate($assignments->rules($lesson), $assignments->messages());
+        $submission = $assignments->submit($lesson, $request->user(), $data['body'] ?? null, $request->file('file'));
+
+        return response()->json(['message' => 'Assignment handed in. A leader will review it.', 'submission' => $submission->toApi()], 201);
     }
 
     /** A lesson file for the app, through a link that works for two hours. */
@@ -127,7 +158,7 @@ class CourseController extends Controller
         return $media->respond($lesson);
     }
 
-    private function lessonJson(Course $course, Lesson $lesson, bool $done): array
+    private function lessonJson(Course $course, Lesson $lesson, bool $done, ?User $user = null): array
     {
         $fileUrl = $lesson->hasFile() && $course->availability() !== 'upcoming'
             ? URL::temporarySignedRoute('api.v1.lessons.media', now()->addHours(2), ['course' => $course->id, 'lesson' => $lesson->id])
@@ -148,6 +179,13 @@ class CourseController extends Controller
             'media_url' => $lesson->media_type === 'url' || ! $lesson->media_type ? $lesson->media_url : null,
             'media_file_url' => $fileUrl,
             'quiz' => $lesson->quiz ? ['id' => $lesson->quiz->id, 'title' => $lesson->quiz->title] : null,
+            'assignment' => $lesson->hasAssignment() ? [
+                'instructions' => $lesson->assignment_instructions,
+                'submission_type' => $lesson->submissionType(),
+                'submission_type_label' => Lesson::SUBMISSION_TYPES[$lesson->submissionType()],
+                'required' => (bool) $lesson->assignment_required,
+                'submission' => $user ? \App\Models\LessonAssignmentSubmission::query()->where('lesson_id', $lesson->id)->where('user_id', $user->id)->first()?->toApi() : null,
+            ] : null,
         ];
     }
 

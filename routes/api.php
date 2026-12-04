@@ -41,6 +41,7 @@ Route::prefix('v1')->group(function (): void {
     Route::get('/release', [ReleaseController::class, 'show'])->middleware('throttle:60,1');
     Route::get('/branding', BrandingController::class)->middleware('throttle:120,1');
     Route::get('/annual-theme', AnnualThemeController::class)->middleware('throttle:120,1');
+    Route::get('/daily-verse', \App\Http\Controllers\Api\V1\DailyVerseController::class)->middleware('throttle:120,1');
 
     Route::post('/register', [RegistrationController::class, 'store'])->middleware('throttle:registration');
     Route::post('/auth/login', [AuthController::class, 'login'])->middleware('throttle:youth-login');
@@ -142,6 +143,7 @@ Route::prefix('v1')->group(function (): void {
 
         Route::post('/courses/{course}/enrol', [CourseController::class, 'enrol']);
         Route::post('/lessons/{lesson}/complete', [CourseController::class, 'completeLesson']);
+        Route::post('/lessons/{lesson}/assignment', [CourseController::class, 'submitAssignment'])->middleware('throttle:20,1');
         Route::get('/quizzes/{quiz}', [QuizController::class, 'show']);
         Route::post('/quizzes/{quiz}/submit', [QuizController::class, 'submit']);
         Route::get('/certificates', [CertificateController::class, 'index']);
