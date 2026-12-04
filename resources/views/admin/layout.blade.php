@@ -152,6 +152,7 @@
 </script>
 @stack('scripts')
 @include('partials.admin-bulk-delete')
+@include('partials.responsive-tables')
 @include('partials.mobile-navigation')
 </body>
 </html>

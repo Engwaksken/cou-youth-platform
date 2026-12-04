@@ -162,4 +162,19 @@ final class SignInTimeoutAndOnlineBackupTest extends TestCase
         $this->assertCount(1, $disk->files('nightly'));
         Carbon::setTestNow();
     }
+
+    public function test_blank_sms_key_and_mail_password_keep_the_saved_ones(): void
+    {
+        $admin = $this->superAdmin();
+        $this->actingAs($admin)->put(route('admin.settings.update'), ['sms_api_key' => 'sms-key-1', 'mail_password' => 'mail-pass-1'])->assertSessionHasNoErrors();
+
+        // Saving any tab sends the fields empty: the saved secrets must stay.
+        $this->actingAs($admin)->put(route('admin.settings.update'), ['system_name' => 'Youth Platform', 'sms_api_key' => '', 'mail_password' => ''])->assertSessionHasNoErrors();
+        $this->assertSame('sms-key-1', SiteSetting::get('sms_api_key'));
+        $this->assertSame('mail-pass-1', SiteSetting::get('mail_password'));
+
+        $this->actingAs($admin)->put(route('admin.settings.update'), ['sms_api_key' => 'sms-key-2', 'mail_password' => 'mail-pass-2'])->assertSessionHasNoErrors();
+        $this->assertSame('sms-key-2', SiteSetting::get('sms_api_key'));
+        $this->assertSame('mail-pass-2', SiteSetting::get('mail_password'));
+    }
 }

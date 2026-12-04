@@ -69,7 +69,7 @@ final class AppearanceSettingsTest extends TestCase
             ->assertSee('--side-bg:#14213D;--side-ink:#FFFFFF', false);
         $this->actingAs($admin)->get(route('admin.settings.index'))->assertOk()
             ->assertSee(':root{--side-bg:#14213D;--side-ink:#FFFFFF}', false)
-            ->assertSee("font-family:'Nunito'", false);
+            ->assertSee("--font-body:'Nunito'", false);
     }
 
     public function test_light_sidebar_gets_dark_text_and_default_sidebar_can_be_restored(): void

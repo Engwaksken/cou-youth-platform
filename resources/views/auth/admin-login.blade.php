@@ -13,10 +13,11 @@
     @endphp
     <title>Administrator login | {{ $adminBrand['short_name'] }}</title>
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.7.2/css/all.min.css">
+    @include('partials.brand-fonts')
     <style>
         *{box-sizing:border-box}
         :root{--primary:#4b2e83;--secondary:#204f78;--text:#182230;--muted:#667085;--border:#d0d5dd;--surface:#fff;--page:#f8f7fc}
-        body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;background:var(--page);font-family:Arial,sans-serif;color:var(--text)}
+        body{margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;padding:24px;background:var(--page);font-family:var(--font-body,Arial,sans-serif);color:var(--text)}
         .login-shell{width:100%;max-width:26.875rem}
         .login-card{width:100%;background:var(--surface);padding:30px;border:1px solid #e6e7ec;border-radius:10px;box-shadow:0 18px 50px rgba(16,24,40,.08)}
         .brand{text-align:center;margin-bottom:22px}

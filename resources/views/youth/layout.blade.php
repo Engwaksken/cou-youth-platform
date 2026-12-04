@@ -427,5 +427,6 @@ document.addEventListener('DOMContentLoaded', () => {
     });
 });
 </script>
+@include('partials.responsive-tables')
 </body>
 </html>

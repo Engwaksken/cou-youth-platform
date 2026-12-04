@@ -20,7 +20,7 @@
     --coral:#ff6b4a;--coral-soft:#ffe3da;--leaf:#178a5e;--leaf-soft:#d9f3e6;--sky-soft:#dfeeff;
     --bg:var(--paper);--surface:#fff;--surface-soft:color-mix(in srgb,var(--paper) 40%,#fff);--text:var(--ink);--muted:#6b6378;--border:var(--line);
     --primary-soft:color-mix(in srgb,var(--primary) 9%,#fff);--primary-light:color-mix(in srgb,var(--primary) 16%,#fff);
-    --font-display:'{{ $look['heading_font'] }}',ui-sans-serif,system-ui,sans-serif;--font-body:'{{ $look['body_font'] }}',ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif;
+    --font-display:'{{ $look['heading_font'] }}',ui-sans-serif,system-ui,sans-serif;--font-body:'{{ $look['body_font'] }}',ui-sans-serif,system-ui,-apple-system,'Segoe UI',sans-serif;--font-sans:var(--font-body);--default-font-family:var(--font-body);
     --side-bg:{{ $look['sidebar_color'] ?? 'var(--paper-2)' }};--side-ink:{{ $look['sidebar_text'] ?? 'var(--ink)' }};
 @switch($look['theme_style'])
 @case('soft')

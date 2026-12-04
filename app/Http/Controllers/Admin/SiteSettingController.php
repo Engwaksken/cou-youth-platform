@@ -117,8 +117,12 @@ class SiteSettingController extends Controller
             $path = $request->file('favicon')->store('branding', 'public');
             SiteSetting::set('favicon', $path);
         }
-        foreach (['system_name', 'short_name', 'tagline', 'mission', 'vision', 'sms_username', 'sms_api_key', 'sms_sender', 'mail_host', 'mail_port', 'mail_username', 'mail_password', 'android_package_name', 'play_store_url', 'app_store_url'] as $k) {
+        foreach (['system_name', 'short_name', 'tagline', 'mission', 'vision', 'sms_username', 'sms_sender', 'mail_host', 'mail_port', 'mail_username', 'android_package_name', 'play_store_url', 'app_store_url'] as $k) {
             if (array_key_exists($k, $data)) SiteSetting::set($k, $data[$k]);
+        }
+        // Secrets are never shown in the form, so a blank field means "keep the saved one".
+        foreach (['sms_api_key', 'mail_password'] as $k) {
+            if (isset($data[$k]) && $data[$k] !== '') SiteSetting::set($k, $data[$k]);
         }
 
         // Only saved when the form sends them, so other forms posting here leave them alone.
