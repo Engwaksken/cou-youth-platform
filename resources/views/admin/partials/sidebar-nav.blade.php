@@ -66,6 +66,11 @@
         ]],
     ]);
     $isActive = fn (array $link) => request()->routeIs(...(array) $link[3]);
+    // A link whose route is missing (e.g. a stale route cache after an update) is hidden, not a 500.
+    foreach ($groups as $key => $group) {
+        $groups[$key][2] = array_values(array_filter($group[2], fn ($link) => \Illuminate\Support\Facades\Route::has($link[1])));
+    }
+    $groups = array_filter($groups, fn ($group) => $group[2] !== []);
 @endphp
 <nav class="side-nav" aria-label="Admin sections">
     <div class="side-nav-top">

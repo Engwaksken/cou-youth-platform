@@ -165,7 +165,7 @@ final class YouthDonationController extends Controller
         $donation = Donation::create([
             'reference' => (string) Str::uuid(),
             'campaign_id' => $validated['campaign_id'] ?? null,
-            'membership_fee_id' => $fee?->id,
+            ...(Donation::tracksContributions() ? ['membership_fee_id' => $fee?->id] : []),
             'user_id' => $user->id,
             'payment_gateway_id' => $gateway->id,
             'diocese_id' => $user->youthProfile?->diocese_id,

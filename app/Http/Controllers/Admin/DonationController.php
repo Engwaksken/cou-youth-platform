@@ -77,7 +77,7 @@ class DonationController extends Controller
             'contributions' => (float) $base()->contributions()->whereIn('status', $successful)->sum('amount'),
         ];
 
-        $feeNames = DB::table('membership_fees')
+        $feeNames = ! Donation::tracksContributions() ? collect() : DB::table('membership_fees')
             ->whereIn('id', collect($donations->items())->pluck('membership_fee_id')->filter()->unique())
             ->get(['id', 'name', 'year'])
             ->mapWithKeys(fn ($fee) => [$fee->id => $fee->name.', '.$fee->year]);

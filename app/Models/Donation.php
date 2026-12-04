@@ -49,16 +49,36 @@ class Donation extends Model
         });
     }
 
+    private static ?bool $hasFeeColumn = null;
+
+    /** False until the migration that links payments to membership fees has run. */
+    public static function tracksContributions(): bool
+    {
+        if (self::$hasFeeColumn === null) {
+            try {
+                self::$hasFeeColumn = \Illuminate\Support\Facades\Schema::hasColumn('donations', 'membership_fee_id');
+            } catch (\Throwable) {
+                return false;
+            }
+        }
+
+        return self::$hasFeeColumn;
+    }
+
     /** Gifts only: leaves out online payments of membership contributions. */
     public function scopeGifts(Builder $query): Builder
     {
-        return $query->whereNull($query->qualifyColumn('membership_fee_id'));
+        return self::tracksContributions()
+            ? $query->whereNull($query->qualifyColumn('membership_fee_id'))
+            : $query;
     }
 
     /** Online payments of membership contributions only. */
     public function scopeContributions(Builder $query): Builder
     {
-        return $query->whereNotNull($query->qualifyColumn('membership_fee_id'));
+        return self::tracksContributions()
+            ? $query->whereNotNull($query->qualifyColumn('membership_fee_id'))
+            : $query->whereRaw('1 = 0');
     }
 
     public function isContribution(): bool
