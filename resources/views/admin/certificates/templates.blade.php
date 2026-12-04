@@ -4,20 +4,23 @@
 <div class="page-head"><div><h1><i class="fas fa-award"></i> Certificate Templates</h1><p>Set the wording, signatures and colours printed on certificates. Changes apply to new and already issued certificates.</p></div></div>
 
 <div class="tabs ct-tabs" role="tablist">
+    <a class="tab @if($showDesigns) active @endif" href="{{ route('admin.certificate-templates.index', ['type' => 'designs']) }}" role="tab" aria-selected="{{ $showDesigns ? 'true' : 'false' }}"><i class="fas fa-image"></i> Uploaded designs <span class="tab-count">{{ number_format($designCount) }}</span></a>
     @foreach($types as $key => $label)
-        <a class="tab @if($type === $key) active @endif" href="{{ route('admin.certificate-templates.index', ['type' => $key]) }}" role="tab" aria-selected="{{ $type === $key ? 'true' : 'false' }}">
+        @php($current = ! $showDesigns && $type === $key)
+        <a class="tab @if($current) active @endif" href="{{ route('admin.certificate-templates.index', ['type' => $key]) }}" role="tab" aria-selected="{{ $current ? 'true' : 'false' }}">
             <i class="fas {{ ['course' => 'fa-book-bible', 'event' => 'fa-calendar-check', 'leadership' => 'fa-graduation-cap'][$key] }}"></i> {{ $label }} <span class="tab-count">{{ number_format($counts[$key] ?? 0) }}</span>
         </a>
     @endforeach
 </div>
 
+@if(! $showDesigns)
 @php($t = $templates[$type])
 @foreach($waiting as $wait)
     <div class="alert ct-waiting"><i class="fas fa-hourglass-half"></i> Waiting for {{ $wait['user']->name }} to add their signature for the {{ $wait['slot'] === 1 ? 'first' : 'second' }} signature line. Until then, {{ $t["signatory_{$wait['slot']}_signature"] ? 'the uploaded signature image is used' : 'the line shows their name without a signature' }}.</div>
 @endforeach
 @php($activeDesign = $designs->firstWhere('is_active', true))
 @if($activeDesign)
-    <div class="alert ct-design-note"><i class="fas fa-image"></i> These certificates use the uploaded design "{{ $activeDesign->name }}". The wording and signatures below are printed over it. <a href="#designs">Manage designs</a></div>
+    <div class="alert ct-design-note"><i class="fas fa-image"></i> These certificates use the uploaded design "{{ $activeDesign->name }}". The wording and signatures below are printed over it. <a href="{{ route('admin.certificate-templates.index', ['type' => 'designs']) }}#designs-{{ $type }}">Manage designs</a></div>
 @endif
 <div class="ct-grid">
     <form method="post" action="{{ route('admin.certificate-templates.update', $type) }}" class="card ct-form" id="ct-form" enctype="multipart/form-data">
@@ -107,14 +110,19 @@
     </section>
 </div>
 
+@else
 @if($ready)
-<section class="card ct-designs" id="designs" aria-labelledby="ct-designs-title">
+<p class="muted ct-intro">Have a certificate designed (for example in Canva), upload it here and activate it. The member's name, course, event or track, date, number and signatures are printed over the design. Each kind of certificate uses one design at a time.</p>
+@foreach($types as $key => $label)
+@php($typeDesigns = $designs->where('type', $key))
+@php($activeDesign = $typeDesigns->firstWhere('is_active', true))
+<section class="card ct-designs" id="designs-{{ $key }}" aria-labelledby="ct-designs-title-{{ $key }}">
     <div class="ct-preview-head">
         <div>
-            <h2 id="ct-designs-title"><i class="fas fa-image"></i> Uploaded designs</h2>
-            <p class="muted ct-where">Have a certificate designed (for example in Canva), upload it here and activate it. The member's name, {{ $type === 'event' ? 'event' : ($type === 'leadership' ? 'track' : 'course') }}, date, number and signatures are printed over the design.</p>
+            <h2 id="ct-designs-title-{{ $key }}"><i class="fas {{ ['course' => 'fa-book-bible', 'event' => 'fa-calendar-check', 'leadership' => 'fa-graduation-cap'][$key] }}"></i> {{ $label }}</h2>
+            <p class="muted ct-where">In use: <strong>{{ $activeDesign ? $activeDesign->name : 'Standard design' }}</strong> · <a href="{{ route('admin.certificate-templates.index', ['type' => $key]) }}">Edit wording and signatures</a></p>
         </div>
-        <button type="button" class="btn btn-primary" data-open-modal="design-upload"><i class="fas fa-upload"></i> Upload design</button>
+        <button type="button" class="btn btn-primary" data-open-modal="design-upload-{{ $key }}"><i class="fas fa-upload"></i> Upload design</button>
     </div>
 
     <div class="ct-design-list">
@@ -122,17 +130,17 @@
             <div class="ct-design-thumb ct-design-standard"><i class="fas fa-award"></i><span>Standard design</span></div>
             <div class="ct-design-body">
                 <strong>Standard design</strong>
-                <small>The built-in frame, in the colours set under Look.</small>
+                <small>The built-in frame, in the colours set on the {{ strtolower($label) }} tab.</small>
                 <div class="actions">
                     @if($activeDesign)
-                        <form method="post" action="{{ route('admin.certificate-templates.designs.standard', $type) }}">@csrf<button class="btn btn-light"><i class="fas fa-power-off"></i> Activate</button></form>
+                        <form method="post" action="{{ route('admin.certificate-templates.designs.standard', $key) }}">@csrf<button class="btn btn-light"><i class="fas fa-power-off"></i> Activate</button></form>
                     @else
                         <span class="badge badge-success">Active</span>
                     @endif
                 </div>
             </div>
         </article>
-        @foreach($designs as $design)
+        @foreach($typeDesigns as $design)
             <article class="ct-design {{ $design->is_active ? 'is-active' : '' }}">
                 <img class="ct-design-thumb" src="{{ route('admin.certificate-templates.designs.image', $design) }}?v={{ $design->updated_at?->timestamp }}" alt="{{ $design->name }}" loading="lazy">
                 <div class="ct-design-body">
@@ -154,8 +162,8 @@
     </div>
 </section>
 
-<div id="design-upload" class="modal"><div class="modal-card large"><div class="modal-head"><h2>Upload {{ strtolower($types[$type]) }} design</h2><button class="icon-btn" type="button" data-close-modal><i class="fas fa-xmark"></i></button></div>
-    <form method="post" action="{{ route('admin.certificate-templates.designs.store', $type) }}" enctype="multipart/form-data">@csrf
+<div id="design-upload-{{ $key }}" class="modal"><div class="modal-card large"><div class="modal-head"><h2>Upload {{ strtolower($label) }} design</h2><button class="icon-btn" type="button" data-close-modal><i class="fas fa-xmark"></i></button></div>
+    <form method="post" action="{{ route('admin.certificate-templates.designs.store', $key) }}" enctype="multipart/form-data">@csrf
         @php($layout = \App\Models\CertificateDesign::DEFAULT_SETTINGS)
         <div class="form-grid">
             <label class="span-2">Name<input name="name" maxlength="120" required placeholder="e.g. 2027 gold border design" value="{{ old('name') }}"></label>
@@ -168,6 +176,7 @@
         <div class="modal-actions"><button type="button" class="btn btn-light" data-close-modal>Cancel</button><button class="btn btn-primary"><i class="fas fa-upload"></i> Upload</button></div>
     </form>
 </div></div>
+@endforeach
 @foreach($designs as $design)
     @php($layout = $design->layout())
     <div id="design-edit-{{ $design->id }}" class="modal"><div class="modal-card large"><div class="modal-head"><h2>Edit design</h2><button class="icon-btn" type="button" data-close-modal><i class="fas fa-xmark"></i></button></div>
@@ -190,7 +199,8 @@
     </div></div>
 @endforeach
 @else
-    <p class="muted ct-note">Signature images, signers and uploaded designs appear here once the latest database update has been run (php artisan migrate).</p>
+    <p class="muted ct-note">Uploaded designs appear here once the latest database update has been run (php artisan migrate).</p>
+@endif
 @endif
 
 <style>
@@ -215,7 +225,7 @@
 .ct-signer-status{margin:0;font-size:.84rem;font-weight:600}.ct-signer-status.is-done{color:#15803d}.ct-signer-status.is-waiting{color:#b45309}
 .ct-sig-upload{display:grid;gap:8px}
 .ct-sig-thumb{max-height:56px;max-width:220px;object-fit:contain;background:#fff;border:1px dashed #d0d5dd;border-radius:8px;padding:4px}
-.ct-designs{margin-top:18px}.ct-designs h2{margin:0 0 4px;font-size:1.1rem}
+.ct-intro{margin:0 0 14px;font-size:.9rem}.ct-designs{margin-top:18px}.ct-designs:first-of-type{margin-top:0}.ct-designs h2{margin:0 0 4px;font-size:1.1rem}
 .ct-design-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px;margin-top:12px}
 .ct-design{border:1px solid #e5e7eb;border-radius:12px;overflow:hidden;background:#fff;display:flex;flex-direction:column}
 .ct-design.is-active{border-color:#15803d;box-shadow:0 0 0 2px rgba(21,128,61,.18)}

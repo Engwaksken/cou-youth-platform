@@ -1,6 +1,8 @@
 @php
-    $selectedScope = $restoreInput ? old('organisation_unit_id', '') : ($editingAssignment?->organisation_unit_id ?? '');
-    $selectedRole = $restoreInput ? old('role', '') : ($editingAssignment?->role ?? '');
+    // A new assignment can arrive prefilled from the Assign button on the Roles page.
+    $prefill = ! $restoreInput && ! $editingAssignment;
+    $selectedScope = $restoreInput ? old('organisation_unit_id', '') : ($editingAssignment?->organisation_unit_id ?? ($prefill ? (string) request()->query('organisation_unit_id', '') : ''));
+    $selectedRole = $restoreInput ? old('role', '') : ($editingAssignment?->role ?? ($prefill ? (string) request()->query('role', '') : ''));
     $active = $restoreInput ? (bool) old('is_active', false) : ($editingAssignment?->is_active ?? true);
 @endphp
 @if($restoreInput && $errors->any())
@@ -17,13 +19,14 @@
             </select>
         </label>
     @endif
-    <label for="{{ $formId }}-organisation">Organisation
+    <label for="{{ $formId }}-organisation">Church unit
         <select id="{{ $formId }}-organisation" name="organisation_unit_id" data-role-scope @if($editingAssignment) autofocus @endif>
             <option value="">Global / no organisation</option>
             @foreach($organisationUnits as $unit)
                 <option value="{{ $unit->id }}" @selected((string) $selectedScope === (string) $unit->id)>{{ $unit->name }}</option>
             @endforeach
         </select>
+        <small class="assignment-hint">Where they use the role. Choose "Global" only for people who look after the whole platform.</small>
     </label>
     <label for="{{ $formId }}-role">Role
         <select id="{{ $formId }}-role" name="role" required data-scoped-roles @if($editingAssignment && !$restoreInput) data-preserve-assignment @endif aria-describedby="{{ $formId }}-role-status">
@@ -39,6 +42,7 @@
             @endif
         </select>
         <span class="users-sr-only" id="{{ $formId }}-role-status" data-role-status aria-live="polite"></span>
+        <small class="assignment-hint">Built-in roles come first, then the roles made on the <a href="{{ route('admin.roles.index') }}">Roles</a> page. Roles made for a church unit appear once that unit is chosen.</small>
     </label>
 </div>
 <input type="hidden" name="is_active" value="0">

@@ -12,6 +12,16 @@ final class UpdateOrganisationRoleRequest extends FormRequest
 {
     public function authorize(): bool { return $this->user()?->can('update', $this->route('organisationRole')) ?? false; }
 
+    /** Unknown entries are still sent on to validation, so they are refused rather than dropped. */
+    protected function prepareForValidation(): void
+    {
+        if (is_array($this->input('permissions'))) {
+            $sent = $this->input('permissions');
+            $unknown = array_values(array_diff(array_map('strval', $sent), OrganisationRolePermissions::allowed()));
+            $this->merge(['permissions' => array_merge(OrganisationRolePermissions::expand($sent), $unknown)]);
+        }
+    }
+
     public function rules(): array
     {
         $role = $this->route('organisationRole');

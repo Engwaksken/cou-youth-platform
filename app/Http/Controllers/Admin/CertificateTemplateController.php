@@ -37,11 +37,17 @@ final class CertificateTemplateController extends Controller
 
     public function index(Request $request): View
     {
+        // "designs" opens the Uploaded designs tab, which lists the designs of every type.
+        $showDesigns = $request->query('type') === 'designs';
         $type = array_key_exists((string) $request->query('type'), CertificateTemplates::TYPES) ? (string) $request->query('type') : 'course';
         $ready = $this->ready();
+        $designs = $ready
+            ? CertificateDesign::query()->when(! $showDesigns, fn ($query) => $query->where('type', $type))->with('uploader:id,name')->latest()->get()
+            : collect();
 
         return view('admin.certificates.templates', [
             'type' => $type,
+            'showDesigns' => $showDesigns,
             'types' => CertificateTemplates::TYPES,
             'templates' => collect(CertificateTemplates::TYPES)->map(fn ($label, $key) => $this->templates->get($key))->all(),
             'placeholders' => CertificateTemplates::PLACEHOLDERS,
@@ -53,7 +59,8 @@ final class CertificateTemplateController extends Controller
             'ready' => $ready,
             'signers' => $ready ? $this->signerOptions() : collect(),
             'waiting' => $ready ? $this->templates->waitingForSignature($type) : [],
-            'designs' => $ready ? CertificateDesign::query()->where('type', $type)->with('uploader:id,name')->latest()->get() : collect(),
+            'designs' => $designs,
+            'designCount' => $ready ? CertificateDesign::query()->count() : 0,
         ]);
     }
 
@@ -220,7 +227,7 @@ final class CertificateTemplateController extends Controller
 
     private function backToDesigns(string $type, string $message): RedirectResponse
     {
-        return redirect()->to(route('admin.certificate-templates.index', ['type' => $type]).'#designs')->with('success', $message);
+        return redirect()->to(route('admin.certificate-templates.index', ['type' => 'designs']).'#designs-'.$type)->with('success', $message);
     }
 
     /** @return array<string, list<mixed>> */

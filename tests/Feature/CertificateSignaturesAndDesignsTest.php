@@ -147,7 +147,7 @@ final class CertificateSignaturesAndDesignsTest extends TestCase
 
         $this->actingAs($admin)->post(route('admin.certificate-templates.designs.store', 'course'), [
             'name' => 'Gold 2027', 'design' => UploadedFile::fake()->image('gold.png', 1400, 990), 'content_top' => 60, 'text_color' => '#222222',
-        ])->assertSessionHasNoErrors()->assertRedirect(route('admin.certificate-templates.index', ['type' => 'course']).'#designs');
+        ])->assertSessionHasNoErrors()->assertRedirect(route('admin.certificate-templates.index', ['type' => 'designs']).'#designs-course');
 
         $design = CertificateDesign::query()->firstOrFail();
         $this->assertFalse($design->is_active);
@@ -157,7 +157,13 @@ final class CertificateSignaturesAndDesignsTest extends TestCase
         $certificate = app(CertificateService::class)->issue(Course::query()->create(['title' => 'Walking with Jesus', 'is_published' => true]), $youth);
         $this->actingAs($youth)->get(route('youth.certificates.course', $certificate))->assertDontSee('design-bg', false);
 
-        $this->actingAs($admin)->get(route('admin.certificate-templates.index', ['type' => 'course']))->assertOk()->assertSee('Gold 2027');
+        // Designs live on their own tab, listed under each kind of certificate.
+        $this->actingAs($admin)->get(route('admin.certificate-templates.index', ['type' => 'designs']))->assertOk()
+            ->assertSeeInOrder(['Uploaded designs', 'Course completion'])
+            ->assertSee('id="designs-course"', false)->assertSee('id="designs-event"', false)
+            ->assertSee('Gold 2027')->assertDontSee('id="ct-form"', false);
+        $this->actingAs($admin)->get(route('admin.certificate-templates.index', ['type' => 'course']))->assertOk()
+            ->assertSee('id="ct-form"', false)->assertDontSee('id="designs-course"', false);
         $this->actingAs($admin)->get(route('admin.certificate-templates.designs.image', $design))->assertOk();
         $this->actingAs($admin)->get(route('admin.certificate-templates.designs.preview', $design))->assertOk()
             ->assertSee('class="design-bg"', false)->assertSee('padding-top:60mm', false);

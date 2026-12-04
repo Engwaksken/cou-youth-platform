@@ -106,4 +106,24 @@ final class StorePolicyTest extends TestCase
         $this->assertSame('reviewed', $report->fresh()->status);
         $this->assertSame($admin->id, $report->fresh()->reviewed_by);
     }
+
+    public function test_admin_deletes_selected_reports(): void
+    {
+        $admin = User::factory()->create();
+        UserOrganisationRole::query()->create(['user_id' => $admin->id, 'role' => 'super_admin', 'is_active' => true]);
+        $make = fn (string $answer) => AiAnswerReport::query()->create(['question' => 'Q', 'answer' => $answer, 'reason' => 'inaccurate', 'status' => 'open']);
+        [$first, $second, $kept] = [$make('One'), $make('Two'), $make('Three')];
+
+        $this->actingAs($admin)->get(route('admin.ai.index'))->assertOk()
+            ->assertSee('id="bulkReportsForm"', false)
+            ->assertSee('data-check-item="reports"', false);
+
+        $this->actingAs($admin)->delete(route('admin.ai.reports.bulk-destroy'), ['ids' => [$first->id, $second->id]])
+            ->assertRedirect(route('admin.ai.index').'#ai-reports')
+            ->assertSessionHas('success', '2 reported answer(s) deleted.');
+
+        $this->assertModelMissing($first);
+        $this->assertModelMissing($second);
+        $this->assertModelExists($kept);
+    }
 }

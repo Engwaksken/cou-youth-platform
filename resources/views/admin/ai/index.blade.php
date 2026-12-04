@@ -170,16 +170,19 @@
     </section>
 
     <section id="ai-reports" class="tab-panel">
+        <form id="bulkReportsForm" method="POST" action="{{ route('admin.ai.reports.bulk-destroy') }}" data-confirm-title="Delete selected reports?" data-confirm-message="The selected reported answers will be permanently deleted. This action cannot be undone.">@csrf @method('DELETE')</form>
         <div class="card table-card">
             <div class="table-toolbar">
                 <div><strong>Reported Youth Assistant answers</strong><small>Members report answers from the app. Review each one and adjust the assistant's settings or prompt if needed.</small></div>
+                <button type="submit" form="bulkReportsForm" class="btn btn-danger" id="deleteSelectedReports" disabled><i class="fas fa-trash"></i> Delete Selected</button>
             </div>
             <div class="table-wrap">
                 <table>
-                    <thead><tr><th>Date</th><th>Member</th><th>Reason</th><th>Question and answer</th><th>Status</th><th></th></tr></thead>
+                    <thead><tr><th class="check-col"><input type="checkbox" data-check-all="reports" aria-label="Select all reports"></th><th>Date</th><th>Member</th><th>Reason</th><th>Question and answer</th><th>Status</th><th></th></tr></thead>
                     <tbody>
                         @forelse($reports as $report)
                             <tr>
+                                <td><input type="checkbox" form="bulkReportsForm" name="ids[]" value="{{ $report->id }}" data-check-item="reports" aria-label="Select report from {{ optional($report->created_at)->format('d M Y H:i') }}"></td>
                                 <td>{{ optional($report->created_at)->format('d M Y H:i') }}</td>
                                 <td>{{ optional($report->user)->name ?: 'Deleted account' }}<small>{{ optional($report->user)->email }}</small></td>
                                 <td>{{ $report->reasonLabel() }}@if($report->details)<small>{{ $report->details }}</small>@endif</td>
@@ -198,7 +201,7 @@
                                 </td>
                             </tr>
                         @empty
-                            <tr><td class="empty" colspan="6">No answers have been reported.</td></tr>
+                            <tr><td class="empty" colspan="7">No answers have been reported.</td></tr>
                         @endforelse
                     </tbody>
                 </table>
@@ -287,6 +290,7 @@
 
         setupBulk('settings', 'deleteSelectedSettings');
         setupBulk('usage', 'deleteSelectedUsage');
+        setupBulk('reports', 'deleteSelectedReports');
 
         const confirmModal = document.getElementById('aiConfirmModal');
         const confirmTitle = document.getElementById('aiConfirmTitle');

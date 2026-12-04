@@ -26,7 +26,7 @@ final class OrganisationRoleController extends Controller
     public function index(Request $request): View|AnonymousResourceCollection
     {
         $this->authorize('viewAny', OrganisationRole::class);
-        $roles = OrganisationRole::query()->with('organisationUnit')->orderBy('organisation_unit_id')->orderBy('name')->paginate(20);
+        $roles = OrganisationRole::query()->with('organisationUnit')->withCount('assignments')->orderBy('organisation_unit_id')->orderBy('name')->paginate(20);
         if ($request->expectsJson()) return OrganisationRoleResource::collection($roles);
         return view('admin.organisation-roles.index', ['roles' => $roles, 'organisationUnits' => OrganisationUnit::query()->orderBy('name')->get()]);
     }

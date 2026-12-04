@@ -8,7 +8,7 @@
     $failedAssignment = (string) old('_assignment_id');
 @endphp
 <div class="page-head">
-    <div><h1><i class="fas fa-user-shield" aria-hidden="true"></i> Organisation role assignments</h1><p>Assign an account a CMS role or a named organisation role.</p></div>
+    <div><h1><i class="fas fa-user-shield" aria-hidden="true"></i> Organisation role assignments</h1><p>Who has which role. To make a new role or change what a role can do, go to <a href="{{ route('admin.roles.index') }}">Roles</a>.</p></div>
     <button class="btn btn-primary" type="button" data-user-dialog="create-assignment"><i class="fas fa-plus" aria-hidden="true"></i> Assign role</button>
 </div>
 
@@ -39,8 +39,8 @@
     <div class="pagination users-pagination">{{ $assignments->links() }}</div>
 </div>
 
-<dialog class="user-dialog" id="create-assignment" aria-labelledby="create-assignment-title" @if($failedForm === 'create') data-auto-open @endif>
-    <div class="user-dialog-heading"><div><h2 id="create-assignment-title">Assign role</h2><p>Select an account, organisation scope, and role.</p></div><button class="icon-btn" type="button" data-user-dialog-close aria-label="Close assign role dialog"><i class="fas fa-xmark" aria-hidden="true"></i></button></div>
+<dialog class="user-dialog" id="create-assignment" aria-labelledby="create-assignment-title" @if($failedForm === 'create' || ($failedForm === null && request()->boolean('assign'))) data-auto-open @endif>
+    <div class="user-dialog-heading"><div><h2 id="create-assignment-title">Assign role</h2><p>Choose the person, the church unit where they will use the role, and the role.</p></div><button class="icon-btn" type="button" data-user-dialog-close aria-label="Close assign role dialog"><i class="fas fa-xmark" aria-hidden="true"></i></button></div>
     <form method="POST" action="{{ route('admin.user-organisation-roles.store') }}">
         @csrf
         <input type="hidden" name="_assignment_form" value="create">
@@ -77,7 +77,7 @@
 
 @push('styles')
 <style>
-    .assignments-table{min-width:760px}.assignment-status{display:inline-flex;padding:5px 9px;border-radius:999px;font-size:0.75rem;font-weight:800}.assignment-status.is-active{background:#ecfdf5;color:#166534}.assignment-status.is-inactive{background:#f2f4f7;color:#475467}.assignment-active{display:flex;align-items:center;gap:8px;margin-top:16px}.assignment-active input{width:18px;height:18px;accent-color:var(--primary)}
+    .assignments-table{min-width:760px}.assignment-hint{display:block;margin-top:5px;font-weight:400;font-size:.8rem;color:var(--muted);line-height:1.4}.assignment-status{display:inline-flex;padding:5px 9px;border-radius:999px;font-size:0.75rem;font-weight:800}.assignment-status.is-active{background:#ecfdf5;color:#166534}.assignment-status.is-inactive{background:#f2f4f7;color:#475467}.assignment-active{display:flex;align-items:center;gap:8px;margin-top:16px}.assignment-active input{width:18px;height:18px;accent-color:var(--primary)}
 </style>
 @endpush
 

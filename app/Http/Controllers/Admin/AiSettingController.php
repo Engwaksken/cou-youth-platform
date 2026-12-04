@@ -175,6 +175,18 @@ class AiSettingController extends Controller
         return redirect()->to(route('admin.ai.index').'#ai-reports')->with('success', 'Report marked as reviewed.');
     }
 
+    public function bulkDestroyReports(Request $request): RedirectResponse
+    {
+        $validated = $request->validate([
+            'ids' => ['required', 'array', 'min:1'],
+            'ids.*' => ['integer', 'distinct', Rule::exists('ai_answer_reports', 'id')],
+        ]);
+
+        $count = AiAnswerReport::query()->whereKey($validated['ids'])->delete();
+
+        return redirect()->to(route('admin.ai.index').'#ai-reports')->with('success', "{$count} reported answer(s) deleted.");
+    }
+
     public function bulkDestroyUsage(Request $request): RedirectResponse
     {
         $validated = $request->validate([

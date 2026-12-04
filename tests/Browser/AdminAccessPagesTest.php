@@ -91,7 +91,7 @@ class AdminAccessPagesTest extends TestCase
     public function test_named_role_catalog_renders_role_and_permission_controls(): void
     {
         $this->actingAs($this->superAdmin())->get('/admin/roles')->assertOk()
-            ->assertSee('Add named role')
+            ->assertSee('How to give someone access')
             ->assertSee('name="organisation_unit_id"', false)
             ->assertSee('name="name"', false)
             ->assertSee('name="permissions[]"', false)

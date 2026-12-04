@@ -149,4 +149,55 @@ class AdminRbacBrowserRoutesTest extends TestCase
     {
         $this->assertFalse(\Illuminate\Support\Facades\Route::has('admin.roles.show'));
     }
+
+    public function test_role_form_groups_permissions_in_plain_words_and_fills_in_view(): void
+    {
+        $admin = $this->superAdmin();
+        $unit = OrganisationUnit::query()->create(['type' => 'diocese', 'name' => 'Plain Diocese', 'is_active' => true]);
+
+        $this->actingAs($admin)->get('/admin/roles')->assertOk()
+            ->assertSee('What can people with this role do?')
+            ->assertSee('aria-label="Add Events"', false)
+            ->assertDontSee('> admin.events.store', false);
+
+        // Ticking only "Add" on Events also grants viewing Events.
+        $this->actingAs($admin)->from('/admin/roles')->post('/admin/roles', [
+            'organisation_unit_id' => $unit->id, 'name' => 'Events helper', 'permissions' => ['admin.events.store', 'admin.user-organisation-roles.index'],
+            '_role_form' => 'create',
+        ])->assertSessionHasNoErrors();
+
+        $role = \App\Models\OrganisationRole::query()->where('name', 'Events helper')->firstOrFail();
+        $this->assertEqualsCanonicalizing(
+            ['admin.events.store', 'admin.events.index', 'admin.user-organisation-roles.index', 'admin.user-organisation-roles.show'],
+            $role->permissions,
+        );
+
+        $this->actingAs($admin)->get('/admin/roles')->assertOk()
+            ->assertSee('Events: view, add')
+            ->assertSee(route('admin.user-organisation-roles.index', ['assign' => 1, 'role' => 'Events helper', 'organisation_unit_id' => $unit->id]));
+    }
+
+    public function test_unknown_permissions_are_still_refused(): void
+    {
+        $admin = $this->superAdmin();
+        $unit = OrganisationUnit::query()->create(['type' => 'diocese', 'name' => 'Strict Diocese', 'is_active' => true]);
+
+        $this->actingAs($admin)->from('/admin/roles')->post('/admin/roles', [
+            'organisation_unit_id' => $unit->id, 'name' => 'Sneaky', 'permissions' => ['admin.everything'],
+        ])->assertSessionHasErrors('permissions.0');
+    }
+
+    public function test_assign_button_opens_the_assignment_form_prefilled(): void
+    {
+        $admin = $this->superAdmin();
+        $unit = OrganisationUnit::query()->create(['type' => 'diocese', 'name' => 'Prefill Diocese', 'is_active' => true]);
+        \App\Models\OrganisationRole::query()->create(['organisation_unit_id' => $unit->id, 'name' => 'Prefill role', 'permissions' => ['admin.events.index']]);
+
+        $html = $this->actingAs($admin)->get(route('admin.user-organisation-roles.index', ['assign' => 1, 'role' => 'Prefill role', 'organisation_unit_id' => $unit->id]))
+            ->assertOk()->getContent();
+
+        $this->assertMatchesRegularExpression('/id="create-assignment"[^>]*data-auto-open/', $html);
+        $this->assertMatchesRegularExpression('/<option value="'.$unit->id.'"\s+selected/', $html);
+        $this->assertMatchesRegularExpression('/<option value="Prefill role"[^>]*selected/', $html);
+    }
 }
