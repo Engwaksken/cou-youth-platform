@@ -33,7 +33,7 @@
             ['Feedback', 'admin.feedback.index', 'fa-comment-dots', 'admin.feedback.*'],
         ]],
         'content' => ['Content & Media', 'fa-photo-film', [
-            ['Content', 'admin.content.index', 'fa-newspaper', 'admin.content.*'],
+            ['Post Content', 'admin.content.index', 'fa-newspaper', 'admin.content.*'],
             ['Media', 'admin.media.index', 'fa-photo-film', 'admin.media.*'],
             ['Online Service', 'admin.online-services.index', 'fa-tower-broadcast', 'admin.online-services.*'],
             ['Page Content', 'admin.page-content.index', 'fa-pager', 'admin.page-content.*'],
