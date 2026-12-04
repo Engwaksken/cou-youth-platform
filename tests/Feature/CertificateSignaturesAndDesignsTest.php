@@ -158,6 +158,8 @@ final class CertificateSignaturesAndDesignsTest extends TestCase
         $this->actingAs($youth)->get(route('youth.certificates.course', $certificate))->assertDontSee('design-bg', false);
 
         // Designs live on their own tab, listed under each kind of certificate.
+        $this->actingAs($admin)->get(route('admin.certificate-templates.index'))->assertOk()
+            ->assertSee('id="designs-course"', false)->assertDontSee('id="ct-form"', false);
         $this->actingAs($admin)->get(route('admin.certificate-templates.index', ['type' => 'designs']))->assertOk()
             ->assertSeeInOrder(['Uploaded designs', 'Course completion'])
             ->assertSee('id="designs-course"', false)->assertSee('id="designs-event"', false)

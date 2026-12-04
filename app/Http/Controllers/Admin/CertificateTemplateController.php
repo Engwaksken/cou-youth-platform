@@ -37,10 +37,12 @@ final class CertificateTemplateController extends Controller
 
     public function index(Request $request): View
     {
-        // "designs" opens the Uploaded designs tab, which lists the designs of every type.
-        $showDesigns = $request->query('type') === 'designs';
-        $type = array_key_exists((string) $request->query('type'), CertificateTemplates::TYPES) ? (string) $request->query('type') : 'course';
+        // The Uploaded designs tab (type=designs) lists the designs of every type and opens
+        // first. Before the designs table exists there is nothing to show, so Course opens.
         $ready = $this->ready();
+        $requested = (string) $request->query('type', '');
+        $showDesigns = $requested === 'designs' || ($requested === '' && $ready);
+        $type = array_key_exists($requested, CertificateTemplates::TYPES) ? $requested : 'course';
         $designs = $ready
             ? CertificateDesign::query()->when(! $showDesigns, fn ($query) => $query->where('type', $type))->with('uploader:id,name')->latest()->get()
             : collect();
