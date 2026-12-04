@@ -148,8 +148,10 @@ Route::prefix('v1')->group(function (): void {
         Route::get('/quizzes/{quiz}', [QuizController::class, 'show']);
         Route::post('/quizzes/{quiz}/submit', [QuizController::class, 'submit']);
         Route::get('/certificates', [CertificateController::class, 'index']);
-        Route::get('/certificates/{certificate}', [CertificateController::class, 'show']);
-        Route::get('/certificates/{certificate}/pdf', [CertificatePdfController::class, 'show']);
+        Route::get('/certificates/events/{certificate}', [CertificateController::class, 'showEvent'])->whereNumber('certificate');
+        Route::post('/certificates/{kind}/{id}/links', [CertificateController::class, 'links'])->whereIn('kind', ['course', 'event'])->whereNumber('id')->middleware('throttle:30,1');
+        Route::get('/certificates/{certificate}', [CertificateController::class, 'show'])->whereNumber('certificate');
+        Route::get('/certificates/{certificate}/pdf', [CertificatePdfController::class, 'show'])->whereNumber('certificate');
 
         Route::get('/prayer-requests', [PrayerController::class, 'index']);
         Route::post('/prayer-requests', [PrayerController::class, 'store'])->middleware(['phone.verified', 'guardian.consent']);

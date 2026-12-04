@@ -54,6 +54,10 @@ Route::get('/churches', [PublicSiteController::class, 'churches'])->name('public
 Route::get('/donate', [PublicSiteController::class, 'donate'])->name('public.donate');
 Route::get('/about', [PublicSiteController::class, 'about'])->name('public.about');
 Route::get('/privacy', \App\Http\Controllers\PrivacyPolicyController::class)->name('public.privacy');
+// A member's certificate opened from the app: a short-lived signed link, no website sign-in.
+Route::get('/certificates/shared/{kind}/{id}', [\App\Http\Controllers\YouthCertificateController::class, 'shared'])
+    ->whereIn('kind', ['course', 'event'])->whereNumber('id')
+    ->middleware(['signed', 'throttle:30,1'])->name('certificates.shared');
 Route::get('/account/delete', [\App\Http\Controllers\AccountDeletionController::class, 'show'])->name('account.delete');
 Route::delete('/account/delete', [\App\Http\Controllers\AccountDeletionController::class, 'destroy'])
     ->middleware(['auth', 'two-factor', 'throttle:5,1'])->name('account.delete.destroy');

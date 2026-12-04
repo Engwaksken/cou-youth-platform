@@ -35,6 +35,31 @@ final class YouthCertificateController extends Controller
         return $this->renderer->respond($data, $request->boolean('download'), $certificate->certificate_number);
     }
 
+    /**
+     * A certificate opened from the app through a short-lived signed link (the "signed" middleware
+     * has already checked the signature and expiry), so no website sign-in is needed.
+     */
+    public function shared(Request $request, string $kind, int $id): Response
+    {
+        $certificate = match ($kind) {
+            'course' => CourseCertificate::query()->findOrFail($id),
+            'event' => EventCertificate::query()->findOrFail($id),
+            default => abort(404),
+        };
+        $data = $kind === 'course' ? $this->renderer->course($certificate) : $this->renderer->event($certificate);
+
+        if (! $request->boolean('download')) {
+            $expires = \Illuminate\Support\Carbon::createFromTimestamp((int) $request->query('expires', now()->addMinutes(15)->timestamp));
+            $data['actions'] = [['label' => 'Download PDF', 'url' => \Illuminate\Support\Facades\URL::temporarySignedRoute('certificates.shared', $expires, ['kind' => $kind, 'id' => $id, 'download' => 1])]];
+        }
+
+        $response = $this->renderer->respond($data, $request->boolean('download'), $certificate->certificate_number);
+        $response->headers->set('X-Robots-Tag', 'noindex, nofollow');
+        $response->headers->set('Referrer-Policy', 'no-referrer');
+
+        return $response;
+    }
+
     /** @return list<array<string, mixed>> */
     private function actions(string $downloadUrl): array
     {
