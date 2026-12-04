@@ -204,6 +204,9 @@
            Forms inside get one consistent field style; on phones the dialog becomes a bottom sheet. */
         .y-dialog{width:min(40rem,calc(100% - 32px));max-width:none;max-height:calc(100dvh - 32px);padding:0;border:0;border-radius:18px;background:#fff;color:var(--text);box-shadow:0 24px 80px rgba(15,23,42,.3);overflow:hidden}
         .y-dialog[open]{display:flex;flex-direction:column}
+        /* Pin modals to the middle of the screen ourselves rather than relying on the browser's default dialog margins, which page styles or older browsers can override (the dialog then sits on the left). */
+        .y-dialog:modal,.y-dialog[open]{position:fixed;inset:0;margin:auto;height:fit-content}
+        .y-dialog [hidden]{display:none!important}
         .y-dialog.large{width:min(48rem,calc(100% - 32px))}
         .y-dialog::backdrop{background:rgba(15,23,42,.5)}
         html:has(dialog.y-dialog[open]){overflow:hidden}
@@ -229,7 +232,7 @@
         .y-check{display:flex;gap:10px;align-items:flex-start;font-weight:500;line-height:1.45;cursor:pointer}
         .y-check input{flex:none;width:18px;height:18px;margin:2px 0 0;accent-color:var(--primary)}
         @media(max-width:640px){
-            .y-dialog,.y-dialog.large{width:100%;max-height:94dvh;margin:auto 0 0;border-radius:18px 18px 0 0}
+            .y-dialog,.y-dialog.large,.y-dialog:modal,.y-dialog[open]{width:100%;max-height:94dvh;margin:auto 0 0;border-radius:18px 18px 0 0}
             .y-dialog-head{padding:16px 16px 12px}.y-dialog-body{padding:14px 16px 0}
             .y-dialog-actions{margin-inline:-16px;padding:12px 16px calc(14px + env(safe-area-inset-bottom))}.y-dialog-actions .btn{flex:1}
             .y-dialog-body .form-grid{grid-template-columns:1fr}

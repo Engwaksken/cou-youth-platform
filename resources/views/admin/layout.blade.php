@@ -53,7 +53,7 @@
 </aside>
 <div class="mobile-nav-backdrop" data-mobile-nav-backdrop aria-hidden="true"></div>
 <div class="portal-content">
-<main class="main">@if(session('success'))<div class="alert" data-auto-dismiss><i class="fas fa-circle-check"></i> {{ session('success') }}</div>@endif @if($errors->any())<div class="alert alert-error" data-auto-dismiss><strong><i class="fas fa-triangle-exclamation"></i> Please correct the following:</strong><ul class="errors">@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>@endif @yield('content')</main>
+<main class="main">@if(session('success'))<div class="alert" data-auto-dismiss><i class="fas fa-circle-check"></i> {{ session('success') }}</div>@endif @if($errors->any())<div class="alert alert-error" data-auto-dismiss><strong><i class="fas fa-triangle-exclamation"></i> Please correct the following:</strong><ul class="errors">@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>@endif @if(request()->routeIs('admin.dashboard') && auth()->check() && \Illuminate\Support\Facades\Schema::hasColumn('users', 'signature_path') && ! auth()->user()->signature_path && ($signFor = app(\App\Services\Certificates\CertificateTemplates::class)->assignmentsFor((int) auth()->id())))<div class="alert" style="background:#fffaeb;border-color:#fde68a;color:#92400e"><i class="fas fa-signature"></i> You have been asked to sign {{ collect($signFor)->pluck('label')->unique()->map(fn ($l) => strtolower($l))->join(', ', ' and ') }} certificates. <a href="{{ route('admin.profile.signature') }}">Add your signature</a></div>@endif @yield('content')</main>
 </div>
 </div>
 <script>

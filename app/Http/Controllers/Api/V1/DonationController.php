@@ -236,9 +236,12 @@ class DonationController extends Controller
                 'gateway_response' => ['error' => mb_substr($exception->getMessage(), 0, 500), 'stage' => 'start'],
             ])->save();
 
+            $error = \App\Services\Payments\PaymentStartError::forMember($exception);
+
             return response()->json([
                 'success' => false,
-                'message' => 'We could not start your payment. Please try again or choose another payment method.',
+                'message' => $error['message'],
+                'errors' => [$error['field'] => [$error['message']]],
             ], 422);
         }
     }

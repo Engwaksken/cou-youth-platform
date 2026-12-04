@@ -83,7 +83,7 @@
             <input type="hidden" name="_form" value="fee">
             <input type="hidden" name="membership_fee_id" value="{{ old('membership_fee_id') }}" data-fee-field="id">
             <input type="hidden" name="currency" value="{{ old('currency') }}" data-fee-field="currency">
-            <label>Amount (<span data-fee-currency-label>UGX</span>)
+            <label><span>Amount (<span data-fee-currency-label>UGX</span>)</span>
                 <input type="number" name="amount" step="1" value="{{ old('_form') === 'fee' ? old('amount') : '' }}" placeholder="Amount to pay" required data-fee-field="amount">
                 <small data-fee-hint></small>
             </label>

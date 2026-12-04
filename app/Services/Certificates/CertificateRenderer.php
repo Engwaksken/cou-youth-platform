@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Services\Certificates;
 
 use App\Models\AcademyCertification;
+use App\Models\CertificateDesign;
 use App\Models\CourseCertificate;
 use App\Models\EventCertificate;
 use Illuminate\Support\Carbon;
@@ -13,7 +14,7 @@ use Symfony\Component\HttpFoundation\Response;
 /** Draws course, event and leadership certificates from the admins' templates. */
 final class CertificateRenderer
 {
-    public function __construct(private readonly CertificateTemplates $templates) {}
+    public function __construct(private readonly CertificateTemplates $templates, private readonly CertificateArtwork $artwork) {}
 
     /** @return array<string, mixed> */
     public function course(CourseCertificate $certificate): array
@@ -73,7 +74,7 @@ final class CertificateRenderer
      *
      * @return array<string, mixed>
      */
-    public function preview(string $type, ?array $template = null): array
+    public function preview(string $type, ?array $template = null, ?CertificateDesign $design = null, array $signatureOverrides = [], bool $standardDesign = false): array
     {
         $data = $this->data($type, [
             'recipient' => 'Grace Nakato',
@@ -96,6 +97,10 @@ final class CertificateRenderer
         if ($template !== null) {
             $data['template'] = array_merge($data['template'], $template);
         }
+        if ($design !== null || $standardDesign) {
+            $data['design'] = $this->design($design);
+        }
+        $data['signatureOverrides'] = $signatureOverrides;
 
         return $data;
     }
@@ -122,9 +127,19 @@ final class CertificateRenderer
             'template' => $this->templates->get($type),
             'templates' => $this->templates,
             'logo' => $this->templates->logoDataUri(),
+            'design' => $this->design($this->templates->activeDesign($type)),
+            'signatureOverrides' => [],
             'details' => [],
             'date' => Carbon::now(),
             'actions' => [],
         ];
+    }
+
+    /** @return array{image: string, content_top: int, text_color: string, show_heading: bool}|null */
+    private function design(?CertificateDesign $design): ?array
+    {
+        $image = $design ? $this->artwork->dataUri($design->image_path) : null;
+
+        return $image ? ['image' => $image] + $design->layout() : null;
     }
 }

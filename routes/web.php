@@ -178,6 +178,10 @@ Route::middleware(['auth', 'cms.access', 'two-factor'])->prefix('admin')->name('
     Route::get('users/{user}', [UserController::class, 'show'])->middleware('can:view,user')->whereNumber('user')->name('users.show');
     Route::get('profile', [\App\Http\Controllers\Admin\ProfileController::class, 'show'])->name('profile.show');
     Route::put('profile', [\App\Http\Controllers\Admin\ProfileController::class, 'update'])->name('profile.update');
+    Route::get('profile/signature', [\App\Http\Controllers\Admin\SignatureController::class, 'show'])->name('profile.signature');
+    Route::put('profile/signature', [\App\Http\Controllers\Admin\SignatureController::class, 'update'])->middleware('throttle:20,1')->name('profile.signature.update');
+    Route::delete('profile/signature', [\App\Http\Controllers\Admin\SignatureController::class, 'destroy'])->name('profile.signature.destroy');
+    Route::get('profile/signature/image', [\App\Http\Controllers\Admin\SignatureController::class, 'image'])->name('profile.signature.image');
     Route::put('users/{user}', [UserController::class, 'update'])->middleware('can:update,user')->name('users.update');
     Route::delete('users/{user}', [UserController::class, 'destroy'])->middleware('can:delete,user')->middleware('step.up')->name('users.destroy');
 
@@ -233,6 +237,14 @@ Route::middleware(['auth', 'cms.access', 'two-factor'])->prefix('admin')->name('
     Route::get('certificate-templates', [\App\Http\Controllers\Admin\CertificateTemplateController::class, 'index'])->name('certificate-templates.index');
     Route::put('certificate-templates/{type}', [\App\Http\Controllers\Admin\CertificateTemplateController::class, 'update'])->name('certificate-templates.update');
     Route::match(['get', 'post'], 'certificate-templates/{type}/preview', [\App\Http\Controllers\Admin\CertificateTemplateController::class, 'preview'])->middleware('throttle:60,1')->name('certificate-templates.preview');
+    Route::get('certificate-templates/{type}/signatures/{slot}', [\App\Http\Controllers\Admin\CertificateTemplateController::class, 'signature'])->whereNumber('slot')->name('certificate-templates.signature');
+    Route::post('certificate-templates/{type}/designs', [\App\Http\Controllers\Admin\CertificateTemplateController::class, 'storeDesign'])->middleware('throttle:20,1')->name('certificate-templates.designs.store');
+    Route::post('certificate-templates/{type}/designs/standard', [\App\Http\Controllers\Admin\CertificateTemplateController::class, 'useStandardDesign'])->name('certificate-templates.designs.standard');
+    Route::put('certificate-templates/designs/{design}', [\App\Http\Controllers\Admin\CertificateTemplateController::class, 'updateDesign'])->name('certificate-templates.designs.update');
+    Route::post('certificate-templates/designs/{design}/activate', [\App\Http\Controllers\Admin\CertificateTemplateController::class, 'activateDesign'])->name('certificate-templates.designs.activate');
+    Route::delete('certificate-templates/designs/{design}', [\App\Http\Controllers\Admin\CertificateTemplateController::class, 'destroyDesign'])->name('certificate-templates.designs.destroy');
+    Route::get('certificate-templates/designs/{design}/preview', [\App\Http\Controllers\Admin\CertificateTemplateController::class, 'previewDesign'])->middleware('throttle:60,1')->name('certificate-templates.designs.preview');
+    Route::get('certificate-templates/designs/{design}/image', [\App\Http\Controllers\Admin\CertificateTemplateController::class, 'designImage'])->name('certificate-templates.designs.image');
     Route::get('daily-verse', [\App\Http\Controllers\Admin\DailyVerseController::class, 'index'])->name('daily-verse.index');
     Route::put('daily-verse/settings', [\App\Http\Controllers\Admin\DailyVerseController::class, 'updateSettings'])->name('daily-verse.settings');
     Route::post('daily-verse', [\App\Http\Controllers\Admin\DailyVerseController::class, 'store'])->middleware('throttle:20,1')->name('daily-verse.store');

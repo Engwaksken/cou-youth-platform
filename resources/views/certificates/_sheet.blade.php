@@ -6,10 +6,11 @@
     $values = ['name' => $recipient, 'title' => $title, 'date' => $date?->format('j F Y'), 'number' => $number];
     $message = trim($templates->fill((string) $t['message'], $values));
     $footer = trim($templates->fill((string) $t['footer'], $values));
-    $signers = array_values(array_filter([
-        ['name' => $t['signatory_1_name'] ?: ($fallbackSigner ?? ''), 'title' => $t['signatory_1_title']],
-        ['name' => $t['signatory_2_name'], 'title' => $t['signatory_2_title']],
-    ], fn ($s) => filled($s['name']) || filled($s['title'])));
+    $signers = $templates->signatories($t, $fallbackSigner ?? null, $signatureOverrides ?? []);
+    // An uploaded design replaces the standard frame; the details are printed over it.
+    $design = $design ?? null;
+    $ink = $design['text_color'] ?? null;
+    $showHeading = ! $design || $design['show_heading'];
 @endphp
 <!doctype html>
 <html lang="en">
@@ -50,6 +51,16 @@ table.foot td{vertical-align:bottom;text-align:center;padding:0 6mm;font-size:12
 @media screen and (max-width:1150px){.page{transform:scale(.8);transform-origin:top center;margin-bottom:-40mm}}
 @media screen and (max-width:900px){.page{transform:scale(.55);margin-bottom:-95mm}}
 @media print{body{background:#fff}.actions,.preview-note{display:none}.page{margin:0;box-shadow:none;transform:none}}
+.sig-img{display:block;height:15mm;max-width:58mm;margin:0 auto -1mm}
+.sig-img-space{display:block;height:15mm}
+@if($design)
+.page{position:relative;overflow:hidden}
+.design-bg{position:absolute;top:0;left:0;width:297mm;height:209mm;z-index:0}
+.frame{position:relative;z-index:1;border:0}
+.inner{border:0;padding-top:{{ $design['content_top'] }}mm}
+.org,h1,.name,.title,.details,.message,.intro,.achievement,.number,.footer,table.foot td,.sig strong,.sig small{color:{{ $ink }}}
+.seal{display:none}
+@endif
 </style>
 </head>
 <body>
@@ -64,11 +75,13 @@ table.foot td{vertical-align:bottom;text-align:center;padding:0 6mm;font-size:12
     </div>
     @endif
 @endunless
-<div class="page"><div class="frame"><div class="inner">
+<div class="page">@if($design)<img class="design-bg" src="{{ $design['image'] }}" alt="">@endif<div class="frame"><div class="inner">
+    @if($showHeading)
     @if($t['show_logo'] && $logo)<img class="logo" src="{{ $logo }}" alt="">@endif
     <div class="org">{{ $t['organisation'] }}</div>
     <h1>{{ $t['heading'] }}</h1>
     <div class="rule"></div>
+    @endif
     <div class="intro">{{ $t['intro'] }}</div>
     <div class="name">{{ $recipient }}</div>
     <div class="achievement">{{ $t['achievement'] }}</div>
@@ -80,9 +93,10 @@ table.foot td{vertical-align:bottom;text-align:center;padding:0 6mm;font-size:12
 
     <div class="bottom">
     <table class="foot"><tr>
-        <td style="width:36%">@if(isset($signers[0]))<span class="sig"><strong>{{ $signers[0]['name'] ?: ' ' }}</strong><small>{{ $signers[0]['title'] }}</small></span>@endif</td>
+        @php($anySignature = collect($signers)->contains(fn ($s) => filled($s['signature'])))
+        <td style="width:36%">@if(isset($signers[0]))@if($signers[0]['signature'])<img class="sig-img" src="{{ $signers[0]['signature'] }}" alt="Signature">@elseif($anySignature)<span class="sig-img-space"></span>@endif<span class="sig"><strong>{{ $signers[0]['name'] ?: ' ' }}</strong><small>{{ $signers[0]['title'] }}</small></span>@endif</td>
         <td style="width:28%"><span class="seal">{{ $date?->format('Y') }}</span></td>
-        <td style="width:36%">@if(isset($signers[1]))<span class="sig"><strong>{{ $signers[1]['name'] ?: ' ' }}</strong><small>{{ $signers[1]['title'] }}</small></span>@else<span class="sig"><strong>{{ $date?->format('j F Y') }}</strong><small>Date issued</small></span>@endif</td>
+        <td style="width:36%">@if(isset($signers[1]))@if($signers[1]['signature'])<img class="sig-img" src="{{ $signers[1]['signature'] }}" alt="Signature">@elseif($anySignature)<span class="sig-img-space"></span>@endif<span class="sig"><strong>{{ $signers[1]['name'] ?: ' ' }}</strong><small>{{ $signers[1]['title'] }}</small></span>@else @if($anySignature)<span class="sig-img-space"></span>@endif<span class="sig"><strong>{{ $date?->format('j F Y') }}</strong><small>Date issued</small></span>@endif</td>
     </tr></table>
     <div class="number">Certificate No. {{ $number }}@if(isset($signers[1])) · Issued {{ $date?->format('j F Y') }}@endif</div>
     @if($footer !== '')<div class="footer">{{ $footer }}</div>@endif

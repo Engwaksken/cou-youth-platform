@@ -16,6 +16,7 @@ use Illuminate\Support\Facades\Schema;
 use Illuminate\Support\Str;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
+use App\Services\Payments\PaymentStartError;
 use RuntimeException;
 use Throwable;
 
@@ -204,9 +205,11 @@ final class YouthDonationController extends Controller
                 'gateway_response' => ['error' => mb_substr($exception->getMessage(), 0, 500), 'stage' => 'start'],
             ])->save();
 
+            $error = PaymentStartError::forMember($exception);
+
             return back()
                 ->withInput()
-                ->withErrors(['payment' => 'We could not start your payment. Please try again or choose another payment method.']);
+                ->withErrors([$error['field'] => $error['message']]);
         }
     }
 

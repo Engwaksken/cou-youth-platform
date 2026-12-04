@@ -12,8 +12,15 @@
 </div>
 
 @php($t = $templates[$type])
+@foreach($waiting as $wait)
+    <div class="alert ct-waiting"><i class="fas fa-hourglass-half"></i> Waiting for {{ $wait['user']->name }} to add their signature for the {{ $wait['slot'] === 1 ? 'first' : 'second' }} signature line. Until then, {{ $t["signatory_{$wait['slot']}_signature"] ? 'the uploaded signature image is used' : 'the line shows their name without a signature' }}.</div>
+@endforeach
+@php($activeDesign = $designs->firstWhere('is_active', true))
+@if($activeDesign)
+    <div class="alert ct-design-note"><i class="fas fa-image"></i> These certificates use the uploaded design "{{ $activeDesign->name }}". The wording and signatures below are printed over it. <a href="#designs">Manage designs</a></div>
+@endif
 <div class="ct-grid">
-    <form method="post" action="{{ route('admin.certificate-templates.update', $type) }}" class="card ct-form" id="ct-form">
+    <form method="post" action="{{ route('admin.certificate-templates.update', $type) }}" class="card ct-form" id="ct-form" enctype="multipart/form-data">
         @csrf @method('PUT')
         <h2>{{ $types[$type] }} certificate</h2>
         <p class="muted ct-where">
@@ -37,13 +44,45 @@
                 <div class="ct-placeholders"><strong>You can use:</strong> @foreach($placeholders as $code => $label)<code title="{{ $label }}">{{ $code }}</code> {{ $label }}@if(! $loop->last) · @endif @endforeach</div>
             </x-admin.form-tab>
             <x-admin.form-tab name="sign">
-                <div class="form-grid">
-                    <label>First signatory name<input name="signatory_1_name" value="{{ old('signatory_1_name', $t['signatory_1_name']) }}" maxlength="100" placeholder="{{ $type === 'course' ? 'e.g. Rev. Canon John Mukasa' : 'Left blank: the leader who signed off / issued' }}"></label>
-                    <label>First signatory title<input name="signatory_1_title" value="{{ old('signatory_1_title', $t['signatory_1_title']) }}" maxlength="100" placeholder="e.g. Provincial Youth Coordinator"></label>
-                    <label>Second signatory name<input name="signatory_2_name" value="{{ old('signatory_2_name', $t['signatory_2_name']) }}" maxlength="100" placeholder="e.g. The Most Rev. Archbishop"></label>
-                    <label>Second signatory title<input name="signatory_2_title" value="{{ old('signatory_2_title', $t['signatory_2_title']) }}" maxlength="100" placeholder="e.g. Archbishop of the Church of Uganda"></label>
-                </div>
-                <p class="muted ct-note">Without a second signatory, the date issued is shown in its place.</p>
+                @foreach([1 => 'First', 2 => 'Second'] as $slot => $ordinal)
+                    @php($assigned = $signers->firstWhere('id', (int) old("signatory_{$slot}_user_id", $t["signatory_{$slot}_user_id"])))
+                    <fieldset class="ct-signer">
+                        <legend>{{ $ordinal }} signature</legend>
+                        <div class="form-grid">
+                            @if($ready)
+                                <label class="span-2">Person asked to sign
+                                    <select name="signatory_{{ $slot }}_user_id">
+                                        <option value="">Nobody: type a name and upload a signature below</option>
+                                        @foreach($signers as $signer)
+                                            <option value="{{ $signer->id }}" @selected((int) old("signatory_{$slot}_user_id", $t["signatory_{$slot}_user_id"]) === (int) $signer->id)>{{ $signer->name }}{{ $signer->signature_path ? ' · has a signature' : '' }}</option>
+                                        @endforeach
+                                    </select>
+                                    <small>They get an email asking them to add their own signature under My profile. Their name is used if the name below is empty.</small>
+                                </label>
+                                @if($assigned)
+                                    <p class="span-2 ct-signer-status {{ $assigned->signature_path ? 'is-done' : 'is-waiting' }}">
+                                        <i class="fas {{ $assigned->signature_path ? 'fa-circle-check' : 'fa-hourglass-half' }}"></i>
+                                        {{ $assigned->signature_path ? $assigned->name.' has added their signature, so it is used on this line.' : 'Waiting for '.$assigned->name.' to add their signature.' }}
+                                    </p>
+                                @endif
+                            @endif
+                            <label>Name<input name="signatory_{{ $slot }}_name" value="{{ old("signatory_{$slot}_name", $t["signatory_{$slot}_name"]) }}" maxlength="100" placeholder="{{ $slot === 1 ? ($type === 'course' ? 'e.g. Rev. Canon John Mukasa' : 'Left blank: the leader who signed off / issued') : 'e.g. The Most Rev. Archbishop' }}"></label>
+                            <label>Title<input name="signatory_{{ $slot }}_title" value="{{ old("signatory_{$slot}_title", $t["signatory_{$slot}_title"]) }}" maxlength="100" placeholder="{{ $slot === 1 ? 'e.g. Provincial Youth Coordinator' : 'e.g. Archbishop of the Church of Uganda' }}"></label>
+                            @if($ready)
+                                <div class="span-2 ct-sig-upload">
+                                    @if($t["signatory_{$slot}_signature"])
+                                        <img src="{{ route('admin.certificate-templates.signature', [$type, $slot]) }}?v={{ md5($t["signatory_{$slot}_signature"]) }}" alt="Uploaded signature" class="ct-sig-thumb">
+                                    @endif
+                                    <label>{{ $t["signatory_{$slot}_signature"] ? 'Replace signature image' : 'Signature image' }}<input type="file" name="signature_{{ $slot }}" accept="image/png,image/jpeg"><small>A PNG with a clear background looks best. Used when nobody is asked to sign, or until they add their own.</small></label>
+                                    @if($t["signatory_{$slot}_signature"])
+                                        <label class="checkbox"><input type="checkbox" name="remove_signature_{{ $slot }}" value="1"> Remove this signature image</label>
+                                    @endif
+                                </div>
+                            @endif
+                        </div>
+                    </fieldset>
+                @endforeach
+                <p class="muted ct-note">Without a second signature, the date issued is shown in its place.</p>
             </x-admin.form-tab>
             <x-admin.form-tab name="look">
                 <div class="form-grid">
@@ -68,6 +107,92 @@
     </section>
 </div>
 
+@if($ready)
+<section class="card ct-designs" id="designs" aria-labelledby="ct-designs-title">
+    <div class="ct-preview-head">
+        <div>
+            <h2 id="ct-designs-title"><i class="fas fa-image"></i> Uploaded designs</h2>
+            <p class="muted ct-where">Have a certificate designed (for example in Canva), upload it here and activate it. The member's name, {{ $type === 'event' ? 'event' : ($type === 'leadership' ? 'track' : 'course') }}, date, number and signatures are printed over the design.</p>
+        </div>
+        <button type="button" class="btn btn-primary" data-open-modal="design-upload"><i class="fas fa-upload"></i> Upload design</button>
+    </div>
+
+    <div class="ct-design-list">
+        <article class="ct-design {{ $activeDesign ? '' : 'is-active' }}">
+            <div class="ct-design-thumb ct-design-standard"><i class="fas fa-award"></i><span>Standard design</span></div>
+            <div class="ct-design-body">
+                <strong>Standard design</strong>
+                <small>The built-in frame, in the colours set under Look.</small>
+                <div class="actions">
+                    @if($activeDesign)
+                        <form method="post" action="{{ route('admin.certificate-templates.designs.standard', $type) }}">@csrf<button class="btn btn-light"><i class="fas fa-power-off"></i> Activate</button></form>
+                    @else
+                        <span class="badge badge-success">Active</span>
+                    @endif
+                </div>
+            </div>
+        </article>
+        @foreach($designs as $design)
+            <article class="ct-design {{ $design->is_active ? 'is-active' : '' }}">
+                <img class="ct-design-thumb" src="{{ route('admin.certificate-templates.designs.image', $design) }}?v={{ $design->updated_at?->timestamp }}" alt="{{ $design->name }}" loading="lazy">
+                <div class="ct-design-body">
+                    <strong>{{ $design->name }}</strong>
+                    <small>Uploaded {{ $design->created_at?->format('j M Y') }}{{ $design->uploader ? ' by '.$design->uploader->name : '' }}</small>
+                    <div class="actions">
+                        @if($design->is_active)
+                            <span class="badge badge-success">Active</span>
+                        @else
+                            <form method="post" action="{{ route('admin.certificate-templates.designs.activate', $design) }}">@csrf<button class="btn btn-primary"><i class="fas fa-power-off"></i> Activate</button></form>
+                        @endif
+                        <a class="btn btn-light" href="{{ route('admin.certificate-templates.designs.preview', $design) }}" target="_blank" rel="noopener"><i class="fas fa-eye"></i> Preview</a>
+                        <button type="button" class="icon-btn" data-open-modal="design-edit-{{ $design->id }}" title="Edit"><i class="fas fa-pen"></i></button>
+                        <button type="button" class="icon-btn" data-open-modal="design-delete-{{ $design->id }}" title="Delete"><i class="fas fa-trash"></i></button>
+                    </div>
+                </div>
+            </article>
+        @endforeach
+    </div>
+</section>
+
+<div id="design-upload" class="modal"><div class="modal-card large"><div class="modal-head"><h2>Upload {{ strtolower($types[$type]) }} design</h2><button class="icon-btn" type="button" data-close-modal><i class="fas fa-xmark"></i></button></div>
+    <form method="post" action="{{ route('admin.certificate-templates.designs.store', $type) }}" enctype="multipart/form-data">@csrf
+        @php($layout = \App\Models\CertificateDesign::DEFAULT_SETTINGS)
+        <div class="form-grid">
+            <label class="span-2">Name<input name="name" maxlength="120" required placeholder="e.g. 2027 gold border design" value="{{ old('name') }}"></label>
+            <label class="span-2">Design image<input type="file" name="design" accept="image/png,image/jpeg" required><small>PNG or JPG, A4 landscape (for example 3508 × 2480 pixels), up to 8 MB. Leave the middle of the design empty for the member's details.</small></label>
+            <label>Details start from the top (mm)<input type="number" name="content_top" min="5" max="120" value="{{ old('content_top', $layout['content_top']) }}" required placeholder="e.g. 55"><small>Move the name and details down to clear a heading in the design. A4 is 210 mm tall.</small></label>
+            <label>Text colour<span class="ct-color"><input type="color" name="text_color" value="{{ old('text_color', $layout['text_color']) }}"><code>{{ old('text_color', $layout['text_color']) }}</code></span></label>
+            <label class="checkbox span-2"><input type="hidden" name="show_heading" value="0"><input type="checkbox" name="show_heading" value="1" @checked(old('show_heading', $layout['show_heading']))> Also print the heading, organisation line and logo (leave off if the design already has them)</label>
+            <label class="checkbox span-2"><input type="hidden" name="activate" value="0"><input type="checkbox" name="activate" value="1"> Activate straight away</label>
+        </div>
+        <div class="modal-actions"><button type="button" class="btn btn-light" data-close-modal>Cancel</button><button class="btn btn-primary"><i class="fas fa-upload"></i> Upload</button></div>
+    </form>
+</div></div>
+@foreach($designs as $design)
+    @php($layout = $design->layout())
+    <div id="design-edit-{{ $design->id }}" class="modal"><div class="modal-card large"><div class="modal-head"><h2>Edit design</h2><button class="icon-btn" type="button" data-close-modal><i class="fas fa-xmark"></i></button></div>
+        <form method="post" action="{{ route('admin.certificate-templates.designs.update', $design) }}" enctype="multipart/form-data">@csrf @method('PUT')
+            <div class="form-grid">
+                <label class="span-2">Name<input name="name" maxlength="120" required value="{{ $design->name }}" placeholder="e.g. 2027 gold border design"></label>
+                <label class="span-2">Replace design image<input type="file" name="design" accept="image/png,image/jpeg"><small>Leave empty to keep the current image.</small></label>
+                <label>Details start from the top (mm)<input type="number" name="content_top" min="5" max="120" value="{{ $layout['content_top'] }}" required placeholder="e.g. 55"></label>
+                <label>Text colour<span class="ct-color"><input type="color" name="text_color" value="{{ $layout['text_color'] }}"><code>{{ $layout['text_color'] }}</code></span></label>
+                <label class="checkbox span-2"><input type="hidden" name="show_heading" value="0"><input type="checkbox" name="show_heading" value="1" @checked($layout['show_heading'])> Also print the heading, organisation line and logo</label>
+            </div>
+            <div class="modal-actions"><button type="button" class="btn btn-light" data-close-modal>Cancel</button><button class="btn btn-primary"><i class="fas fa-floppy-disk"></i> Save design</button></div>
+        </form>
+    </div></div>
+    <div id="design-delete-{{ $design->id }}" class="modal"><div class="modal-card small"><div class="modal-head"><h2>Delete design?</h2><button class="icon-btn" type="button" data-close-modal><i class="fas fa-xmark"></i></button></div>
+        <p>"{{ $design->name }}" will be deleted.@if($design->is_active) Certificates will go back to the standard design, including ones already issued.@endif</p>
+        <form method="post" action="{{ route('admin.certificate-templates.designs.destroy', $design) }}">@csrf @method('DELETE')
+            <div class="modal-actions"><button type="button" class="btn btn-light" data-close-modal>Cancel</button><button class="btn btn-danger"><i class="fas fa-trash"></i> Delete</button></div>
+        </form>
+    </div></div>
+@endforeach
+@else
+    <p class="muted ct-note">Signature images, signers and uploaded designs appear here once the latest database update has been run (php artisan migrate).</p>
+@endif
+
 <style>
 .ct-tabs{margin-bottom:16px}.ct-tabs a.tab{text-decoration:none}
 .ct-grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:18px;align-items:start}
@@ -82,6 +207,22 @@
 .ct-frame-wrap{position:relative;width:100%;aspect-ratio:297/235;border:1px solid #e5e7eb;border-radius:10px;overflow:hidden;background:#eef0f3}
 .ct-frame-wrap iframe{position:absolute;top:0;left:0;width:1200px;max-width:none;height:950px;border:0;transform-origin:0 0}
 @media(max-width:1100px){.ct-grid{grid-template-columns:1fr}.ct-preview{position:static}}
+.ct-waiting{background:#fffaeb;border-color:#fde68a;color:#92400e}
+.ct-design-note{background:#f4f1fa;border-color:#ddd3f0;color:#4b2e83}.ct-design-note a{font-weight:700}
+.ct-signer{border:1px solid #e5e7eb;border-radius:12px;padding:10px 14px 14px;margin:0 0 12px}
+.ct-signer legend{font-weight:800;color:var(--primary);padding:0 6px}
+.ct-signer small{display:block;font-weight:500;color:#667085;margin-top:4px}
+.ct-signer-status{margin:0;font-size:.84rem;font-weight:600}.ct-signer-status.is-done{color:#15803d}.ct-signer-status.is-waiting{color:#b45309}
+.ct-sig-upload{display:grid;gap:8px}
+.ct-sig-thumb{max-height:56px;max-width:220px;object-fit:contain;background:#fff;border:1px dashed #d0d5dd;border-radius:8px;padding:4px}
+.ct-designs{margin-top:18px}.ct-designs h2{margin:0 0 4px;font-size:1.1rem}
+.ct-design-list{display:grid;grid-template-columns:repeat(auto-fill,minmax(240px,1fr));gap:14px;margin-top:12px}
+.ct-design{border:1px solid #e5e7eb;border-radius:12px;overflow:hidden;background:#fff;display:flex;flex-direction:column}
+.ct-design.is-active{border-color:#15803d;box-shadow:0 0 0 2px rgba(21,128,61,.18)}
+.ct-design-thumb{width:100%;aspect-ratio:297/210;object-fit:cover;background:#f2f4f7;display:block}
+.ct-design-standard{display:grid;place-items:center;align-content:center;gap:6px;color:var(--primary);font-weight:700}.ct-design-standard i{font-size:2rem}
+.ct-design-body{padding:10px 12px 12px;display:grid;gap:4px}.ct-design-body small{color:#667085}
+.ct-design-body .actions{display:flex;gap:6px;align-items:center;flex-wrap:wrap;margin-top:6px}
 </style>
 <script>
 (function () {
