@@ -76,6 +76,29 @@ final class PaymentGatewayManager
         return in_array(strtolower((string) $provider), self::PHONE_PROVIDERS, true);
     }
 
+    /**
+     * The payer's number in one standard form (256772123456), whichever way it was typed
+     * (0772..., 772..., +256..., 00256...). Mobile money methods reject a number that cannot be read,
+     * with a message on the phone field; other methods keep it as typed.
+     */
+    public static function standardPhone(PaymentGateway $gateway, ?string $phone): ?string
+    {
+        if (blank($phone)) {
+            return null;
+        }
+
+        $country = strtoupper((string) (($gateway->settings ?? [])['country'] ?? 'UG'));
+        try {
+            return app(PhoneNumberNormalizer::class)->normalise((string) $phone, $country);
+        } catch (\InvalidArgumentException $exception) {
+            if (! self::needsPhone($gateway->provider)) {
+                return trim((string) $phone);
+            }
+
+            throw \Illuminate\Validation\ValidationException::withMessages(['donor_phone' => $exception->getMessage()]);
+        }
+    }
+
     public function initializeDonation(Donation $donation, PaymentGateway $gateway): array
     {
         if (! $gateway->is_enabled) {

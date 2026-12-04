@@ -24,7 +24,7 @@ final class PaymentStartError
         return match (true) {
             str_contains($reason, 'phone number is required') => [
                 'field' => 'donor_phone',
-                'message' => 'Enter the Mobile Money phone number to pay from, for example 2567XXXXXXXX.',
+                'message' => 'Enter the Mobile Money phone number to pay from, for example 0772 123456.',
             ],
             str_contains($reason, 'accepts payments of at least') => [
                 'field' => 'amount',

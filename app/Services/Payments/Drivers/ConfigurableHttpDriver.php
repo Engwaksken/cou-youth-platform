@@ -9,6 +9,7 @@ use App\Models\PaymentGateway;
 use App\Services\Payments\Contracts\StatusAwarePaymentDriver;
 use App\Services\Payments\DonationStatusUpdater;
 use Illuminate\Http\Client\PendingRequest;
+use App\Services\Payments\PhoneNumberNormalizer;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Http;
 use RuntimeException;
@@ -38,7 +39,7 @@ class ConfigurableHttpDriver implements StatusAwarePaymentDriver
             'customer' => [
                 'name' => $donation->donor_name,
                 'email' => $donation->donor_email,
-                'phone' => $donation->donor_phone,
+                'phone' => PhoneNumberNormalizer::forProvider($donation->donor_phone, $settings),
             ],
             'metadata' => ['donation_id' => $donation->id, 'campaign_id' => $donation->campaign_id],
         ];

@@ -47,6 +47,48 @@ final class IotecPayGatewayTest extends TestCase
             && $request['transactionChargesCategory'] === 'ChargeWallet');
     }
 
+    public function test_members_can_type_their_number_any_way(): void
+    {
+        $this->fakeIotec('Pending');
+        $gateway = $this->gateway();
+        $member = User::factory()->create();
+
+        foreach (['0772 123 456', '772123456', '+256 772-123456', '00256772123456', '+256 0772 123456'] as $typed) {
+            $this->actingAs($member)->post(route('youth.donations.store'), [
+                'payment_gateway_id' => $gateway->id, 'amount' => 20000, 'currency' => 'UGX', 'donor_phone' => $typed,
+            ])->assertSessionHasNoErrors();
+            $this->assertSame('256772123456', Donation::query()->latest('id')->value('donor_phone'), $typed);
+        }
+        Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/collections/collect') && $request['payer'] === '256772123456');
+
+        // A number that cannot be a Ugandan mobile is caught on the form, before anything is sent.
+        $before = Donation::query()->count();
+        $this->actingAs($member)->post(route('youth.donations.store'), [
+            'payment_gateway_id' => $gateway->id, 'amount' => 20000, 'currency' => 'UGX', 'donor_phone' => '077212345',
+        ])->assertSessionHasErrors('donor_phone');
+        $this->assertSame($before, Donation::query()->count());
+    }
+
+    public function test_airtel_gets_the_number_without_the_country_code(): void
+    {
+        Http::fake([
+            '*/auth/oauth2/token' => Http::response(['access_token' => 'airtel-token', 'expires_in' => 180]),
+            '*' => Http::response(['status' => ['success' => true], 'data' => ['transaction' => ['id' => 'A1', 'status' => 'TIP']]]),
+        ]);
+
+        $airtel = PaymentGateway::create([
+            'name' => 'Airtel', 'slug' => 'airtel-'.Str::lower(Str::random(5)), 'provider' => 'airtel_money', 'currency' => 'UGX',
+            'credentials' => ['client_id' => 'c', 'client_secret' => 's'],
+            'settings' => ['country' => 'UG', 'base_url' => 'https://openapi.airtel.africa'], 'is_test_mode' => false, 'is_enabled' => true,
+        ]);
+        try {
+            app(PaymentGatewayManager::class)->initializeDonation($this->donation($airtel), $airtel);
+        } catch (\Throwable) {
+            // Only the request body matters here.
+        }
+        Http::assertSent(fn (Request $request) => str_contains($request->url(), '/merchant/v1/payments') && $request['subscriber']['msisdn'] === '772123456');
+    }
+
     public function test_test_mode_uses_iotec_test_currency(): void
     {
         $this->fakeIotec('Pending');

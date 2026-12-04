@@ -162,6 +162,7 @@ final class YouthDonationController extends Controller
                 'donor_phone' => 'A mobile money phone number is required for this payment method.',
             ]);
         }
+        $validated['donor_phone'] = PaymentGatewayManager::standardPhone($gateway, $validated['donor_phone'] ?? null);
 
         $donation = Donation::create([
             'reference' => (string) Str::uuid(),

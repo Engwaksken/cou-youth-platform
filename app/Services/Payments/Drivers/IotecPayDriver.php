@@ -55,7 +55,7 @@ final class IotecPayDriver implements StatusAwarePaymentDriver
             'currency' => $this->currency($donation, $gateway),
             'walletId' => $walletId,
             'externalId' => $donation->reference,
-            'payer' => $this->phones->normalise((string) $donation->donor_phone, strtoupper((string) Arr::get($settings, 'country', 'UG'))),
+            'payer' => $this->phones->format((string) $donation->donor_phone, strtoupper((string) Arr::get($settings, 'country', 'UG')), (string) Arr::get($settings, 'phone_format', PhoneNumberNormalizer::INTERNATIONAL)),
             'payerName' => $donation->is_anonymous ? null : ($donation->donor_name ?: null),
             'amount' => (float) $donation->amount,
             'payerNote' => 'Church of Uganda Youth giving',

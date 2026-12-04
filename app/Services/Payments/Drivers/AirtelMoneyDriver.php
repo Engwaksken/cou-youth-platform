@@ -48,7 +48,8 @@ final class AirtelMoneyDriver implements StatusAwarePaymentDriver
                 'subscriber' => [
                     'country' => $country,
                     'currency' => strtoupper((string) $donation->currency),
-                    'msisdn' => $this->phones->normalise((string) $donation->donor_phone, $country),
+                    // Airtel's msisdn is the number without the country code (772123456); the country goes in X-Country.
+                    'msisdn' => $this->phones->format((string) $donation->donor_phone, $country, (string) Arr::get($settings, 'phone_format', PhoneNumberNormalizer::NATIONAL)),
                 ],
                 'transaction' => [
                     'amount' => (float) $donation->amount,

@@ -54,7 +54,8 @@ final class MtnMomoDriver implements StatusAwarePaymentDriver
             'externalId' => $donation->reference,
             'payer' => [
                 'partyIdType' => 'MSISDN',
-                'partyId' => $this->phones->normalise((string) $donation->donor_phone, $country),
+                // MTN wants the full number with the country code (256772123456).
+                'partyId' => $this->phones->format((string) $donation->donor_phone, $country, (string) Arr::get($settings, 'phone_format', PhoneNumberNormalizer::INTERNATIONAL)),
             ],
             'payerMessage' => 'Church of Uganda Youth Platform donation',
             'payeeNote' => 'Donation '.$donation->reference,

@@ -98,8 +98,8 @@
                     <small data-fee-no-gateway hidden>No payment method takes this currency yet. Pay through your church.</small>
                 </label>
                 <label>Mobile Money / payment phone
-                    <input type="tel" name="donor_phone" value="{{ old('_form') === 'fee' ? old('donor_phone') : '' }}" maxlength="40" placeholder="e.g. 2567XXXXXXXX">
-                    <small>Needed for MTN MoMo and Airtel Money.</small>
+                    <input type="tel" name="donor_phone" value="{{ old('_form') === 'fee' ? old('donor_phone') : '' }}" maxlength="40" placeholder="e.g. 0772 123456">
+                    <small>Needed for Mobile Money. Type it any way: 0772 123456, 772123456 or +256 772 123456.</small>
                 </label>
             </div>
             <div class="y-dialog-actions">
@@ -160,8 +160,8 @@
                     </select>
                 </label>
                 <label>Mobile Money / payment phone
-                    <input type="tel" name="donor_phone" value="{{ old('donor_phone') }}" maxlength="40" placeholder="e.g. 2567XXXXXXXX">
-                    <small>Needed for MTN MoMo and Airtel Money.</small>
+                    <input type="tel" name="donor_phone" value="{{ old('donor_phone') }}" maxlength="40" placeholder="e.g. 0772 123456">
+                    <small>Needed for Mobile Money. Type it any way: 0772 123456, 772123456 or +256 772 123456.</small>
                 </label>
             </div>
             <label class="anonymous-option"><input type="checkbox" name="is_anonymous" value="1" @checked(old('is_anonymous'))><span><strong>Give anonymously</strong><small>Your account still owns the transaction, but your name is not shown as the donor where the campaign allows anonymous giving.</small></span></label>
