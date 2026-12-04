@@ -176,7 +176,7 @@
             <p class="verse-tag" id="devotion-title"><i class="fas fa-sun" aria-hidden="true"></i> Daily devotion</p>
             <h2>{{ $dailyDevotion->title }}</h2>
             @if($dailyDevotion->summary)<p>{{ $dailyDevotion->summary }}</p>@else<p>{{ Str::limit(strip_tags($dailyDevotion->body), 150) }}</p>@endif
-            <a class="btn btn-sm" href="{{ route('public.news') }}">Read devotion <i class="fas fa-arrow-right"></i></a>
+            <a class="btn btn-sm" href="{{ $dailyDevotion->slug ? route('public.news.show', $dailyDevotion) : route('public.news', ['type' => 'devotion']) }}">Read devotion <i class="fas fa-arrow-right"></i></a>
         </section>
         @endif
 
@@ -241,7 +241,7 @@
         </a>
         @endif
         @if($featuredOpportunity)
-        <a class="card panel opportunity-link" href="{{ route('public.news') }}" style="order:8">
+        <a class="card panel opportunity-link" href="{{ $featuredOpportunity->slug ? route('public.news.show', $featuredOpportunity) : route('public.news') }}" style="order:8">
             <span class="theme-year"><i class="fas fa-wand-magic-sparkles"></i> Featured opportunity</span>
             <strong>{{ $featuredOpportunity->title }}</strong>
             @if($featuredOpportunity->summary)<small>{{ Str::limit($featuredOpportunity->summary, 120) }}</small>@endif

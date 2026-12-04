@@ -1,6 +1,6 @@
-@extends('public.layout')
+@extends(\App\Support\PortalLayout::layout())
 @section('title', $course->title)
-@section('content')
+@section(\App\Support\PortalLayout::section())
 <nav class="detail-breadcrumb" aria-label="Breadcrumb"><a href="{{ route('public.courses') }}"><i class="fas fa-arrow-left"></i> Back to Courses</a></nav>
 <section class="course-detail-layout">
 <article>

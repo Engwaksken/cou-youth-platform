@@ -1,6 +1,6 @@
-@extends('public.layout')
+@extends(\App\Support\PortalLayout::layout())
 @section('title', 'Missions')
-@section('content')
+@section(\App\Support\PortalLayout::section())
 <section class="hero page-hero">
     <span class="section-kicker">MISSIONS &amp; OUTREACH</span>
     <h1>Go and <span class="scribble">serve</span></h1>

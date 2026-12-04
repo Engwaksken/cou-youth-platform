@@ -1,6 +1,6 @@
-@extends('public.layout')
+@extends(\App\Support\PortalLayout::layout())
 @section('title', $team->name.' | Missions')
-@section('content')
+@section(\App\Support\PortalLayout::section())
 <nav class="detail-breadcrumb" aria-label="Breadcrumb"><a href="{{ route('public.missions') }}"><i class="fas fa-arrow-left"></i> All missions</a></nav>
 
 <article class="mission-detail">

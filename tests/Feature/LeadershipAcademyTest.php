@@ -150,6 +150,66 @@ class LeadershipAcademyTest extends TestCase
         $this->actingAs($mentor)->get(route('youth.mentoring'))->assertOk()->assertSee('Daniel Mentee')->assertSee('Log a check-in');
     }
 
+    public function test_pair_mentor_form_lists_mentors_and_youth_from_the_database(): void
+    {
+        $adult = User::factory()->create(['name' => 'Ruth Adult']);
+        YouthProfile::create(['user_id' => $adult->id, 'date_of_birth' => now()->subYears(25), 'age_category' => 'young_adult', 'interests' => []]);
+        $teen = User::factory()->create(['name' => 'Tom Teen']);
+        YouthProfile::create(['user_id' => $teen->id, 'date_of_birth' => now()->subYears(15), 'age_category' => 'teen', 'interests' => []]);
+        $leader = $this->admin('events_manager');
+        $leader->forceFill(['name' => 'Lydia Leader'])->save();
+
+        $html = (string) $this->actingAs($this->admin())->get(route('admin.academy.index'))->assertOk()->getContent();
+        $mentorSelect = $this->selectNamed($html, 'mentor_id');
+        $menteeSelect = $this->selectNamed($html, 'mentee_id');
+
+        $this->assertStringContainsString('Ruth Adult', $mentorSelect);
+        $this->assertStringContainsString('Lydia Leader', $mentorSelect);
+        $this->assertStringNotContainsString('Tom Teen', $mentorSelect, 'Teens are never offered as mentors.');
+        $this->assertStringContainsString('Ruth Adult', $menteeSelect);
+        $this->assertStringContainsString('Tom Teen', $menteeSelect);
+        $this->assertStringNotContainsString('Lydia Leader', $menteeSelect, 'Mentees are youth members.');
+    }
+
+    public function test_admin_pairs_people_chosen_from_the_lists(): void
+    {
+        $mentor = User::factory()->create();
+        $mentee = User::factory()->create();
+
+        $this->actingAs($this->admin())->post(route('admin.academy.mentorships.store'), [
+            'mentor_id' => $mentor->id, 'mentee_id' => $mentee->id,
+        ])->assertSessionHasNoErrors();
+
+        $this->assertDatabaseHas('mentorships', ['mentor_id' => $mentor->id, 'mentee_id' => $mentee->id, 'status' => 'active']);
+
+        $this->actingAs($this->admin())->post(route('admin.academy.mentorships.store'), [])
+            ->assertSessionHasErrors(['mentor_id', 'mentee_id']);
+    }
+
+    public function test_scoped_admin_cannot_pair_members_outside_their_units(): void
+    {
+        $mine = OrganisationUnit::query()->create(['name' => 'Mine', 'type' => 'diocese']);
+        $other = OrganisationUnit::query()->create(['name' => 'Other', 'type' => 'diocese']);
+        $mentor = User::factory()->create();
+        YouthProfile::create(['user_id' => $mentor->id, 'date_of_birth' => now()->subYears(25), 'age_category' => 'young_adult', 'organisation_unit_id' => $mine->id, 'interests' => []]);
+        $outsider = User::factory()->create();
+        YouthProfile::create(['user_id' => $outsider->id, 'date_of_birth' => now()->subYears(20), 'age_category' => 'young_adult', 'organisation_unit_id' => $other->id, 'interests' => []]);
+
+        $this->actingAs($this->admin('diocesan_admin', $mine->id))->post(route('admin.academy.mentorships.store'), [
+            'mentor_id' => $mentor->id, 'mentee_id' => $outsider->id, 'organisation_unit_id' => $mine->id,
+        ])->assertSessionHasErrors('mentee');
+
+        $this->assertDatabaseCount('mentorships', 0);
+    }
+
+    private function selectNamed(string $html, string $name): string
+    {
+        $start = strpos($html, 'name="'.$name.'"');
+        $this->assertNotFalse($start, $name.' select not found.');
+
+        return substr($html, $start, strpos($html, '</select>', $start) - $start);
+    }
+
     public function test_mentee_cannot_log_checkins(): void
     {
         $mentor = User::factory()->create();

@@ -3,7 +3,7 @@
     @if($users->count() > 15)
         <input type="search" class="user-select-filter" placeholder="Type to filter names" aria-label="Filter {{ strtolower($label) }} list" data-user-select-filter="{{ $inputId }}">
     @endif
-    <select id="{{ $inputId }}" name="{{ $name }}">
+    <select id="{{ $inputId }}" name="{{ $name }}" @required($required)>
         <option value="">{{ $emptyLabel }}</option>
         @foreach($users as $person)
             <option value="{{ $person->id }}" @selected((string) $selected === (string) $person->id)>{{ $person->name }}@if($person->email) ({{ $person->email }})@endif</option>

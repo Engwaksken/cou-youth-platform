@@ -1,6 +1,6 @@
-@extends('public.layout')
+@extends(\App\Support\PortalLayout::layout())
 @section('title', $event->title)
-@section('content')
+@section(\App\Support\PortalLayout::section())
 @php $state = $event->registrationState(); $existingRegistration = $existingRegistration ?? null; @endphp
 <nav class="detail-breadcrumb" aria-label="Breadcrumb"><a href="{{ route('public.events') }}"><i class="fas fa-arrow-left"></i> Back to Events</a></nav>
 

@@ -1,6 +1,6 @@
-@extends('public.layout')
+@extends(\App\Support\PortalLayout::layout())
 @section('title', 'Life Groups')
-@section('content')
+@section(\App\Support\PortalLayout::section())
 @php $slides = $slides ?? collect(); $cards = $cards ?? collect(); @endphp
 
 @if($slides->isNotEmpty())

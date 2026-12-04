@@ -1,6 +1,6 @@
-@extends(auth()->check() ? 'youth.layout' : 'public.layout')
+@extends(\App\Support\PortalLayout::layout())
 @section('title', ($term !== '' ? $term.', ' : '').'Search')
-@section(auth()->check() ? 'youth_content' : 'content')
+@section(\App\Support\PortalLayout::section())
 @php
     $meta = [
         'events' => ['Events', 'fa-ticket', 'public.events'],

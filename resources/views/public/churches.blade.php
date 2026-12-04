@@ -1,8 +1,8 @@
-@extends('public.layout')
+@extends(\App\Support\PortalLayout::layout())
 
 @section('title', 'Church Locator')
 
-@section('content')
+@section(\App\Support\PortalLayout::section())
 
 @php
     $slides = $slides ?? collect();

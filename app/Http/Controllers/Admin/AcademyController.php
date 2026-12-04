@@ -9,10 +9,12 @@ use App\Models\AcademyCertification;
 use App\Models\AcademyTrack;
 use App\Models\Course;
 use App\Models\Mentorship;
+use App\Models\User;
 use App\Services\Academy\AcademyProgress;
 use App\Services\Access\HierarchyScopeService;
 use App\Services\Notifications\PlatformUpdateNotificationService;
 use App\Support\MemberLookup;
+use App\View\Components\Admin\UserSelect;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -161,17 +163,23 @@ final class AcademyController extends Controller
     public function storeMentorship(Request $request): RedirectResponse
     {
         $data = $request->validate([
-            'mentor' => ['required', 'string', 'max:254'],
-            'mentee' => ['required', 'string', 'max:254'],
+            // Chosen from the lists of members; an email or phone number still works for older clients.
+            'mentor_id' => ['nullable', 'required_without:mentor', 'integer', 'exists:users,id'],
+            'mentee_id' => ['nullable', 'required_without:mentee', 'integer', 'exists:users,id'],
+            'mentor' => ['nullable', 'string', 'max:254'],
+            'mentee' => ['nullable', 'string', 'max:254'],
             'organisation_unit_id' => ['nullable', 'exists:organisation_units,id'],
             'academy_track_id' => ['nullable', 'exists:academy_tracks,id'],
             'goals' => ['nullable', 'string', 'max:3000'],
             'started_on' => ['nullable', 'date'],
+        ], [
+            'mentor_id.required_without' => 'Choose a mentor.',
+            'mentee_id.required_without' => 'Choose a mentee.',
         ]);
         $this->authoriseUnit($request, $data['organisation_unit_id'] ?? null);
 
-        $mentor = MemberLookup::find($data['mentor']);
-        $mentee = MemberLookup::find($data['mentee']);
+        $mentor = ! empty($data['mentor_id']) ? User::query()->find($data['mentor_id']) : MemberLookup::find((string) ($data['mentor'] ?? ''));
+        $mentee = ! empty($data['mentee_id']) ? User::query()->find($data['mentee_id']) : MemberLookup::find((string) ($data['mentee'] ?? ''));
 
         $errors = [];
         if (! $mentor) {
@@ -179,6 +187,16 @@ final class AcademyController extends Controller
         }
         if (! $mentee) {
             $errors['mentee'] = 'No account matches the mentee email or phone number.';
+        }
+        // Scoped administrators may only pair people in the church units they manage.
+        if (! $this->scope->isSuperAdmin($request->user())) {
+            $unitIds = $this->scope->allowedUnitIds($request->user())->all();
+            if ($mentor && ! UserSelect::poolQuery('members', $unitIds)->whereKey($mentor->id)->exists()) {
+                $errors['mentor'] = $mentor->name.' is not in a church unit you manage.';
+            }
+            if ($mentee && ! UserSelect::poolQuery('members', $unitIds)->whereKey($mentee->id)->exists()) {
+                $errors['mentee'] = $mentee->name.' is not in a church unit you manage.';
+            }
         }
         if ($mentor && $mentee && $mentor->is($mentee)) {
             $errors['mentee'] = 'A member cannot mentor themselves.';
