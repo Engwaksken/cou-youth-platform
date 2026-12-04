@@ -143,9 +143,7 @@ final class YouthDonationController extends Controller
         }
 
         $user = $request->user();
-        $provider = strtolower((string) $gateway->provider);
-        if (in_array($provider, ['mtn_momo', 'mtn', 'mtn_mobile_money', 'airtel_money', 'airtel', 'airtel_momo', 'mobile_money'], true)
-            && blank($validated['donor_phone'])) {
+        if (PaymentGatewayManager::needsPhone($gateway->provider) && blank($validated['donor_phone'])) {
             throw ValidationException::withMessages([
                 'donor_phone' => 'A mobile money phone number is required for this payment method.',
             ]);

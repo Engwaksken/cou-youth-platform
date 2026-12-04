@@ -15,7 +15,7 @@ final class ReconcilePendingDonations extends Command
 {
     protected $signature = 'payments:reconcile-pending {--limit=100 : Maximum pending donations to check} {--hours=168 : Only check donations created within this many hours}';
 
-    protected $description = 'Reconcile pending MTN MoMo and Airtel Money donations with provider status APIs';
+    protected $description = 'Reconcile pending MTN MoMo, Airtel Money and ioTec Pay donations with provider status APIs';
 
     public function handle(
         PaymentGatewayManager $payments,
@@ -23,10 +23,7 @@ final class ReconcilePendingDonations extends Command
     ): int {
         $limit = max(1, min(500, (int) $this->option('limit')));
         $hours = max(1, min(24 * 30, (int) $this->option('hours')));
-        $providers = [
-            'mtn_momo', 'mtn', 'mtn_mobile_money',
-            'airtel_money', 'airtel', 'airtel_momo',
-        ];
+        $providers = PaymentGatewayManager::STATUS_VERIFIED_PROVIDERS;
 
         $donations = Donation::query()
             ->where('status', 'pending')

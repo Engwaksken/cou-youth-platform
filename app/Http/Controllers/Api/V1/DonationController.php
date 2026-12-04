@@ -172,6 +172,12 @@ class DonationController extends Controller
             }
         }
 
+        if (\App\Services\Payments\PaymentGatewayManager::needsPhone($gateway->provider) && blank($validated['donor_phone'] ?? null)) {
+            throw ValidationException::withMessages([
+                'donor_phone' => 'A mobile money phone number is required for this payment method.',
+            ]);
+        }
+
         if ($validated['is_anonymous']) {
             $validated['donor_name'] = null;
         }

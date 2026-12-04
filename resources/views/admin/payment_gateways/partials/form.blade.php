@@ -23,6 +23,7 @@
             @php $provider = old('provider', $editing ? $gateway->provider : 'mtn_momo'); @endphp
             <option value="mtn_momo" @selected($provider === 'mtn_momo')>MTN MoMo</option>
             <option value="airtel_money" @selected($provider === 'airtel_money')>Airtel Money</option>
+            <option value="iotec" @selected($provider === 'iotec')>ioTec Pay (aggregator: MTN + Airtel)</option>
             <option value="flutterwave" @selected($provider === 'flutterwave')>Flutterwave</option>
             <option value="pesapal" @selected($provider === 'pesapal')>Pesapal</option>
             <option value="http" @selected($provider === 'http')>Generic HTTP</option>
@@ -61,7 +62,7 @@
 
     <div class="span-2 gateway-form-section">
         <h3><i class="fas fa-server"></i> Provider base URL</h3>
-        <p>Sandbox defaults are used by MTN and Airtel when this field is blank in test mode. Configure the production base URL before enabling live mode.</p>
+        <p>Sandbox defaults are used by MTN and Airtel when this field is blank in test mode. Configure the production base URL before enabling live mode. ioTec Pay uses https://pay.iotec.io/api when blank.</p>
     </div>
 
     <label class="span-2">
@@ -104,18 +105,37 @@
     </label>
 
     <div class="span-2 gateway-form-section provider-credentials">
-        <h3><i class="fas fa-signal"></i> Airtel Money credentials</h3>
-        <p>Use the Client ID and Client Secret from your Airtel Africa Developer Portal application.</p>
+        <h3><i class="fas fa-signal"></i> Airtel Money / ioTec Pay credentials</h3>
+        <p>Airtel: the Client ID and Client Secret from your Airtel Africa Developer Portal app. ioTec Pay: the Client ID and Client Secret from the ioTec Pay portal (pay.iotec.io), plus the wallet ID below.</p>
     </div>
 
     <label>
-        Airtel Client ID
+        Client ID
         <input type="password" name="client_id" autocomplete="new-password" placeholder="{{ $editing ? 'Leave blank to keep saved client ID' : 'Client ID' }}">
     </label>
 
     <label>
-        Airtel Client Secret
+        Client Secret
         <input type="password" name="client_secret" autocomplete="new-password" placeholder="{{ $editing ? 'Leave blank to keep saved client secret' : 'Client Secret' }}">
+    </label>
+
+    <div class="span-2 gateway-form-section provider-credentials">
+        <h3><i class="fas fa-wallet"></i> ioTec Pay wallet</h3>
+        <p>The wallet that receives the money. Copy its ID from the wallet page in the ioTec Pay portal. In test mode, payments use ioTec's test currency (ITX) and no real money moves. Test numbers: 0111777771 succeeds, 0111777991 fails.</p>
+    </div>
+
+    <label>
+        ioTec wallet ID
+        <input type="password" name="wallet_id" autocomplete="new-password" placeholder="{{ $editing && !empty($credentials['wallet_id'] ?? null) ? 'Leave blank to keep saved wallet ID' : 'e.g. 5e83b187-801e-410e-b76e-f491928547e0' }}">
+    </label>
+
+    <label>
+        ioTec transaction charges
+        @php $charges = old('charges_category', $settings['charges_category'] ?? 'ChargeWallet'); @endphp
+        <select name="charges_category">
+            <option value="ChargeWallet" @selected($charges === 'ChargeWallet')>Church wallet pays the charges</option>
+            <option value="ChargeCustomer" @selected($charges === 'ChargeCustomer')>Giver pays the charges</option>
+        </select>
     </label>
 
     @if($credentialsConfigured)
@@ -129,6 +149,7 @@
     <div class="span-2 gateway-form-section gateway-first-section">
         <h3><i class="fas fa-link"></i> Integration endpoints</h3>
         <p>Use HTTPS callback URLs. The platform webhook path should normally be /api/v1/payments/webhooks/{gateway-slug}.</p>
+        <p><strong>ioTec Pay:</strong> add this address in the ioTec Pay portal under your wallet → Settings → Callback URLs, category "Collection". Every callback is checked with ioTec before a gift is marked paid, and pending gifts are re-checked by the reconcile job.</p>
     </div>
 
     <label class="span-2">

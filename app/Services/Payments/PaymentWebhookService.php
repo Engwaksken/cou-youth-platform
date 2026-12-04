@@ -24,11 +24,7 @@ final class PaymentWebhookService
         ?string $signature,
         string $rawBody = ''
     ): array {
-        $provider = strtolower((string) $gateway->provider);
-        $mobileProvider = in_array($provider, [
-            'mtn_momo', 'mtn', 'mtn_mobile_money',
-            'airtel_money', 'airtel', 'airtel_momo',
-        ], true);
+        $mobileProvider = PaymentGatewayManager::verifiesStatus($gateway->provider);
 
         $reference = $this->extractReference($payload);
         $signatureValid = $mobileProvider

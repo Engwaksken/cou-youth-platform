@@ -10,12 +10,39 @@ use App\Services\Payments\Contracts\PaymentDriver;
 use App\Services\Payments\Contracts\StatusAwarePaymentDriver;
 use App\Services\Payments\Drivers\AirtelMoneyDriver;
 use App\Services\Payments\Drivers\ConfigurableHttpDriver;
+use App\Services\Payments\Drivers\IotecPayDriver;
 use App\Services\Payments\Drivers\MtnMomoDriver;
 use App\Services\Payments\Drivers\MobileMoneyPromptDriver;
 use RuntimeException;
 
 final class PaymentGatewayManager
 {
+    /**
+     * Providers whose callbacks are trusted only after asking the provider for the
+     * real status, and whose pending payments the reconcile command re-checks.
+     */
+    public const STATUS_VERIFIED_PROVIDERS = [
+        'mtn_momo', 'mtn', 'mtn_mobile_money',
+        'airtel_money', 'airtel', 'airtel_momo',
+        'iotec', 'iotec_pay',
+    ];
+
+    /** Providers that send a prompt to the payer's phone, so a phone number is required. */
+    public const PHONE_PROVIDERS = [
+        ...self::STATUS_VERIFIED_PROVIDERS,
+        'mobile_money',
+    ];
+
+    public static function verifiesStatus(?string $provider): bool
+    {
+        return in_array(strtolower((string) $provider), self::STATUS_VERIFIED_PROVIDERS, true);
+    }
+
+    public static function needsPhone(?string $provider): bool
+    {
+        return in_array(strtolower((string) $provider), self::PHONE_PROVIDERS, true);
+    }
+
     public function initializeDonation(Donation $donation, PaymentGateway $gateway): array
     {
         if (! $gateway->is_enabled) {
@@ -45,6 +72,7 @@ final class PaymentGatewayManager
         return match (strtolower((string) $gateway->provider)) {
             'mtn_momo', 'mtn', 'mtn_mobile_money' => app(MtnMomoDriver::class),
             'airtel_money', 'airtel', 'airtel_momo' => app(AirtelMoneyDriver::class),
+            'iotec', 'iotec_pay' => app(IotecPayDriver::class),
             'mobile_money' => app(MobileMoneyPromptDriver::class),
             'flutterwave', 'pesapal', 'stripe', 'paypal', 'http' => app(ConfigurableHttpDriver::class),
             default => app(ConfigurableHttpDriver::class),

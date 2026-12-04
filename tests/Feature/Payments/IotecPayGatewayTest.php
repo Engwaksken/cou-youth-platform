@@ -1,0 +1,179 @@
+<?php
+
+declare(strict_types=1);
+
+namespace Tests\Feature\Payments;
+
+use App\Models\Donation;
+use App\Models\PaymentGateway;
+use App\Models\User;
+use App\Models\UserOrganisationRole;
+use App\Services\Payments\PaymentGatewayManager;
+use Illuminate\Foundation\Testing\RefreshDatabase;
+use Illuminate\Http\Client\Request;
+use Illuminate\Support\Facades\Http;
+use Illuminate\Support\Str;
+use Tests\TestCase;
+
+final class IotecPayGatewayTest extends TestCase
+{
+    use RefreshDatabase;
+
+    private const WALLET = '5e83b187-801e-410e-b76e-f491928547e0';
+
+    public function test_collection_sends_a_mobile_money_prompt_through_iotec(): void
+    {
+        $this->fakeIotec('Pending');
+        $gateway = $this->gateway(testMode: false);
+        $donation = $this->donation($gateway);
+
+        $result = app(PaymentGatewayManager::class)->initializeDonation($donation, $gateway);
+
+        $this->assertSame('pending', $result['status']);
+        $this->assertSame('iotec-collection-1', $result['provider_reference']);
+
+        Http::assertSent(fn (Request $request) => $request->url() === 'https://id.iotec.io/connect/token'
+            && $request['grant_type'] === 'client_credentials'
+            && $request['client_id'] === 'client-123');
+
+        Http::assertSent(fn (Request $request) => $request->url() === 'https://pay.iotec.io/api/collections/collect'
+            && $request->hasHeader('Authorization', 'Bearer token-abc')
+            && $request['category'] === 'MobileMoney'
+            && $request['walletId'] === self::WALLET
+            && $request['externalId'] === $donation->reference
+            && $request['payer'] === '256772123456'
+            && $request['currency'] === 'UGX'
+            && (float) $request['amount'] === 20000.0
+            && $request['transactionChargesCategory'] === 'ChargeWallet');
+    }
+
+    public function test_test_mode_uses_iotec_test_currency(): void
+    {
+        $this->fakeIotec('Pending');
+        $gateway = $this->gateway(testMode: true);
+
+        app(PaymentGatewayManager::class)->initializeDonation($this->donation($gateway), $gateway);
+
+        Http::assertSent(fn (Request $request) => str_ends_with($request->url(), '/collections/collect') && $request['currency'] === 'ITX');
+    }
+
+    public function test_status_is_read_back_by_the_donation_reference(): void
+    {
+        $this->fakeIotec('Success');
+        $gateway = $this->gateway();
+        $donation = $this->donation($gateway);
+
+        $status = app(PaymentGatewayManager::class)->queryDonationStatus($donation, $gateway);
+
+        $this->assertSame('successful', $status['status']);
+        $this->assertSame('MTN-998877', $status['transaction_id']);
+        Http::assertSent(fn (Request $request) => $request->url() === 'https://pay.iotec.io/api/collections/external-id/'.$donation->reference);
+    }
+
+    public function test_callback_is_verified_with_iotec_before_the_gift_is_marked_paid(): void
+    {
+        $this->fakeIotec('Success');
+        $gateway = $this->gateway();
+        $donation = $this->donation($gateway);
+
+        // The callback claims success; the platform still asks ioTec before trusting it.
+        $this->postJson('/api/v1/payments/webhooks/'.$gateway->slug, [
+            'id' => 'iotec-collection-1',
+            'externalId' => $donation->reference,
+            'status' => 'Success',
+        ])->assertOk();
+
+        $donation->refresh();
+        $this->assertSame('successful', $donation->status);
+        $this->assertNotNull($donation->receipt_number);
+        Http::assertSent(fn (Request $request) => str_contains($request->url(), '/collections/external-id/'));
+    }
+
+    public function test_forged_callback_cannot_mark_a_pending_gift_as_paid(): void
+    {
+        $this->fakeIotec('Pending');
+        $gateway = $this->gateway();
+        $donation = $this->donation($gateway);
+
+        $this->postJson('/api/v1/payments/webhooks/'.$gateway->slug, [
+            'externalId' => $donation->reference,
+            'status' => 'Success',
+        ])->assertOk();
+
+        $this->assertSame('pending', $donation->refresh()->status);
+    }
+
+    public function test_iotec_needs_a_phone_number(): void
+    {
+        $this->assertTrue(PaymentGatewayManager::needsPhone('iotec'));
+        $this->assertTrue(PaymentGatewayManager::verifiesStatus('iotec'));
+    }
+
+    public function test_admin_can_add_an_iotec_gateway_with_encrypted_wallet_credentials(): void
+    {
+        $admin = User::factory()->create();
+        UserOrganisationRole::query()->create(['user_id' => $admin->id, 'role' => 'super_admin', 'is_active' => true]);
+
+        $this->actingAs($admin)->get(route('admin.payment-gateways.index'))
+            ->assertOk()->assertSee('ioTec Pay (aggregator: MTN + Airtel)')->assertSee('ioTec wallet ID');
+
+        $this->actingAs($admin)->post(route('admin.payment-gateways.store'), [
+            'name' => 'ioTec Pay',
+            'provider' => 'iotec',
+            'currency' => 'UGX',
+            'country' => 'UG',
+            'client_id' => 'client-123',
+            'client_secret' => 'secret-456',
+            'wallet_id' => self::WALLET,
+            'charges_category' => 'ChargeCustomer',
+            'is_enabled' => '1',
+        ])->assertSessionHasNoErrors();
+
+        $gateway = PaymentGateway::query()->where('slug', 'iotec-pay')->firstOrFail();
+        $this->assertSame('iotec', $gateway->provider);
+        $this->assertSame(self::WALLET, $gateway->credentials['wallet_id']);
+        $this->assertSame('ChargeCustomer', $gateway->settings['charges_category']);
+        $this->assertStringNotContainsString(self::WALLET, (string) $gateway->getRawOriginal('credentials'));
+    }
+
+    private function fakeIotec(string $status): void
+    {
+        Http::fake([
+            'https://id.iotec.io/connect/token' => Http::response(['access_token' => 'token-abc', 'expires_in' => 300, 'token_type' => 'Bearer']),
+            'https://pay.iotec.io/api/collections/collect' => Http::response(['id' => 'iotec-collection-1', 'status' => 'Pending', 'statusMessage' => 'Pending']),
+            'https://pay.iotec.io/api/collections/external-id/*' => Http::response([
+                'id' => 'iotec-collection-1',
+                'status' => $status,
+                'vendorTransactionId' => $status === 'Success' ? 'MTN-998877' : null,
+            ]),
+        ]);
+    }
+
+    private function gateway(bool $testMode = false): PaymentGateway
+    {
+        return PaymentGateway::create([
+            'name' => 'ioTec Pay',
+            'slug' => 'iotec-pay-'.Str::lower(Str::random(5)),
+            'provider' => 'iotec',
+            'currency' => 'UGX',
+            'credentials' => ['client_id' => 'client-123', 'client_secret' => 'secret-456', 'wallet_id' => self::WALLET],
+            'settings' => ['country' => 'UG'],
+            'is_test_mode' => $testMode,
+            'is_enabled' => true,
+        ]);
+    }
+
+    private function donation(PaymentGateway $gateway): Donation
+    {
+        return Donation::create([
+            'reference' => (string) Str::uuid(),
+            'payment_gateway_id' => $gateway->id,
+            'amount' => 20000,
+            'currency' => 'UGX',
+            'status' => 'pending',
+            'is_anonymous' => false,
+            'donor_name' => 'Test Giver',
+            'donor_phone' => '0772123456',
+        ]);
+    }
+}

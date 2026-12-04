@@ -153,6 +153,8 @@ final class PaymentGatewayController extends Controller
             'api_user' => ['nullable', 'string', 'max:255'],
             'client_id' => ['nullable', 'string', 'max:2000'],
             'client_secret' => ['nullable', 'string', 'max:2000'],
+            'wallet_id' => ['nullable', 'string', 'max:255'],
+            'charges_category' => ['nullable', Rule::in(['ChargeWallet', 'ChargeCustomer'])],
         ]);
     }
 
@@ -188,6 +190,7 @@ final class PaymentGatewayController extends Controller
             'api_user',
             'client_id',
             'client_secret',
+            'wallet_id',
             'webhook_secret',
         ];
 
@@ -207,7 +210,7 @@ final class PaymentGatewayController extends Controller
         $settings = $existing;
         unset($settings['webhook_secret']);
 
-        foreach (['callback_url', 'webhook_url', 'initialize_url', 'base_url', 'target_environment', 'country'] as $field) {
+        foreach (['callback_url', 'webhook_url', 'initialize_url', 'base_url', 'target_environment', 'country', 'charges_category'] as $field) {
             if ($request->filled($field)) {
                 $value = trim((string) $request->input($field));
                 $settings[$field] = $field === 'country' ? strtoupper($value) : $value;
