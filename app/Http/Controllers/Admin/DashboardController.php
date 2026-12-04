@@ -48,7 +48,7 @@ final class DashboardController extends Controller
             $unitBase->whereIn('id', $allowedUnitIds);
         }
 
-        $donationBase = Donation::query();
+        $donationBase = Donation::query()->gifts();
         if (! $isSuper) {
             $donationBase->whereIn('user_id', YouthProfile::query()
                 ->whereIn('organisation_unit_id', $allowedUnitIds)

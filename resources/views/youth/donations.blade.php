@@ -30,13 +30,95 @@
     </aside>
 </div>
 
-<dialog id="giveDialog" class="y-dialog large" aria-labelledby="give-title" @if(($errors->any() && old('_form') !== 'compose') || $selectedCampaign) data-open-on-load @endif>
+@if($fees->isNotEmpty())
+@php($openFee = old('_form') === 'fee' ? (int) old('membership_fee_id') : ($selectedFee ? (int) $selectedFee : null))
+<section class="card fees-card" id="contributions-due">
+    <div class="section-head"><span class="help-icon"><i class="fas fa-coins" aria-hidden="true"></i></span><div><span class="section-kicker">MEMBERSHIP</span><h2>Contributions due</h2><p class="muted">Pay your membership contributions online. Your church sees the payment as soon as it goes through.</p></div></div>
+    <div class="fee-list">
+        @foreach($fees as $fee)
+        <div class="fee-row {{ $fee->is_paid ? 'is-paid' : '' }}">
+            <div class="fee-main">
+                <strong>{{ $fee->name }}, {{ $fee->year }}</strong>
+                <small>{{ $fee->organisation_name ?: 'All members' }}@if($fee->due_date) · Due {{ \Illuminate\Support\Carbon::parse($fee->due_date)->format('d M Y') }}@endif</small>
+                @if($fee->amount > 0)
+                <div class="fee-progress" aria-hidden="true"><span style="width: {{ min(100, round($fee->paid / $fee->amount * 100)) }}%"></span></div>
+                <small>{{ $fee->currency }} {{ number_format($fee->paid) }} of {{ number_format($fee->amount) }} paid</small>
+                @endif
+            </div>
+            <div class="fee-side">
+                @if($fee->is_paid)
+                    <span class="status status-paid"><i class="fas fa-check" aria-hidden="true"></i>&nbsp;Paid</span>
+                @else
+                    <strong>{{ $fee->currency }} {{ number_format($fee->remaining) }}</strong>
+                    @if($fee->is_overdue)<span class="status status-failed">Overdue</span>@else<span class="status status-pending">Due</span>@endif
+                    @if($gateways->isNotEmpty())
+                    <button type="button" class="btn btn-primary btn-sm" data-pay-fee
+                        data-fee-id="{{ $fee->id }}" data-fee-name="{{ $fee->name }}, {{ $fee->year }}"
+                        data-fee-currency="{{ $fee->currency }}" data-fee-remaining="{{ (int) ceil($fee->remaining) }}"
+                        data-fee-minimum="{{ (int) ceil($fee->minimum) }}" @if($openFee === (int) $fee->id) data-pay-on-load @endif>
+                        <i class="fas fa-lock" aria-hidden="true"></i> Pay now</button>
+                    @endif
+                @endif
+            </div>
+        </div>
+        @endforeach
+    </div>
+    @if($gateways->isEmpty())
+    <div class="empty-note"><i class="fas fa-circle-info"></i><span>Online payment is not switched on yet. Pay through your church for now.</span></div>
+    @endif
+</section>
+
+@if($gateways->isNotEmpty())
+<dialog id="feeDialog" class="y-dialog" aria-labelledby="fee-title">
+    <div class="y-dialog-head">
+        <div class="section-head"><span class="help-icon"><i class="fas fa-coins" aria-hidden="true"></i></span><div><h2 id="fee-title">Pay contribution</h2><p class="muted" data-fee-label></p></div></div>
+        <button type="button" class="y-dialog-close" data-dialog-close aria-label="Close"><i class="fas fa-xmark" aria-hidden="true"></i></button>
+    </div>
+    <div class="y-dialog-body">
+        @if($errors->any() && old('_form') === 'fee')
+        <div class="form-errors" role="alert"><strong>Please correct the following:</strong><ul>@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>
+        @endif
+        <form method="POST" action="{{ route('youth.donations.store') }}" class="giving-form">
+            @csrf
+            <input type="hidden" name="_form" value="fee">
+            <input type="hidden" name="membership_fee_id" value="{{ old('membership_fee_id') }}" data-fee-field="id">
+            <input type="hidden" name="currency" value="{{ old('currency') }}" data-fee-field="currency">
+            <label>Amount (<span data-fee-currency-label>UGX</span>)
+                <input type="number" name="amount" step="1" value="{{ old('_form') === 'fee' ? old('amount') : '' }}" placeholder="Amount to pay" required data-fee-field="amount">
+                <small data-fee-hint></small>
+            </label>
+            <div class="form-grid">
+                <label>Payment method
+                    <select name="payment_gateway_id" required data-fee-gateways>
+                        <option value="">Select payment method</option>
+                        @foreach($gateways as $gateway)
+                            <option value="{{ $gateway->id }}" data-currency="{{ strtoupper($gateway->currency) }}" @selected(old('_form') === 'fee' && (string) old('payment_gateway_id') === (string) $gateway->id)>{{ $gateway->name }}, {{ strtoupper($gateway->currency) }}{{ $gateway->is_test_mode ? ' (Test)' : '' }}</option>
+                        @endforeach
+                    </select>
+                    <small data-fee-no-gateway hidden>No payment method takes this currency yet. Pay through your church.</small>
+                </label>
+                <label>Mobile Money / payment phone
+                    <input type="tel" name="donor_phone" value="{{ old('_form') === 'fee' ? old('donor_phone') : '' }}" maxlength="40" placeholder="e.g. 2567XXXXXXXX">
+                    <small>Needed for MTN MoMo and Airtel Money.</small>
+                </label>
+            </div>
+            <div class="y-dialog-actions">
+                <button type="button" class="btn btn-ghost" data-dialog-close>Cancel</button>
+                <button class="btn btn-primary" type="submit"><i class="fas fa-lock" aria-hidden="true"></i> Pay securely</button>
+            </div>
+        </form>
+    </div>
+</dialog>
+@endif
+@endif
+
+<dialog id="giveDialog" class="y-dialog large" aria-labelledby="give-title" @if(($errors->any() && ! in_array(old('_form'), ['compose', 'fee'], true)) || $selectedCampaign) data-open-on-load @endif>
     <div class="y-dialog-head">
         <div class="section-head"><span class="help-icon"><i class="fas fa-hand-holding-dollar" aria-hidden="true"></i></span><div><h2 id="give-title">Make a gift</h2><p class="muted">Choose a campaign and payment method. Mobile Money sends a prompt to your phone.</p></div></div>
         <button type="button" class="y-dialog-close" data-dialog-close aria-label="Close"><i class="fas fa-xmark" aria-hidden="true"></i></button>
     </div>
     <div class="y-dialog-body">
-        @if($errors->any() && old('_form') !== 'compose')
+        @if($errors->any() && ! in_array(old('_form'), ['compose', 'fee'], true))
         <div class="form-errors" role="alert"><strong>Please correct the following:</strong><ul>@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>
         @endif
         @if($gateways->isEmpty())
@@ -138,10 +220,44 @@
 </section>
 
 <style>
-.form-errors{padding:13px 15px;border-radius:10px;background:#fff1f0;border:1px solid #f5b7b1;color:#8a1c16;margin-bottom:18px}.hero-give{margin-top:14px}.giving-overview{display:grid;grid-template-columns:1fr 1fr minmax(260px,1.1fr);gap:16px;margin-bottom:28px;align-items:stretch}.giving-stat{display:flex;gap:14px;align-items:flex-start}.giving-stat small{display:block;color:var(--muted);font-weight:700;font-size:.8rem;text-transform:uppercase;letter-spacing:.04em}.giving-stat strong{display:block;font-family:var(--font-display);font-size:1.5rem;margin:2px 0}.giving-stat .muted{font-size:.85rem}.giving-help h2{display:flex;gap:8px;align-items:center;font-size:1rem;margin:0 0 4px}.giving-help h2 i{color:var(--primary)}.amount-presets{display:flex;gap:8px;flex-wrap:wrap;margin-top:-4px}.amount-presets .chip{cursor:pointer;border:1.5px solid var(--line);background:#fff}.amount-presets .chip:hover{border-color:var(--primary);color:var(--primary)}.section-head{display:flex;gap:14px;align-items:flex-start}.section-head h2{margin:3px 0 5px}.section-head p{margin:0}.giving-form{display:grid;gap:14px}.giving-form label{font-size:.84rem;font-weight:800;color:#344054}.giving-form select,.giving-form input{width:100%;margin-top:6px;border:1px solid #d0d5dd;border-radius:10px;padding:11px 12px;background:#fff}.giving-form label>small{display:block;margin-top:5px;color:var(--muted);font-weight:500}.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.anonymous-option{display:flex;gap:10px;align-items:flex-start;padding:12px;border:1px solid var(--border);border-radius:10px;background:var(--surface-soft)}.anonymous-option input{width:auto;margin:4px 0 0}.anonymous-option strong,.anonymous-option small{display:block}.anonymous-option small{margin-top:3px;color:var(--muted);font-weight:500}.empty-note{display:flex;gap:10px;padding:14px;border-radius:10px;background:#fffaeb;color:#92400e}.help-icon{width:48px;height:48px;border-radius:12px;background:var(--primary-soft);color:var(--primary);display:flex;align-items:center;justify-content:center;font-size:1.15rem}.help-icon i,.history-icon i{line-height:1}.help-points{display:grid;gap:9px;margin-top:10px}.help-points span{display:flex;gap:9px;align-items:center;font-weight:700;font-size:.88rem}.help-points i{width:18px;color:var(--primary)}.history-tabs{display:flex;gap:6px;border-bottom:1px solid var(--border);margin-bottom:16px;overflow-x:auto}.history-tab{border:0;background:transparent;padding:10px 13px;font-weight:800;color:var(--muted);border-bottom:3px solid transparent;cursor:pointer;white-space:nowrap}.history-tab:hover,.history-tab.active{color:var(--primary);background:var(--primary-soft)}.history-tab.active{border-color:var(--primary)}.history-panel{display:none}.history-panel.active{display:block}.history-card{padding:18px}.history-list{display:grid;gap:9px}.history-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:11px;border:1px solid var(--border);border-radius:10px;background:#fff}.history-icon{width:40px;height:40px;border-radius:10px;background:var(--primary-soft);color:var(--primary);display:flex;align-items:center;justify-content:center}.history-row strong,.history-row small{display:block}.history-row small{font-size:.75rem;color:var(--muted);margin-top:2px}.history-value{text-align:right}.status{display:inline-flex;margin-top:4px;padding:3px 7px;border-radius:999px;background:#f2f4f7;color:#475467;font-size:.68rem;font-weight:800}.status-paid,.status-completed,.status-successful,.status-success{background:#ecfdf3;color:#067647}.status-pending{background:#fffaeb;color:#b54708}.status-failed,.status-cancelled{background:#fff1f3;color:#c01048}.empty-state{text-align:center;padding:28px}.empty-state>i{font-size:1.8rem;color:var(--primary);margin-bottom:8px}@media(max-width:980px){.giving-overview{grid-template-columns:1fr 1fr}.giving-help{grid-column:1/-1}}@media(max-width:560px){.giving-overview{grid-template-columns:1fr}}@media(max-width:620px){.form-grid{grid-template-columns:1fr}.history-row{grid-template-columns:auto 1fr}.history-value{grid-column:2;text-align:left}}
+.form-errors{padding:13px 15px;border-radius:10px;background:#fff1f0;border:1px solid #f5b7b1;color:#8a1c16;margin-bottom:18px}.hero-give{margin-top:14px}.giving-overview{display:grid;grid-template-columns:1fr 1fr minmax(260px,1.1fr);gap:16px;margin-bottom:28px;align-items:stretch}.giving-stat{display:flex;gap:14px;align-items:flex-start}.giving-stat small{display:block;color:var(--muted);font-weight:700;font-size:.8rem;text-transform:uppercase;letter-spacing:.04em}.giving-stat strong{display:block;font-family:var(--font-display);font-size:1.5rem;margin:2px 0}.giving-stat .muted{font-size:.85rem}.giving-help h2{display:flex;gap:8px;align-items:center;font-size:1rem;margin:0 0 4px}.giving-help h2 i{color:var(--primary)}.amount-presets{display:flex;gap:8px;flex-wrap:wrap;margin-top:-4px}.amount-presets .chip{cursor:pointer;border:1.5px solid var(--line);background:#fff}.amount-presets .chip:hover{border-color:var(--primary);color:var(--primary)}.section-head{display:flex;gap:14px;align-items:flex-start}.section-head h2{margin:3px 0 5px}.section-head p{margin:0}.giving-form{display:grid;gap:14px}.giving-form label{font-size:.84rem;font-weight:800;color:#344054}.giving-form select,.giving-form input{width:100%;margin-top:6px;border:1px solid #d0d5dd;border-radius:10px;padding:11px 12px;background:#fff}.giving-form label>small{display:block;margin-top:5px;color:var(--muted);font-weight:500}.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.anonymous-option{display:flex;gap:10px;align-items:flex-start;padding:12px;border:1px solid var(--border);border-radius:10px;background:var(--surface-soft)}.anonymous-option input{width:auto;margin:4px 0 0}.anonymous-option strong,.anonymous-option small{display:block}.anonymous-option small{margin-top:3px;color:var(--muted);font-weight:500}.empty-note{display:flex;gap:10px;padding:14px;border-radius:10px;background:#fffaeb;color:#92400e}.help-icon{width:48px;height:48px;border-radius:12px;background:var(--primary-soft);color:var(--primary);display:flex;align-items:center;justify-content:center;font-size:1.15rem}.help-icon i,.history-icon i{line-height:1}.help-points{display:grid;gap:9px;margin-top:10px}.help-points span{display:flex;gap:9px;align-items:center;font-weight:700;font-size:.88rem}.help-points i{width:18px;color:var(--primary)}.history-tabs{display:flex;gap:6px;border-bottom:1px solid var(--border);margin-bottom:16px;overflow-x:auto}.history-tab{border:0;background:transparent;padding:10px 13px;font-weight:800;color:var(--muted);border-bottom:3px solid transparent;cursor:pointer;white-space:nowrap}.history-tab:hover,.history-tab.active{color:var(--primary);background:var(--primary-soft)}.history-tab.active{border-color:var(--primary)}.history-panel{display:none}.history-panel.active{display:block}.history-card{padding:18px}.history-list{display:grid;gap:9px}.history-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:11px;border:1px solid var(--border);border-radius:10px;background:#fff}.history-icon{width:40px;height:40px;border-radius:10px;background:var(--primary-soft);color:var(--primary);display:flex;align-items:center;justify-content:center}.history-row strong,.history-row small{display:block}.history-row small{font-size:.75rem;color:var(--muted);margin-top:2px}.history-value{text-align:right}.status{display:inline-flex;margin-top:4px;padding:3px 7px;border-radius:999px;background:#f2f4f7;color:#475467;font-size:.68rem;font-weight:800}.status-paid,.status-completed,.status-successful,.status-success{background:#ecfdf3;color:#067647}.status-pending{background:#fffaeb;color:#b54708}.status-failed,.status-cancelled{background:#fff1f3;color:#c01048}.empty-state{text-align:center;padding:28px}.fees-card{padding:18px;margin-bottom:24px}.fee-list{display:grid;gap:9px;margin-top:14px}.fee-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:center;padding:13px 14px;border:1px solid var(--border);border-radius:12px;background:#fff}.fee-row.is-paid{background:var(--surface-soft)}.fee-main strong,.fee-main small{display:block}.fee-main small{font-size:.78rem;color:var(--muted);margin-top:2px}.fee-progress{height:6px;border-radius:99px;background:#eef0f3;margin:8px 0 2px;max-width:320px;overflow:hidden}.fee-progress span{display:block;height:100%;border-radius:99px;background:var(--primary)}.fee-side{display:flex;flex-direction:column;align-items:flex-end;gap:6px;text-align:right}.fee-side .status{margin-top:0}.btn-sm{padding:7px 12px;font-size:.82rem}@media(max-width:620px){.fee-row{grid-template-columns:1fr}.fee-side{align-items:flex-start;text-align:left}}.empty-state>i{font-size:1.8rem;color:var(--primary);margin-bottom:8px}@media(max-width:980px){.giving-overview{grid-template-columns:1fr 1fr}.giving-help{grid-column:1/-1}}@media(max-width:560px){.giving-overview{grid-template-columns:1fr}}@media(max-width:620px){.form-grid{grid-template-columns:1fr}.history-row{grid-template-columns:auto 1fr}.history-value{grid-column:2;text-align:left}}
 </style>
 <script>
 document.querySelectorAll('[data-amount]').forEach(b=>b.addEventListener('click',()=>{const i=document.querySelector('#giveDialog [name=amount]');if(i){i.value=b.dataset.amount;i.focus()}}));
 document.addEventListener('DOMContentLoaded',()=>{const requested=new URL(window.location.href).searchParams.get('history');if(requested==='contributions'){document.querySelectorAll('.history-tab').forEach(b=>b.classList.toggle('active',b.dataset.history==='contributions'));document.querySelectorAll('.history-panel').forEach(p=>p.classList.toggle('active',p.id==='history-contributions'));}document.querySelectorAll('.history-tab').forEach(btn=>btn.addEventListener('click',()=>{document.querySelectorAll('.history-tab').forEach(b=>b.classList.remove('active'));document.querySelectorAll('.history-panel').forEach(p=>p.classList.remove('active'));btn.classList.add('active');document.getElementById('history-'+btn.dataset.history)?.classList.add('active')}));});
+(function () {
+    var dialog = document.getElementById('feeDialog');
+    if (!dialog) return;
+    var field = function (name) { return dialog.querySelector('[data-fee-field="' + name + '"]'); };
+    var select = dialog.querySelector('[data-fee-gateways]');
+    function openFee(button, keepAmount) {
+        var currency = button.dataset.feeCurrency;
+        var remaining = Number(button.dataset.feeRemaining);
+        var minimum = Number(button.dataset.feeMinimum);
+        field('id').value = button.dataset.feeId;
+        field('currency').value = currency;
+        var amount = field('amount');
+        amount.min = minimum; amount.max = remaining;
+        if (!keepAmount || !amount.value) amount.value = remaining;
+        dialog.querySelector('[data-fee-label]').textContent = button.dataset.feeName;
+        dialog.querySelector('[data-fee-currency-label]').textContent = currency;
+        dialog.querySelector('[data-fee-hint]').textContent = 'You can pay all ' + currency + ' ' + remaining.toLocaleString() + ' now, or part of it (at least ' + minimum.toLocaleString() + ').';
+        var usable = 0;
+        Array.prototype.forEach.call(select.options, function (option) {
+            if (!option.value) return;
+            var ok = option.dataset.currency === currency;
+            option.hidden = !ok; option.disabled = !ok;
+            if (ok) usable++;
+            if (!ok && option.selected) select.value = '';
+        });
+        dialog.querySelector('[data-fee-no-gateway]').hidden = usable !== 0;
+        if (typeof dialog.showModal === 'function' && !dialog.open) dialog.showModal();
+    }
+    document.querySelectorAll('[data-pay-fee]').forEach(function (button) {
+        button.addEventListener('click', function () { openFee(button, false); });
+    });
+    var onLoad = document.querySelector('[data-pay-fee][data-pay-on-load]');
+    if (onLoad) openFee(onLoad, true);
+})();
 </script>
 @endsection

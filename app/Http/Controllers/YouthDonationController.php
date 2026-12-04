@@ -7,6 +7,7 @@ namespace App\Http\Controllers;
 use App\Models\Donation;
 use App\Models\DonationCampaign;
 use App\Models\PaymentGateway;
+use App\Services\Finance\MembershipContributions;
 use App\Services\Payments\PaymentGatewayManager;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -20,9 +21,10 @@ use Throwable;
 
 final class YouthDonationController extends Controller
 {
-    public function index(Request $request): View
+    public function index(Request $request, MembershipContributions $contributions): View
     {
         $user = $request->user();
+        $fees = $contributions->feesFor($user);
         $campaigns = Schema::hasTable('donation_campaigns')
             ? DonationCampaign::query()
                 ->whereIn('status', ['published', 'active', 'open'])
@@ -40,6 +42,7 @@ final class YouthDonationController extends Controller
 
         $donations = Schema::hasTable('donations')
             ? Donation::query()
+                ->gifts()
                 ->with(['campaign:id,title', 'gateway:id,name,provider,currency'])
                 ->where('user_id', $user->id)
                 ->latest()
@@ -59,6 +62,7 @@ final class YouthDonationController extends Controller
 
         $successful = Schema::hasTable('donations')
             ? Donation::query()
+                ->gifts()
                 ->where('user_id', $user->id)
                 ->whereIn('status', ['successful', 'paid', 'completed'])
                 ->get(['amount', 'currency'])
@@ -73,9 +77,11 @@ final class YouthDonationController extends Controller
             'gateways' => $gateways,
             'donations' => $donations,
             'membershipPayments' => $membershipPayments,
+            'fees' => $fees,
+            'selectedFee' => $request->integer('fee') ?: null,
             'selectedCampaign' => $request->integer('campaign') ?: null,
             'stats' => [
-                'donation_count' => Schema::hasTable('donations') ? Donation::where('user_id', $user->id)->count() : 0,
+                'donation_count' => Schema::hasTable('donations') ? Donation::query()->gifts()->where('user_id', $user->id)->count() : 0,
                 'successful_ugx' => (float) $successful->where('currency', 'UGX')->sum(fn ($item) => (float) $item->amount),
                 'pending' => $pendingCount,
                 'other_contributions' => $membershipPayments?->total() ?? 0,
@@ -83,10 +89,11 @@ final class YouthDonationController extends Controller
         ]);
     }
 
-    public function store(Request $request, PaymentGatewayManager $payments): RedirectResponse
+    public function store(Request $request, PaymentGatewayManager $payments, MembershipContributions $contributions): RedirectResponse
     {
         $validated = $request->validate([
             'campaign_id' => ['nullable', 'integer', 'exists:donation_campaigns,id'],
+            'membership_fee_id' => ['nullable', 'integer'],
             'payment_gateway_id' => ['required', 'integer', 'exists:payment_gateways,id'],
             'amount' => ['required', 'numeric', 'min:100'],
             'currency' => ['required', 'string', 'size:3'],
@@ -111,6 +118,14 @@ final class YouthDonationController extends Controller
             throw ValidationException::withMessages([
                 'currency' => sprintf('The selected payment method accepts %s payments.', strtoupper((string) $gateway->currency)),
             ]);
+        }
+
+        $fee = null;
+        if (! empty($validated['membership_fee_id'])) {
+            // A contribution, not a gift: no campaign, and the member is named.
+            $fee = $contributions->checkPayment($request->user(), (int) $validated['membership_fee_id'], (float) $validated['amount'], $validated['currency']);
+            $validated['campaign_id'] = null;
+            $validated['is_anonymous'] = false;
         }
 
         if (! empty($validated['campaign_id'])) {
@@ -150,6 +165,7 @@ final class YouthDonationController extends Controller
         $donation = Donation::create([
             'reference' => (string) Str::uuid(),
             'campaign_id' => $validated['campaign_id'] ?? null,
+            'membership_fee_id' => $fee?->id,
             'user_id' => $user->id,
             'payment_gateway_id' => $gateway->id,
             'diocese_id' => $user->youthProfile?->diocese_id,
@@ -178,8 +194,8 @@ final class YouthDonationController extends Controller
             }
 
             return redirect()
-                ->route('youth.donations')
-                ->with('success', (string) ($payment['message'] ?? 'Donation payment started successfully.'));
+                ->route('youth.donations', $fee ? ['history' => 'contributions'] : [])
+                ->with('success', (string) ($payment['message'] ?? ($fee ? 'Contribution payment started successfully.' : 'Donation payment started successfully.')));
         } catch (Throwable $exception) {
             report($exception);
             // Keep the reason so admins can see it on the donation.

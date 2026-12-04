@@ -156,11 +156,70 @@ final class YouthEngagementController extends Controller
 
     public function certificates(Request $request): View
     {
+        $userId = $request->user()->id;
+
+        // Course, event and leadership certificates, newest first.
         $certificates = CourseCertificate::query()
-            ->with('course')
-            ->where('user_id', $request->user()->id)
+            ->with('course:id,title')
+            ->where('user_id', $userId)
             ->latest('issued_at')
-            ->paginate(12);
+            ->limit(200)
+            ->get()
+            ->map(fn (CourseCertificate $c) => (object) [
+                'kind' => 'course',
+                'label' => 'Certificate of completion',
+                'icon' => 'fa-book-bible',
+                'title' => $c->course?->title ?? 'Course certificate',
+                'number' => $c->certificate_number,
+                'date' => $c->issued_at ?? $c->created_at,
+                'view' => route('youth.certificates.course', $c),
+                'download' => route('youth.certificates.course', [$c, 'download' => 1]),
+                'link' => $c->course ? route('youth.courses.show', $c->course) : null,
+                'link_label' => 'Revisit the course',
+            ]);
+
+        if (\Illuminate\Support\Facades\Schema::hasTable('event_certificates')) {
+            $certificates = $certificates->concat(\App\Models\EventCertificate::query()
+                ->with('event:id,title')
+                ->where('user_id', $userId)
+                ->latest('issued_at')
+                ->limit(200)
+                ->get()
+                ->map(fn (\App\Models\EventCertificate $c) => (object) [
+                    'kind' => 'event',
+                    'label' => 'Certificate of attendance',
+                    'icon' => 'fa-calendar-check',
+                    'title' => $c->event?->title ?? 'Event certificate',
+                    'number' => $c->certificate_number,
+                    'date' => $c->issued_at,
+                    'view' => route('youth.certificates.event', $c),
+                    'download' => route('youth.certificates.event', [$c, 'download' => 1]),
+                    'link' => null,
+                    'link_label' => null,
+                ]));
+        }
+
+        $certificates = $certificates->concat(\App\Models\AcademyCertification::query()
+            ->with('track:id,title')
+            ->where('user_id', $userId)
+            ->where('status', 'certified')
+            ->whereNotNull('certificate_number')
+            ->latest('signed_off_at')
+            ->get()
+            ->map(fn (\App\Models\AcademyCertification $c) => (object) [
+                'kind' => 'leadership',
+                'label' => 'Leadership certificate',
+                'icon' => 'fa-graduation-cap',
+                'title' => $c->track?->title ?? 'Leadership track',
+                'number' => $c->certificate_number,
+                'date' => $c->signed_off_at ?? $c->updated_at,
+                'view' => route('youth.academy.certificate', $c),
+                'download' => route('youth.academy.certificate', [$c, 'download' => 1]),
+                'link' => null,
+                'link_label' => null,
+            ]))
+            ->sortByDesc(fn ($c) => $c->date?->getTimestamp() ?? 0)
+            ->values();
 
         return view('youth.certificates', compact('certificates'));
     }

@@ -4,6 +4,8 @@ declare(strict_types=1);
 
 namespace App\Models;
 
+use App\Services\Finance\MembershipContributions;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 
@@ -12,6 +14,7 @@ class Donation extends Model
     protected $fillable = [
         'reference',
         'campaign_id',
+        'membership_fee_id',
         'user_id',
         'payment_gateway_id',
         'diocese_id',
@@ -34,6 +37,34 @@ class Donation extends Model
         'gateway_response' => 'array',
         'paid_at' => 'datetime',
     ];
+
+    protected static function booted(): void
+    {
+        // A successful payment for a membership fee records the contribution,
+        // however the success arrived (callback, status check or reconcile).
+        static::saved(function (Donation $donation): void {
+            if ($donation->membership_fee_id && ($donation->wasRecentlyCreated || $donation->wasChanged('status'))) {
+                app(MembershipContributions::class)->recordFromDonation($donation);
+            }
+        });
+    }
+
+    /** Gifts only: leaves out online payments of membership contributions. */
+    public function scopeGifts(Builder $query): Builder
+    {
+        return $query->whereNull($query->qualifyColumn('membership_fee_id'));
+    }
+
+    /** Online payments of membership contributions only. */
+    public function scopeContributions(Builder $query): Builder
+    {
+        return $query->whereNotNull($query->qualifyColumn('membership_fee_id'));
+    }
+
+    public function isContribution(): bool
+    {
+        return $this->membership_fee_id !== null;
+    }
 
     public function campaign(): BelongsTo
     {

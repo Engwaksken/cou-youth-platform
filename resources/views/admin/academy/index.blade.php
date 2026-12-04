@@ -122,8 +122,45 @@
 .signoff-card{margin-bottom:12px}.signoff-card h3{margin:0 0 4px}.signoff-courses{list-style:none;padding:0;margin:12px 0;display:grid;gap:6px}.signoff-courses .ok{color:#15803d}.signoff-courses .no{color:#b91c1c}
 .review-form{display:flex;gap:8px;flex-wrap:wrap}.review-form input{flex:1;min-width:200px;border:1px solid #d0d5dd;border-radius:10px;padding:10px 11px}
 .inline-form{display:flex;gap:6px}.inline-form select{border:1px solid #d1d5db;border-radius:8px;padding:8px;background:#fff}
-.course-picker{max-height:340px;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));overflow:auto;border:1px solid #e5e7eb;border-radius:10px;padding:8px;display:grid;gap:4px}.course-picker label{display:flex;gap:8px;align-items:center;font-weight:500}
+.course-picker{border:1px solid #e5e7eb;border-radius:12px;background:#fff;overflow:hidden}
+.course-picker-bar{display:flex;gap:10px;align-items:center;padding:10px;border-bottom:1px solid #eef0f3;background:#f9fafb}
+.course-picker-bar input[type=search]{flex:1;min-width:0;border:1px solid #d0d5dd;border-radius:9px;padding:9px 11px;font:inherit;background:#fff}
+.course-picker-count{font-size:.8rem;font-weight:700;color:#475467;white-space:nowrap;padding:4px 10px;border-radius:99px;background:#eef2ff}
+.course-picker-list{max-height:360px;overflow:auto;display:flex;flex-direction:column}
+.course-picker .course-option{display:grid!important;grid-template-columns:20px minmax(0,1fr) auto;align-items:center;gap:12px;margin:0;padding:11px 14px;border-bottom:1px solid #f2f4f7;font-weight:500;cursor:pointer;transition:background .12s}
+.course-picker .course-option:last-of-type{border-bottom:0}
+.course-picker .course-option:hover{background:#f9fafb}
+.course-picker .course-option:has(input:checked){background:#f0f7ff}
+.course-picker .course-option input[type=checkbox]{width:18px;height:18px;margin:0;justify-self:center;accent-color:var(--primary,#2563eb);cursor:pointer}
+.course-option-text{display:flex;flex-direction:column;min-width:0;line-height:1.3}
+.course-option-text strong{font-weight:600;color:#101828;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.course-option-text small{color:#667085;font-size:.78rem}
+.course-picker .course-option .badge{font-size:.72rem}
+.course-picker-empty{display:block;padding:14px}
+.course-picker [hidden]{display:none!important}
 .safety-copy{font-size:.8rem;margin-top:12px}
 @media(max-width:900px){.academy-stats{grid-template-columns:repeat(2,1fr)}}
 </style>
+<script>
+document.querySelectorAll('[data-course-picker]').forEach(function (picker) {
+    var search = picker.querySelector('[data-course-search]');
+    var count = picker.querySelector('[data-course-count]');
+    var none = picker.querySelector('[data-course-none]');
+    var options = Array.prototype.slice.call(picker.querySelectorAll('.course-option'));
+    function updateCount() {
+        if (count) count.textContent = picker.querySelectorAll('input[name="course_ids[]"]:checked').length + ' selected';
+    }
+    picker.addEventListener('change', updateCount);
+    if (search) search.addEventListener('input', function () {
+        var term = search.value.trim().toLowerCase();
+        var shown = 0;
+        options.forEach(function (option) {
+            var match = !term || option.dataset.courseTitle.indexOf(term) !== -1;
+            option.hidden = !match;
+            if (match) shown++;
+        });
+        if (none) none.hidden = shown !== 0;
+    });
+});
+</script>
 @endsection

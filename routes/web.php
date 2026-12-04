@@ -196,6 +196,8 @@ Route::middleware(['auth', 'cms.access', 'two-factor'])->prefix('admin')->name('
     Route::resource('content', ContentController::class)->except(['show', 'create', 'edit']);
     Route::resource('events', EventController::class)->except(['show', 'create', 'edit']);
     Route::put('events/{event}/registrations/{registration}/attendance', [EventController::class, 'updateAttendance'])->name('events.attendance.update');
+    Route::post('events/{event}/certificates', [EventController::class, 'issueCertificates'])->middleware('throttle:20,1')->name('events.certificates.issue');
+    Route::get('events/{event}/certificates/{certificate}', [EventController::class, 'certificate'])->name('events.certificates.show');
     Route::get('surveys', [\App\Http\Controllers\Admin\SurveyController::class, 'index'])->name('surveys.index');
     Route::post('surveys', [\App\Http\Controllers\Admin\SurveyController::class, 'store'])->name('surveys.store');
     Route::put('surveys/{survey}', [\App\Http\Controllers\Admin\SurveyController::class, 'update'])->name('surveys.update');
@@ -228,6 +230,9 @@ Route::middleware(['auth', 'cms.access', 'two-factor'])->prefix('admin')->name('
     Route::delete('annual-themes/{id}', [PlanningFinanceController::class, 'destroyTheme'])->name('annual-themes.destroy');
     Route::get('calendar', [PlanningFinanceController::class, 'calendar'])->name('calendar.index');
 
+    Route::get('certificate-templates', [\App\Http\Controllers\Admin\CertificateTemplateController::class, 'index'])->name('certificate-templates.index');
+    Route::put('certificate-templates/{type}', [\App\Http\Controllers\Admin\CertificateTemplateController::class, 'update'])->name('certificate-templates.update');
+    Route::match(['get', 'post'], 'certificate-templates/{type}/preview', [\App\Http\Controllers\Admin\CertificateTemplateController::class, 'preview'])->middleware('throttle:60,1')->name('certificate-templates.preview');
     Route::get('daily-verse', [\App\Http\Controllers\Admin\DailyVerseController::class, 'index'])->name('daily-verse.index');
     Route::put('daily-verse/settings', [\App\Http\Controllers\Admin\DailyVerseController::class, 'updateSettings'])->name('daily-verse.settings');
     Route::post('daily-verse', [\App\Http\Controllers\Admin\DailyVerseController::class, 'store'])->middleware('throttle:20,1')->name('daily-verse.store');

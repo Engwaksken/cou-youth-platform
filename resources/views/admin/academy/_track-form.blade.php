@@ -12,12 +12,31 @@
     </x-admin.form-tab>
     <x-admin.form-tab name="courses">
         <p class="muted" style="margin:0 0 10px">To earn the certificate, members must finish each course, pass its published quizzes, and get a leader's sign-off.</p>
-        <div class="course-picker">
-            @forelse($courses as $course)
-                <label><input type="checkbox" name="course_ids[]" value="{{ $course->id }}" @checked(in_array((int) $course->id, array_map('intval', $selected), true))> {{ $course->title }}@unless($course->is_published) <small>(draft)</small>@endunless</label>
-            @empty
-                <span class="muted">Create courses first under Courses.</span>
-            @endforelse
+        @php($selectedIds = array_map('intval', $selected))
+        <div class="course-picker" data-course-picker>
+            @if($courses->isNotEmpty())
+                <div class="course-picker-bar">
+                    <input type="search" placeholder="Search courses" aria-label="Search courses" data-course-search>
+                    <span class="course-picker-count" data-course-count aria-live="polite">{{ count($selectedIds) }} selected</span>
+                </div>
+            @endif
+            <div class="course-picker-list" role="group" aria-label="Courses in this track">
+                @forelse($courses as $course)
+                    <label class="course-option" data-course-title="{{ \Illuminate\Support\Str::lower($course->title) }}">
+                        <input type="checkbox" name="course_ids[]" value="{{ $course->id }}" @checked(in_array((int) $course->id, $selectedIds, true))>
+                        <span class="course-option-text">
+                            <strong>{{ $course->title }}</strong>
+                            <small>{{ $course->lessons_count ?? 0 }} {{ \Illuminate\Support\Str::plural('lesson', $course->lessons_count ?? 0) }}</small>
+                        </span>
+                        <span class="badge {{ $course->is_published ? 'badge-success' : 'badge-warning' }}">{{ $course->is_published ? 'Published' : 'Draft' }}</span>
+                    </label>
+                @empty
+                    <span class="muted course-picker-empty">Create courses first under Courses.</span>
+                @endforelse
+                @if($courses->isNotEmpty())
+                    <span class="muted course-picker-empty" data-course-none hidden>No courses match your search.</span>
+                @endif
+            </div>
         </div>
     </x-admin.form-tab>
 </x-admin.form-tabs>

@@ -22,6 +22,7 @@
             ['Leadership Academy', 'admin.academy.index', 'fa-graduation-cap', 'admin.academy.*'],
             ['Missions', 'admin.missions.index', 'fa-hands-praying', 'admin.missions.*'],
             ['Daily Bible Verse', 'admin.daily-verse.index', 'fa-bible', 'admin.daily-verse.*'],
+            ['Certificate Templates', 'admin.certificate-templates.index', 'fa-award', 'admin.certificate-templates.*'],
         ]],
         'events' => ['Events & Planning', 'fa-calendar-check', [
             ['Events', 'admin.events.index', 'fa-calendar-check', 'admin.events.*'],

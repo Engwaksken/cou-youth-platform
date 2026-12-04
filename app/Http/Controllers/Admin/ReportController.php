@@ -63,7 +63,7 @@ final class ReportController extends Controller
         $eventIds = (clone $events)->select('id');
         $youthUserIds = (clone $youth)->select('user_id');
 
-        $donations = Donation::query();
+        $donations = Donation::query()->gifts();
         if ($dioceseId !== null) {
             $donations->where('diocese_id', $dioceseId);
         }

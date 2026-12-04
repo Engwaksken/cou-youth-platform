@@ -127,6 +127,7 @@ Route::prefix('v1')->group(function (): void {
         Route::post('/events/{event}/register', [EventController::class, 'register'])->middleware(['phone.verified', 'guardian.consent'])->name('api.v1.events.register');
         Route::post('/life-groups/{lifeGroup}/join', [LifeGroupController::class, 'join'])->middleware(['phone.verified', 'guardian.consent']);
 
+        Route::get('/membership-contributions', [DonationController::class, 'contributions']);
         Route::post('/donations', [DonationController::class, 'store'])->middleware(['phone.verified', 'guardian.consent']);
         Route::get('/donations/{donation}', [DonationController::class, 'show']);
         Route::post('/donations/{donation}/verify', [DonationController::class, 'verify'])

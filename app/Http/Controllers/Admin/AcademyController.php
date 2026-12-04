@@ -60,7 +60,7 @@ final class AcademyController extends Controller
             ->paginate(20)
             ->withQueryString();
 
-        $courses = Course::query()->orderBy('title')->limit(300)->get(['id', 'title', 'is_published']);
+        $courses = Course::query()->withCount('lessons')->orderBy('title')->limit(300)->get(['id', 'title', 'is_published']);
 
         return view('admin.academy.index', [
             'tracks' => $tracks,

@@ -13,6 +13,7 @@ use Illuminate\Database\Eloquent\Builder;
 use App\Services\Notifications\PlatformUpdateNotificationService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Str;
 use Illuminate\Validation\Rule;
 use Illuminate\View\View;
@@ -27,6 +28,9 @@ class DonationController extends Controller
         $status = trim((string) $request->string('status'));
         $campaignId = $request->integer('campaign_id');
         $dioceseId = $request->integer('diocese_id');
+        $purpose = in_array($request->string('purpose')->toString(), ['gifts', 'contributions'], true)
+            ? $request->string('purpose')->toString()
+            : '';
         $successful = ['successful', 'completed', 'paid'];
 
         // Every total on the page honours the diocese filter.
@@ -47,6 +51,8 @@ class DonationController extends Controller
             })
             ->when($status !== '', fn ($query) => $query->where('status', $status))
             ->when($campaignId > 0, fn ($query) => $query->where('campaign_id', $campaignId))
+            ->when($purpose === 'gifts', fn ($query) => $query->gifts())
+            ->when($purpose === 'contributions', fn ($query) => $query->contributions())
             ->latest()
             ->paginate(25)
             ->withQueryString();
@@ -60,17 +66,26 @@ class DonationController extends Controller
             ->latest()
             ->get();
 
+        // Totals count gifts; membership contributions paid online are on the
+        // Membership Fees page, so they are not counted twice.
         $summary = [
-            'total' => $base()->count(),
-            'successful' => $base()->whereIn('status', $successful)->count(),
-            'pending' => $base()->where('status', 'pending')->count(),
-            'failed' => $base()->where('status', 'failed')->count(),
-            'amount_raised' => (float) $base()->whereIn('status', $successful)->sum('amount'),
+            'total' => $base()->gifts()->count(),
+            'successful' => $base()->gifts()->whereIn('status', $successful)->count(),
+            'pending' => $base()->gifts()->where('status', 'pending')->count(),
+            'failed' => $base()->gifts()->where('status', 'failed')->count(),
+            'amount_raised' => (float) $base()->gifts()->whereIn('status', $successful)->sum('amount'),
+            'contributions' => (float) $base()->contributions()->whereIn('status', $successful)->sum('amount'),
         ];
+
+        $feeNames = DB::table('membership_fees')
+            ->whereIn('id', collect($donations->items())->pluck('membership_fee_id')->filter()->unique())
+            ->get(['id', 'name', 'year'])
+            ->mapWithKeys(fn ($fee) => [$fee->id => $fee->name.', '.$fee->year]);
 
         $dioceses = ChurchOfUgandaDioceses::options();
         $dioceseNames = OrganisationUnit::query()->where('type', 'diocese')->pluck('name', 'id');
         $byDiocese = Donation::query()
+            ->gifts()
             ->whereIn('status', $successful)
             ->selectRaw('diocese_id, COUNT(*) as donation_count, SUM(amount) as amount_raised')
             ->groupBy('diocese_id')
@@ -93,6 +108,8 @@ class DonationController extends Controller
             'dioceseId',
             'dioceses',
             'byDiocese',
+            'purpose',
+            'feeNames',
         ));
     }
 

@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Donation;
 use App\Models\DonationCampaign;
 use App\Models\PaymentGateway;
+use App\Services\Finance\MembershipContributions;
 use App\Services\Payments\DonationStatusUpdater;
 use App\Services\Payments\PaymentGatewayManager;
 use Illuminate\Http\JsonResponse;
@@ -41,6 +42,17 @@ class DonationController extends Controller
             ->get(['id', 'name', 'slug', 'provider', 'currency', 'is_test_mode']);
 
         return response()->json(['success' => true, 'data' => $gateways]);
+    }
+
+    /** Membership contributions the signed-in member can pay online. */
+    public function contributions(Request $request, MembershipContributions $contributions): JsonResponse
+    {
+        $fees = $contributions->feesFor($request->user());
+
+        return response()->json([
+            'success' => true,
+            'data' => $fees->map(fn (object $fee) => $contributions->toApi($fee))->values(),
+        ]);
     }
 
     public function show(Request $request, Donation $donation): JsonResponse
@@ -112,10 +124,11 @@ class DonationController extends Controller
         }
     }
 
-    public function store(Request $request, PaymentGatewayManager $payments): JsonResponse
+    public function store(Request $request, PaymentGatewayManager $payments, MembershipContributions $contributions): JsonResponse
     {
         $validated = $request->validate([
             'campaign_id' => ['nullable', 'integer', 'exists:donation_campaigns,id'],
+            'membership_fee_id' => ['nullable', 'integer'],
             'payment_gateway_id' => ['required', 'integer', 'exists:payment_gateways,id'],
             'amount' => ['required', 'numeric', 'min:100'],
             'currency' => ['required', 'string', 'size:3'],
@@ -142,6 +155,17 @@ class DonationController extends Controller
             throw ValidationException::withMessages([
                 'currency' => sprintf('The selected payment method accepts %s payments.', strtoupper((string) $gateway->currency)),
             ]);
+        }
+
+        $fee = null;
+        if (! empty($validated['membership_fee_id'])) {
+            // A contribution, not a gift: no campaign, and the member is named.
+            $fee = $contributions->checkPayment($request->user(), (int) $validated['membership_fee_id'], (float) $validated['amount'], $validated['currency']);
+            $validated['campaign_id'] = null;
+            $validated['is_anonymous'] = false;
+            $validated['membership_fee_id'] = $fee->id;
+        } else {
+            unset($validated['membership_fee_id']);
         }
 
         if (! empty($validated['campaign_id'])) {
@@ -198,7 +222,7 @@ class DonationController extends Controller
 
             return response()->json([
                 'success' => true,
-                'message' => 'Donation payment started successfully.',
+                'message' => $fee ? 'Contribution payment started successfully.' : 'Donation payment started successfully.',
                 'data' => [
                     'donation' => $donation->fresh(),
                     'payment' => $payment,
@@ -236,6 +260,7 @@ class DonationController extends Controller
             'receipt_number' => $donation->receipt_number,
             'paid_at' => $donation->paid_at,
             'campaign' => $donation->campaign,
+            'membership_fee_id' => $donation->membership_fee_id,
             'gateway' => $donation->gateway,
         ];
     }

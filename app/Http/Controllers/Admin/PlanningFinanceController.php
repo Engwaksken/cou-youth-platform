@@ -277,6 +277,8 @@ class PlanningFinanceController extends Controller
             if ($dateColumn) {
                 $dq = $byDioceseFilter(DB::table('donations'))->whereBetween($dateColumn,[$from->startOfDay(),$to->endOfDay()]);
                 if (Schema::hasColumn('donations','status')) $dq->whereIn('status',['paid','completed','successful','success']);
+                // Contributions paid online already count under membership fees.
+                if (Schema::hasColumn('donations','membership_fee_id')) $dq->whereNull('membership_fee_id');
                 $donations = (float)(clone $dq)->sum('amount'); $donationCount=(clone $dq)->count();
             }
         }
@@ -288,6 +290,7 @@ class PlanningFinanceController extends Controller
         $membershipByDiocese = $byDioceseFilter(DB::table('membership_fee_payments'))->where('status','paid')->whereBetween('paid_at',$range)
             ->selectRaw('diocese_id, SUM(amount) total, COUNT(*) count')->groupBy('diocese_id')->get()->keyBy('diocese_id');
         $donationsByDiocese = $byDioceseFilter(DB::table('donations'))->whereIn('status',['paid','completed','successful','success'])
+            ->when(Schema::hasColumn('donations','membership_fee_id'), fn ($q) => $q->whereNull('membership_fee_id'))
             ->whereBetween('paid_at',$range)
             ->selectRaw('diocese_id, SUM(amount) total, COUNT(*) count')->groupBy('diocese_id')->get()->keyBy('diocese_id');
         $dioceseNames = DB::table('organisation_units')->where('type','diocese')->pluck('name','id');

@@ -105,18 +105,29 @@
             </div>
         @endif
 
-        <h3 class="attendance-title"><i class="fas fa-clipboard-check"></i> Attendance</h3>
-        <div class="table-wrap attendance-table"><table><thead><tr><th>Participant</th><th>Contact</th><th>Registration</th><th>Attendance</th><th>Update</th></tr></thead><tbody>
+        @php($certified = $event->registrations->filter(fn ($r) => $r->certificate)->count())
+        <div class="attendance-head">
+            <h3 class="attendance-title"><i class="fas fa-clipboard-check"></i> Attendance</h3>
+            @if((int) $event->attended_count > 0)
+            <form method="post" action="{{ route('admin.events.certificates.issue', $event) }}" class="certificate-issue">
+                @csrf
+                <span class="muted">{{ $certified }} of {{ (int) $event->attended_count }} attendees have a certificate</span>
+                <button class="btn btn-primary" @disabled($certified >= (int) $event->attended_count)><i class="fas fa-award"></i> Issue certificates</button>
+            </form>
+            @endif
+        </div>
+        <div class="table-wrap attendance-table"><table><thead><tr><th>Participant</th><th>Contact</th><th>Registration</th><th>Attendance</th><th>Certificate</th><th>Update</th></tr></thead><tbody>
             @forelse($event->registrations as $registration)
                 <tr>
                     <td><strong>{{ $registration->name ?: $registration->user?->name ?: 'Youth member' }}</strong></td>
                     <td>{{ $registration->phone ?: $registration->email ?: '—' }}</td>
                     <td>{{ ucfirst($registration->status ?: 'registered') }}</td>
                     <td><span class="badge {{ $registration->attendance_status==='attended'?'badge-success':($registration->attendance_status==='absent'?'badge-danger':'badge-warning') }}">{{ ucfirst($registration->attendance_status ?: 'registered') }}</span>@if($registration->attended_at)<small>{{ $registration->attended_at->format('d M Y H:i') }}</small>@endif</td>
+                    <td>@if($registration->certificate)<a class="btn btn-light btn-sm" href="{{ route('admin.events.certificates.show', [$event, $registration->certificate]) }}" target="_blank" rel="noopener"><i class="fas fa-award"></i> View</a>@else<span class="muted">—</span>@endif</td>
                     <td><form method="post" action="{{ route('admin.events.attendance.update',[$event,$registration]) }}" class="attendance-form">@csrf @method('PUT')<select name="attendance_status"><option value="registered" @selected(($registration->attendance_status?:'registered')==='registered')>Unmarked</option><option value="attended" @selected($registration->attendance_status==='attended')>Attended</option><option value="absent" @selected($registration->attendance_status==='absent')>Absent</option></select><button class="btn btn-primary" title="Save attendance"><i class="fas fa-check"></i></button></form></td>
                 </tr>
             @empty
-                <tr><td colspan="5" class="empty">No registrations yet.</td></tr>
+                <tr><td colspan="6" class="empty">No registrations yet.</td></tr>
             @endforelse
         </tbody></table></div>
 
@@ -131,5 +142,6 @@
 
 <style>
 .event-stats{grid-template-columns:repeat(4,minmax(0,1fr))}.event-stat{border-left:5px solid var(--tone)}.event-stat .stat-icon{color:var(--tone);background:#f6f4fb}.event-bars{display:grid;gap:12px}.event-bar-row{display:grid;grid-template-columns:90px 1fr 40px;gap:10px;align-items:center}.event-bar-row>span{font-size:0.8125rem;font-weight:700}.event-bar-track{height:12px;background:#f3f4f6;border-radius:99px;overflow:hidden}.event-bar-track span{display:block;height:100%;background:var(--primary);border-radius:99px}.attendance-summary{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:18px}.attendance-summary>div{display:grid;grid-template-columns:36px 1fr;grid-template-rows:auto auto;gap:0 10px;align-items:center;padding:12px;border:1px solid #e5e7eb;border-radius:10px}.attendance-summary i{grid-row:1/3;width:36px;height:36px;display:grid;place-items:center;border-radius:10px;background:#f2edfa;color:var(--primary)}.attendance-summary strong{font-size:1.25rem;line-height:1}.attendance-summary span{font-size:0.75rem;color:var(--muted)}.event-qr-card{display:flex;justify-content:space-between;align-items:center;gap:18px;margin:18px 0;padding:16px;border:1px solid #e5e7eb;border-radius:10px;background:#faf9fc}.event-qr-card>div{display:grid;gap:8px}.event-qr-card span{font-size:0.75rem;color:var(--muted);font-weight:700}.event-qr-card img{border-radius:10px}.attendance-title{margin:22px 0 10px}.form-section{margin:8px 0 -4px;font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;color:var(--primary)}.field-hint{display:block;font-weight:500;color:var(--muted);margin-top:4px}.poster-current{display:flex;gap:14px;align-items:center;flex-wrap:wrap}.poster-current img{width:160px;height:90px;object-fit:cover;border-radius:8px;border:1px solid #e5e7eb}.event-view-poster{width:100%;max-height:260px;object-fit:cover;border-radius:10px;margin-bottom:14px}.attendance-form{display:flex;gap:7px;align-items:center}.attendance-form select{min-width:110px;border:1px solid #d1d5db;border-radius:8px;padding:8px;background:#fff}.attendance-form .btn{min-height:38px;padding:8px 10px}.attendance-table small{display:block;color:var(--muted);margin-top:3px}@media(max-width:900px){.event-stats,.attendance-summary{grid-template-columns:repeat(2,1fr)}}@media(max-width:600px){.event-stats,.attendance-summary{grid-template-columns:1fr}.event-qr-card{flex-direction:column;align-items:flex-start}.attendance-form{min-width:180px}}
+.attendance-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.certificate-issue{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.certificate-issue .muted{font-size:.85rem}
 </style>
 @endsection

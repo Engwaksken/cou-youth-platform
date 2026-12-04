@@ -31,4 +31,9 @@ class EventRegistration extends Model
     {
         return $this->belongsTo(User::class);
     }
+
+    public function certificate()
+    {
+        return $this->hasOne(EventCertificate::class);
+    }
 }

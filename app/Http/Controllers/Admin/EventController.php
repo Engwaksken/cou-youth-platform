@@ -6,7 +6,10 @@ namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
 use App\Models\Event;
+use App\Models\EventCertificate;
 use App\Models\EventRegistration;
+use App\Services\Certificates\CertificateRenderer;
+use App\Services\Certificates\EventCertificateService;
 use App\Services\Access\HierarchyScopeService;
 use App\Services\Notifications\PlatformUpdateNotificationService;
 use Illuminate\Http\RedirectResponse;
@@ -29,7 +32,7 @@ final class EventController extends Controller
         $this->scope->scopeQuery($base, $request->user());
 
         $query = (clone $base)
-            ->with(['organisationUnit', 'registrations' => fn ($q) => $q->latest()])
+            ->with(['organisationUnit', 'registrations' => fn ($q) => $q->with(['user:id,name', 'certificate:id,event_registration_id,certificate_number'])->latest()])
             ->withCount([
                 'registrations',
                 'registrations as attended_count' => fn ($q) => $q->where('attendance_status', 'attended'),
@@ -166,6 +169,36 @@ final class EventController extends Controller
         ]);
 
         return back()->with('success', 'Attendance updated successfully.');
+    }
+
+    /** Certificates of attendance for everyone marked as attended who has none yet. */
+    public function issueCertificates(Request $request, Event $event, EventCertificateService $certificates): RedirectResponse
+    {
+        $this->authoriseUnit($request, $event->organisation_unit_id);
+
+        $issued = $certificates->issueForEvent($event, $request->user());
+
+        return back()->with(
+            'success',
+            $issued > 0
+                ? sprintf('%d %s issued. Members with an account see %s under My Certificates.', $issued, Str::plural('certificate', $issued), $issued === 1 ? 'it' : 'them')
+                : 'Everyone marked as attended already has a certificate. Mark attendance first to issue more.'
+        );
+    }
+
+    /** Print or download one attendee's certificate (e.g. for guests without an account). */
+    public function certificate(Request $request, Event $event, EventCertificate $certificate, CertificateRenderer $renderer): \Symfony\Component\HttpFoundation\Response
+    {
+        abort_unless((int) $certificate->event_id === (int) $event->id, 404);
+        $this->authoriseUnit($request, $event->organisation_unit_id);
+
+        $data = $renderer->event($certificate);
+        $data['actions'] = [
+            ['label' => 'Download PDF', 'url' => route('admin.events.certificates.show', [$event, $certificate, 'download' => 1])],
+            ['label' => 'Back to events', 'url' => route('admin.events.index'), 'secondary' => true],
+        ];
+
+        return $renderer->respond($data, $request->boolean('download'), $certificate->certificate_number);
     }
 
     public function destroy(Request $request, Event $event): RedirectResponse

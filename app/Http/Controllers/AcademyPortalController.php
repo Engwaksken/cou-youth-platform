@@ -68,13 +68,14 @@ final class AcademyPortalController extends Controller
         abort_unless($certification->user_id === $request->user()->id && $certification->status === 'certified', 404);
         $certification->load(['user', 'signer', 'track.courses']);
 
-        if ($request->boolean('download')) {
-            $pdf = \Barryvdh\DomPDF\Facade\Pdf::loadView('certificates.leadership', ['certification' => $certification, 'forPdf' => true])->setPaper('a4', 'landscape');
+        $renderer = app(\App\Services\Certificates\CertificateRenderer::class);
+        $data = $renderer->leadership($certification);
+        $data['actions'] = [
+            ['label' => 'Download PDF', 'url' => route('youth.academy.certificate', [$certification, 'download' => 1])],
+            ['label' => 'My certificates', 'url' => route('youth.certificates'), 'secondary' => true],
+        ];
 
-            return $pdf->download($certification->certificate_number.'.pdf');
-        }
-
-        return response()->view('certificates.leadership', ['certification' => $certification]);
+        return $renderer->respond($data, $request->boolean('download'), (string) $certification->certificate_number);
     }
 
     public function mentoring(Request $request): View

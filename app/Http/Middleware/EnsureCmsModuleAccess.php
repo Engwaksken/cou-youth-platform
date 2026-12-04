@@ -90,6 +90,7 @@ final class EnsureCmsModuleAccess
             'admin.social.index',
             'admin.social.posts.*',
             'admin.daily-verse.*',
+            'admin.certificate-templates.*',
         ],
         'events_manager' => [
             'admin.dashboard',

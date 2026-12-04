@@ -30,6 +30,8 @@ Route::middleware(['auth', 'phone.verified'])->group(function (): void {
     Route::post('/my-missions/{team}/updates', [\App\Http\Controllers\MissionPortalController::class, 'submit'])->middleware(['guardian.consent', 'throttle:10,1'])->name('youth.missions.updates.store');
 
     Route::get('/my-certificates', [YouthEngagementController::class, 'certificates'])->name('youth.certificates');
+    Route::get('/my-certificates/course/{certificate}', [\App\Http\Controllers\YouthCertificateController::class, 'course'])->name('youth.certificates.course');
+    Route::get('/my-certificates/event/{certificate}', [\App\Http\Controllers\YouthCertificateController::class, 'event'])->name('youth.certificates.event');
 
     Route::get('/notification-preferences', [YouthEngagementController::class, 'preferences'])->name('youth.notification-preferences');
     Route::put('/notification-preferences', [YouthEngagementController::class, 'updatePreferences'])->name('youth.notification-preferences.update');
