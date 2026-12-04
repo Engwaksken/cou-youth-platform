@@ -9,8 +9,12 @@ use App\Models\Course;
 use App\Models\Lesson;
 use App\Models\OrganisationUnit;
 use App\Services\Access\HierarchyScopeService;
+use App\Services\Courses\LessonMedia;
+use App\Services\Insights\ProgressInsights;
 use App\Services\Notifications\PlatformUpdateNotificationService;
 use Illuminate\Http\Request;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Validation\ValidationException;
 use Illuminate\View\View;
@@ -20,6 +24,8 @@ final class CourseController extends Controller
     public function __construct(
         private PlatformUpdateNotificationService $updates,
         private HierarchyScopeService $scope,
+        private LessonMedia $media,
+        private ProgressInsights $insights,
     ) {}
 
     public function index(Request $request): View
@@ -63,6 +69,16 @@ final class CourseController extends Controller
                 'lessons' => Lesson::query()->whereIn('course_id', $courseIds)->count(),
             ],
             'filters' => ['q' => $search, 'status' => $status],
+            'charts' => [
+                'enrolments' => $this->insights->monthly(DB::table('course_enrolments')->whereIn('course_id', $courseIds)),
+                'completions' => $this->insights->weekly(
+                    DB::table('lesson_progress')->whereNotNull('completed_at')
+                        ->whereIn('lesson_id', Lesson::query()->whereIn('course_id', $courseIds)->select('id')),
+                    'completed_at',
+                ),
+                'lessonsAdded' => $this->insights->monthly(Lesson::query()->whereIn('course_id', $courseIds)),
+                'progress' => $this->insights->courseProgress($courseIds),
+            ],
         ]);
     }
 
@@ -132,6 +148,7 @@ final class CourseController extends Controller
         foreach ([$course->image_path, $course->banner_path] as $path) {
             if ($path) Storage::disk('public')->delete($path);
         }
+        $course->lessons()->whereNotNull('media_path')->get()->each(fn (Lesson $lesson) => $this->media->delete($lesson));
         $course->delete();
 
         if ($wasPublished) {
@@ -153,23 +170,42 @@ final class CourseController extends Controller
     {
         $this->authoriseUnit($request, $course->organisation_unit_id);
 
-        $data = $request->validate([
-            'title' => 'required|string|max:190',
-            'body' => 'nullable|string',
-            'media_url' => 'nullable|url:http,https|max:2048',
-            'position' => 'nullable|integer|min:1',
-            'is_published' => 'sometimes|boolean',
-        ]);
-        $lesson = $course->lessons()->create([
-            ...$data,
-            'position' => $data['position'] ?? ((int) $course->lessons()->max('position') + 1),
-            'is_published' => $request->boolean('is_published'),
-        ]);
+        // The form sends lessons[0..n]; a single lesson posted flat still works.
+        $rows = $request->input('lessons');
+        $prefix = is_array($rows) ? 'lessons.' : null;
+        $rows = is_array($rows) ? $rows : [$request->except(['_token', 'media_file'])];
 
-        if ($course->is_published && $lesson->is_published) {
+        $rules = [];
+        $names = [];
+        $position = 0;
+        foreach ($rows as $index => $row) {
+            $key = $prefix === null ? '' : $prefix.$index;
+            $rules += $this->media->rules($key, is_array($row) ? ($row['media_type'] ?? null) : null, true);
+            $names += $this->media->attributeNames($key, count($rows) > 1 ? 'lesson '.(++$position) : 'lesson');
+        }
+        if ($prefix !== null) {
+            $rules['lessons'] = ['required', 'array', 'min:1', 'max:30'];
+        }
+        $validated = $request->validate($rules, $this->media->messages(), $names);
+        $validatedRows = $prefix === null ? [$validated] : $validated['lessons'];
+
+        $nextPosition = (int) $course->lessons()->max('position');
+        $created = collect();
+        foreach ($validatedRows as $index => $row) {
+            $file = $request->file($prefix === null ? 'media_file' : "lessons.{$index}.media_file");
+            $created->push($course->lessons()->create([
+                ...$this->media->attributes($row, $file instanceof UploadedFile ? $file : null, null, $course->id),
+                'position' => $row['position'] ?? ++$nextPosition,
+            ]));
+        }
+
+        $published = $created->where('is_published', true);
+        if ($course->is_published && $published->isNotEmpty()) {
             $this->updates->notifyYouth(
-                'New lesson in '.$course->title,
-                'A new lesson, "'.$lesson->title.'", is now available.',
+                $published->count() === 1 ? 'New lesson in '.$course->title : $published->count().' new lessons in '.$course->title,
+                $published->count() === 1
+                    ? 'A new lesson, "'.$published->first()->title.'", is now available.'
+                    : 'New lessons are available: '.$published->pluck('title')->map(fn ($t) => '"'.$t.'"')->join(', ', ' and ').'.',
                 route('public.courses.show', $course),
                 $course->organisation_unit_id,
                 $course->age_category,
@@ -178,13 +214,41 @@ final class CourseController extends Controller
             );
         }
 
-        return back()->with('success', 'Lesson added.');
+        return back()->with('success', $created->count() === 1 ? 'Lesson added.' : $created->count().' lessons added.');
+    }
+
+    public function updateLesson(Request $request, Course $course, Lesson $lesson)
+    {
+        abort_unless($lesson->course_id === $course->id, 404);
+        $this->authoriseUnit($request, $course->organisation_unit_id);
+
+        $type = $request->input('media_type') ?: null;
+        // A new file is needed only when switching to a file type with none saved.
+        $needsFile = $type !== null && $type !== 'url' && ! ($lesson->media_path && $lesson->media_type === $type);
+        $data = $request->validate($this->media->rules('', $type, $needsFile), $this->media->messages(), $this->media->attributeNames('', 'lesson'));
+
+        $file = $request->file('media_file');
+        $lesson->update([
+            ...$this->media->attributes($data, $file instanceof UploadedFile ? $file : null, $lesson),
+            'position' => $data['position'] ?? $lesson->position,
+        ]);
+
+        return back()->with('success', 'Lesson updated.');
+    }
+
+    public function lessonMedia(Request $request, Course $course, Lesson $lesson)
+    {
+        abort_unless($lesson->course_id === $course->id, 404);
+        $this->authoriseUnit($request, $course->organisation_unit_id);
+
+        return $this->media->respond($lesson);
     }
 
     public function destroyLesson(Request $request, Course $course, Lesson $lesson)
     {
         abort_unless($lesson->course_id === $course->id, 404);
         $this->authoriseUnit($request, $course->organisation_unit_id);
+        $this->media->delete($lesson);
         $lesson->delete();
         return back()->with('success', 'Lesson deleted.');
     }

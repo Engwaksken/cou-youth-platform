@@ -41,6 +41,13 @@ final class YouthEngagementController extends Controller
         $course = $lesson->course;
         abort_unless($course && $course->is_published, 404);
 
+        if (! $lesson->isOpen()) {
+            return redirect()->route('youth.courses.show', ['course' => $course, 'lesson' => $lesson->id])
+                ->with('error', $lesson->availability() === 'upcoming'
+                    ? 'This lesson opens on '.$lesson->available_from->format('j M Y, g:i a').'.'
+                    : 'This lesson closed on '.$lesson->available_until->format('j M Y, g:i a').'.');
+        }
+
         CourseEnrolment::firstOrCreate([
             'course_id' => $course->id,
             'user_id' => $request->user()->id,

@@ -433,10 +433,21 @@ final class YouthPortalController extends Controller
         // Open the first unfinished lesson unless the youth picked one.
         $selectedId = (int) $request->query('lesson', 0);
         $current = $lessons->firstWhere('id', $selectedId)
+            ?? $lessons->first(fn ($lesson) => $lesson->isOpen() && ! in_array((int) $lesson->id, $completedLessonIds, true))
             ?? $lessons->first(fn ($lesson) => ! in_array((int) $lesson->id, $completedLessonIds, true))
             ?? $lessons->first();
 
         return view('youth.course', compact('course', 'enrolment', 'lessons', 'completedLessonIds', 'current'));
+    }
+
+    /** A lesson's uploaded file, for enrolled youth while the lesson is open. */
+    public function lessonMedia(Request $request, Course $course, \App\Models\Lesson $lesson, \App\Services\Courses\LessonMedia $media)
+    {
+        abort_unless($course->is_published && $lesson->is_published && $lesson->course_id === $course->id, 404);
+        abort_unless(CourseEnrolment::query()->where('course_id', $course->id)->where('user_id', $request->user()->id)->exists(), 403);
+        abort_unless($lesson->isOpen(), 403, $lesson->availability() === 'upcoming' ? 'This lesson is not open yet.' : 'This lesson has closed.');
+
+        return $media->respond($lesson);
     }
 
     public function media(Request $request): View

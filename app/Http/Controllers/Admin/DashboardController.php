@@ -12,7 +12,10 @@ use App\Models\GuardianConsent;
 use App\Models\LifeGroup;
 use App\Models\OrganisationUnit;
 use App\Models\YouthProfile;
+use App\Models\Course;
+use App\Models\Lesson;
 use App\Services\Access\HierarchyScopeService;
+use App\Services\Insights\ProgressInsights;
 use Carbon\Carbon;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -20,7 +23,10 @@ use Illuminate\View\View;
 
 final class DashboardController extends Controller
 {
-    public function __construct(private readonly HierarchyScopeService $scope) {}
+    public function __construct(
+        private readonly HierarchyScopeService $scope,
+        private readonly ProgressInsights $insights,
+    ) {}
 
     public function index(Request $request): View
     {
@@ -95,6 +101,22 @@ final class DashboardController extends Controller
             ->groupBy('status')
             ->pluck('total', 'status');
 
-        return view('admin.dashboard', compact('stats', 'trend', 'eventStatus'));
+        $courseIds = Course::query();
+        $this->scope->scopeQuery($courseIds, $user);
+        $courseIds->select('id');
+
+        $progress = [
+            'youth' => $this->insights->monthly(clone $youthBase),
+            'enrolments' => $this->insights->monthly(DB::table('course_enrolments')->whereIn('course_id', $courseIds)),
+            'lessons' => $this->insights->weekly(
+                DB::table('lesson_progress')->whereNotNull('completed_at')
+                    ->whereIn('lesson_id', Lesson::query()->whereIn('course_id', $courseIds)->select('id')),
+                'completed_at',
+            ),
+            'events' => $this->insights->monthly(DB::table('event_registrations')->whereIn('event_id', (clone $eventBase)->select('id'))),
+            'courses' => $this->insights->courseProgress($courseIds, 6),
+        ];
+
+        return view('admin.dashboard', compact('stats', 'trend', 'eventStatus', 'progress'));
     }
 }

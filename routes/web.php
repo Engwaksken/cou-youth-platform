@@ -127,6 +127,7 @@ Route::middleware(['auth', 'phone.verified'])->group(function (): void {
     Route::patch('/notifications/{receipt}/read', [YouthPortalController::class, 'readNotification'])->name('youth.notifications.read');
     Route::get('/my-learning', [YouthPortalController::class, 'learning'])->name('youth.learning');
     Route::get('/my-learning/{course}', [YouthPortalController::class, 'course'])->name('youth.courses.show');
+    Route::get('/my-learning/{course}/lessons/{lesson}/media', [YouthPortalController::class, 'lessonMedia'])->name('youth.lessons.media');
     Route::get('/my-progress', [YouthPortalController::class, 'progress'])->name('youth.progress');
     Route::get('/media-services', [YouthPortalController::class, 'media'])->name('youth.media');
     Route::get('/annual-theme', [YouthPortalController::class, 'annualTheme'])->name('youth.annual-theme');
@@ -224,6 +225,8 @@ Route::middleware(['auth', 'cms.access', 'two-factor'])->prefix('admin')->name('
     Route::get('calendar', [PlanningFinanceController::class, 'calendar'])->name('calendar.index');
 
     Route::post('courses/{course}/lessons', [CourseController::class, 'storeLesson'])->name('courses.lessons.store');
+    Route::put('courses/{course}/lessons/{lesson}', [CourseController::class, 'updateLesson'])->name('courses.lessons.update');
+    Route::get('courses/{course}/lessons/{lesson}/media', [CourseController::class, 'lessonMedia'])->name('courses.lessons.media');
     Route::delete('courses/{course}/lessons/{lesson}', [CourseController::class, 'destroyLesson'])->name('courses.lessons.destroy');
     Route::get('courses/{course}/quizzes', [QuizController::class, 'index'])->name('courses.quizzes.index');
     Route::post('courses/{course}/quizzes', [QuizController::class, 'store'])->name('courses.quizzes.store');
