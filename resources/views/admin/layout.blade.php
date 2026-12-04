@@ -151,6 +151,7 @@
 })();
 </script>
 @stack('scripts')
+@include('partials.admin-bulk-delete')
 @include('partials.mobile-navigation')
 </body>
 </html>

@@ -1,6 +1,7 @@
 <?php
 
 use App\Http\Middleware\AuditCmsMutations;
+use App\Http\Middleware\BulkDeleteResponse;
 use App\Http\Middleware\EnsureCmsAccess;
 use App\Http\Middleware\EnsureCmsModuleAccess;
 use App\Http\Middleware\EnsureGuardianConsent;
@@ -31,6 +32,8 @@ return Application::configure(basePath: dirname(__DIR__))
         $middleware->append(PreventCmsYouthAccess::class);
         $middleware->append(InjectPwaMetadata::class);
         $middleware->append(AuditCmsMutations::class);
+        // Inside the web group, so the flash it clears is saved with the session.
+        $middleware->web(append: [BulkDeleteResponse::class]);
 
         $middleware->alias([
             'cms.access' => EnsureCmsAccess::class,
