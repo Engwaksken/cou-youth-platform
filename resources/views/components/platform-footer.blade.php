@@ -3,12 +3,20 @@
 <footer class="platform-footer">
     <div class="platform-footer-grid">
         <div class="platform-footer-column">
-            <a class="platform-footer-brand" href="{{ route('home') }}">
-                @if(!empty($brand['logo_url']))
+            @php
+                $footerName = $brand['name'] ?? $brand['short_name'] ?? 'Church of Uganda Youth Platform';
+                $footerLogo = ($brand['show_logo'] ?? true) && ! empty($brand['logo_url']);
+            @endphp
+            @if($footerLogo || ($brand['show_name'] ?? true))
+            <a class="platform-footer-brand" href="{{ route('home') }}" aria-label="{{ $footerName }} home">
+                @if($footerLogo)
                     <img src="{{ $brand['logo_url'] }}" alt="" width="48" height="48" loading="lazy">
                 @endif
-                <strong>{{ $brand['name'] ?? $brand['short_name'] ?? 'Church of Uganda Youth Platform' }}</strong>
+                @if($brand['show_name'] ?? true)
+                    <strong>{{ $footerName }}</strong>
+                @endif
             </a>
+            @endif
             <p>{{ $brand['tagline'] ?? 'Connecting Young People. Growing Disciples. Transforming Nations.' }}</p>
             @php $socialLinks = \App\Models\SocialAccount::footerLinks(); @endphp
             @if($socialLinks->isNotEmpty())

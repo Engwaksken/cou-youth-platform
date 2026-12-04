@@ -39,6 +39,8 @@ class SiteSettingController extends Controller
             'cou_logo' => 'nullable|file|mimes:png,jpg,jpeg|max:1500',
             'remove_cou_logo' => ['nullable', 'boolean'],
             'favicon' => 'nullable|file|mimes:ico,png,svg,webp|max:1024',
+            'show_brand_name' => ['nullable', 'boolean'],
+            'show_brand_logo' => ['nullable', 'boolean'],
             'sms_username' => 'nullable|string|max:120',
             'sms_api_key' => 'nullable|string|max:255',
             'sms_sender' => 'nullable|string|max:50',
@@ -89,6 +91,11 @@ class SiteSettingController extends Controller
         }
         foreach (['system_name', 'short_name', 'tagline', 'mission', 'vision', 'sms_username', 'sms_api_key', 'sms_sender', 'mail_host', 'mail_port', 'mail_username', 'mail_password', 'android_package_name', 'play_store_url', 'app_store_url'] as $k) {
             if (array_key_exists($k, $data)) SiteSetting::set($k, $data[$k]);
+        }
+
+        // Only saved when the form sends them, so other forms posting here leave them alone.
+        foreach (['show_brand_name', 'show_brand_logo'] as $k) {
+            if ($request->has($k)) SiteSetting::set($k, $request->boolean($k) ? '1' : '0');
         }
 
         if (array_key_exists('mobile_api_base_url', $data)) {

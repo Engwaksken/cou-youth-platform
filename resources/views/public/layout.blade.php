@@ -85,13 +85,19 @@ body>.container{flex:1}
 <a class="skip-link" href="#main-content">Skip to main content</a>
 <header class="site-header">
 <nav class="nav" id="mainNav" aria-label="Main navigation">
-<a class="brand" href="{{ route('home') }}">
+@php($showBrandName = $platformBrand['show_name'] ?? true)
+@php($showBrandLogo = $platformBrand['show_logo'] ?? true)
+<a class="brand" href="{{ route('home') }}" aria-label="{{ $platformBrand['short_name'] ?? 'COU Youth Platform' }} home">
+@if($showBrandLogo)
 @if(!empty($platformBrand['logo_url']))
-<span class="brand-mark"><img class="brand-logo" src="{{ $platformBrand['logo_url'] }}" alt="{{ $platformBrand['short_name'] }} logo"></span>
+<span class="brand-mark"><img class="brand-logo" src="{{ $platformBrand['logo_url'] }}" alt=""></span>
 @else
 <span class="brand-mark brand-fallback"><i class="fas fa-church" aria-hidden="true"></i></span>
 @endif
+@endif
+@if($showBrandName)
 <span class="brand-name">{{ $platformBrand['short_name'] ?? 'COU Youth Platform' }}</span>
+@endif
 </a>
 <button class="mobile-menu-toggle" id="mobileMenuToggle" type="button" aria-label="Open navigation menu" aria-controls="mainNav" aria-expanded="false"><i class="fas fa-bars" aria-hidden="true"></i></button>
 <div class="nav-links">

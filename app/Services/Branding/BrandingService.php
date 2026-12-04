@@ -31,7 +31,20 @@ final class BrandingService
             'favicon_url' => $this->faviconUrl(),
             'app_icon_url' => $this->appIconUrl(),
             'app_links' => $this->appLinks(),
+            'show_name' => self::shown('show_brand_name'),
+            'show_logo' => self::shown('show_brand_logo'),
         ];
+    }
+
+    /**
+     * Whether the website header and footer show the system name or logo. Set in
+     * Admin > Settings > Branding; both are shown until an admin turns them off.
+     */
+    public static function shown(string $key): bool
+    {
+        $value = SiteSetting::get($key);
+
+        return $value === null || $value === '' || filter_var($value, FILTER_VALIDATE_BOOLEAN);
     }
 
     private function setting(string $key): ?string
