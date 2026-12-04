@@ -60,6 +60,47 @@
 (function(){const openModal=(id)=>{const el=document.getElementById(id);if(el){el.classList.add('open');document.body.style.overflow='hidden';}};const closeModal=(el)=>{const modal=el?.classList?.contains('modal')?el:el?.closest?.('.modal');if(modal){modal.classList.remove('open');if(!document.querySelector('.modal.open'))document.body.style.overflow='';}};window.openModal=openModal;window.closeModal=closeModal;document.addEventListener('click',(e)=>{const opener=e.target.closest('[data-open-modal]');if(opener){e.preventDefault();const current=opener.closest('.modal');if(opener.hasAttribute('data-close-modal')&&current)closeModal(current);openModal(opener.dataset.openModal);return;}const closer=e.target.closest('[data-close-modal]');if(closer){e.preventDefault();closeModal(closer);return;}if(e.target.classList.contains('modal'))closeModal(e.target);const tab=e.target.closest('[data-tab-target]');if(tab){const group=tab.closest('[data-tabs]')||document;group.querySelectorAll('[data-tab-target]').forEach(x=>x.classList.remove('active'));group.querySelectorAll('.tab-panel').forEach(x=>x.classList.remove('active'));tab.classList.add('active');const panel=document.getElementById(tab.dataset.tabTarget);if(panel)panel.classList.add('active');if(history.replaceState)history.replaceState(null,'','#'+tab.dataset.tabTarget);}});document.addEventListener('keydown',(e)=>{if(e.key==='Escape'){const modal=document.querySelector('.modal.open');if(modal)closeModal(modal);}});document.querySelectorAll('[data-tabs]').forEach(group=>{const hash=location.hash.replace('#','');if(hash){const tab=group.querySelector(`[data-tab-target="${CSS.escape(hash)}"]`);if(tab)tab.click();}});setTimeout(()=>document.querySelectorAll('[data-auto-dismiss]').forEach((el)=>{el.style.transition='opacity .35s';el.style.opacity='0';setTimeout(()=>el.remove(),350);}),5000);document.querySelectorAll('.modal input:not([placeholder]),.modal textarea:not([placeholder])').forEach((el)=>{const l=el.closest('label');if(l){const t=(l.childNodes[0]?.textContent||'').trim();if(t)el.setAttribute('placeholder','Enter '+t.toLowerCase());}});document.querySelectorAll('.side a').forEach(a=>{try{const current=location.pathname.replace(/\/$/,'');const href=new URL(a.href).pathname.replace(/\/$/,'');if(href&&current===href)a.classList.add('active');}catch(_){}});})();
 </script>
 <script>
+// Stay on the same page tab after saving, paging or filtering. Saves redirect "back", which
+// drops the #tab part of the address, so the page used to fall back to its first tab
+// (for example Overview instead of Courses). The browser keeps a fragment across a
+// redirect, so putting the open tab on each form's action and in-page link is enough.
+(() => {
+    const pageGroup = () => Array.from(document.querySelectorAll('[data-tabs]')).find(g => !g.parentElement.closest('[data-tabs]'));
+    const openTab = () => {
+        const group = pageGroup();
+        if (!group) return null;
+        const tab = Array.from(group.querySelectorAll('[data-tab-target].active')).find(t => t.closest('[data-tabs]') === group);
+        return tab ? tab.dataset.tabTarget : null;
+    };
+    const samePage = (url) => url.origin === location.origin && url.pathname.replace(/\/$/, '') === location.pathname.replace(/\/$/, '');
+
+    document.addEventListener('submit', (e) => {
+        const form = e.target;
+        const target = openTab();
+        if (!target || !(form instanceof HTMLFormElement)) return;
+        const raw = form.getAttribute('action');
+        const url = new URL(raw === null || raw === '' ? location.href : raw, location.href);
+        if (raw && raw.includes('#')) return;
+        url.hash = target;
+        form.setAttribute('action', url.toString());
+    }, true);
+
+    document.addEventListener('click', (e) => {
+        const link = e.target.closest('a[href]');
+        if (!link || link.target === '_blank' || link.hasAttribute('download') || e.defaultPrevented) return;
+        const href = link.getAttribute('href');
+        if (!href || href.startsWith('#') || href.includes('#')) return;
+        const panel = link.closest('.tab-panel[id]');
+        const target = panel && document.querySelector(`[data-tab-target="${CSS.escape(panel.id)}"]`) ? panel.id : null;
+        if (!target) return;
+        const url = new URL(href, location.href);
+        if (!samePage(url)) return;
+        url.hash = target;
+        link.setAttribute('href', url.toString());
+    }, true);
+})();
+</script>
+<script>
 // Table row actions are icon-only. Give each one a hover title and an
 // accessible name, and turn any remaining text buttons into icons.
 (() => {
