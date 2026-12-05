@@ -26,6 +26,8 @@ final class BrandingService
             'tagline' => $this->setting('tagline') ?? (string) config('branding.tagline'),
             'primary_color' => $appearance['primary_color'],
             'secondary_color' => $appearance['secondary_color'],
+            'accent_color' => $appearance['accent_color'],
+            'background_color' => $appearance['background_color'],
             'support_email' => config('branding.support_email'),
             'logo_url' => $this->logoUrl(),
             'favicon_url' => $this->faviconUrl(),
