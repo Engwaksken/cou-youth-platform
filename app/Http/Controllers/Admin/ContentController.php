@@ -9,6 +9,7 @@ use App\Models\Content;
 use App\Services\Access\HierarchyScopeService;
 use App\Services\Notifications\PlatformUpdateNotificationService;
 use Illuminate\Http\Request;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 
 final class ContentController extends Controller
@@ -58,6 +59,7 @@ final class ContentController extends Controller
         if ($redirect = $this->officialPublishingCheck($request, $data)) {
             return $redirect;
         }
+        $data = $this->applyMedia($request, $data);
         $data['created_by'] = $request->user()->id;
         $data['slug'] = $this->uniqueSlug($data['title']);
         if (($data['status'] ?? 'draft') === 'published') $data['published_at'] = now();
@@ -87,6 +89,8 @@ final class ContentController extends Controller
         if ($redirect = $this->officialPublishingCheck($request, $data)) {
             return $redirect;
         }
+
+        $data = $this->applyMedia($request, $data, $content);
 
         if (($data['title'] ?? null) !== $content->title) {
             $data['slug'] = $this->uniqueSlug($data['title'], $content->id);
@@ -130,8 +134,41 @@ final class ContentController extends Controller
     public function destroy(Request $request, Content $content)
     {
         $this->authoriseUnit($request, $content->organisation_unit_id);
-        $content->delete();
+        $content->delete(); // the model removes its uploaded files
         return back()->with('success', 'Content deleted.');
+    }
+
+    /**
+     * Store uploaded image/video files, drop ones marked for removal, and delete files that were
+     * replaced. Form-only keys are removed from the returned data.
+     *
+     * @param  array<string, mixed>  $data
+     * @return array<string, mixed>
+     */
+    private function applyMedia(Request $request, array $data, ?Content $content = null): array
+    {
+        $disk = Storage::disk(Content::MEDIA_DISK);
+        $media = [
+            'featured_image' => ['file' => 'image_file', 'remove' => 'remove_image', 'folder' => 'content/images'],
+            'video_path' => ['file' => 'video_file', 'remove' => 'remove_video', 'folder' => 'content/videos'],
+        ];
+
+        foreach ($media as $column => $field) {
+            $old = $content?->{$column};
+            if ($request->hasFile($field['file'])) {
+                $data[$column] = $request->file($field['file'])->store($field['folder'], Content::MEDIA_DISK);
+            } elseif ($request->boolean($field['remove'])) {
+                $data[$column] = null;
+            }
+            if ($old && array_key_exists($column, $data) && $data[$column] !== $old) {
+                $disk->delete($old);
+            }
+            unset($data[$field['file']], $data[$field['remove']]);
+        }
+
+        $data['external_url'] = trim((string) ($data['external_url'] ?? '')) ?: null;
+
+        return $data;
     }
 
     /** Which notification preference a content type falls under; null for general news. */
@@ -170,7 +207,12 @@ final class ContentController extends Controller
             'type' => 'required|in:news,announcement,devotion,bible_study,resource,opportunity,mission,talent,youth_business,volunteering,community_transformation,advocacy,pastoral_message,skills,entrepreneurship,career,scholarship',
             'title' => 'required|string|max:200',
             'summary' => 'nullable|string|max:500',
-            'body' => 'required|string',
+            'body' => 'nullable|string',
+            'image_file' => 'nullable|file|mimes:'.Content::IMAGE_MIMES.'|max:'.Content::IMAGE_MAX_KB,
+            'video_file' => 'nullable|file|mimes:'.Content::VIDEO_MIMES.'|max:'.Content::VIDEO_MAX_KB,
+            'external_url' => 'nullable|url:http,https|max:2048',
+            'remove_image' => 'sometimes|boolean',
+            'remove_video' => 'sometimes|boolean',
             'organisation_unit_id' => 'nullable|exists:organisation_units,id',
             'target_age_categories' => 'nullable|array',
             'target_age_categories.*' => 'in:teen,youth,young_adult',

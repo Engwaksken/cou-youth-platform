@@ -49,7 +49,7 @@ class AdminModalTabsTest extends TestCase
 
         $pages = [
             'admin.events.index' => ['Location &amp; contact', 'Registration', 'Poster'],
-            'admin.content.index' => ['Details', 'Content'],
+            'admin.content.index' => ['Details', 'Content', 'Media'],
             'admin.courses.index' => ['Card &amp; images'],
             'admin.organisation-units.index' => ['Contact &amp; location'],
             'admin.missions.index' => ['Team details', 'About &amp; prayer'],

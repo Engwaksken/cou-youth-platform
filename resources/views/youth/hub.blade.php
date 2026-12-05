@@ -32,7 +32,7 @@
         @foreach($items as $item)
             <a class="card hub-card" href="{{ route('public.news.show', $item) }}">
                 <span class="hub-thumb">
-                    @if($item->featured_image)<img src="{{ asset('storage/'.$item->featured_image) }}" alt="">@else<i class="fas {{ $hub['icon'] }}" aria-hidden="true"></i>@endif
+                    @if($item->featured_image)<img src="{{ $item->image_url }}" alt="">@else<i class="fas {{ $hub['icon'] }}" aria-hidden="true"></i>@endif
                 </span>
                 <span class="hub-body">
                     <span class="hub-meta">

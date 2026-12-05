@@ -71,6 +71,12 @@
 <div class="grid">
     @forelse($items as $item)
         <article class="card">
+            @if($item->featured_image || $item->video_path || $item->embed_url)
+                <a class="news-media" href="{{ route('public.news.show', $item) }}" tabindex="-1" aria-hidden="true">
+                    @if($item->featured_image)<img src="{{ $item->image_url }}" alt="" loading="lazy">@else<span class="news-media-fallback"><i class="fas fa-film"></i></span>@endif
+                    @if($item->video_path || $item->embed_url)<span class="news-play"><i class="fas fa-play"></i></span>@endif
+                </a>
+            @endif
             <div class="news-badges">
                 <span class="badge">
                     {{ ucwords(str_replace('_', ' ', $item->type ?? 'update')) }}
@@ -225,6 +231,45 @@
 
     .news-title-link {
         color: inherit;
+    }
+
+    .news-media {
+        position: relative;
+        display: block;
+        margin: -4px -4px 14px;
+        border-radius: 14px;
+        overflow: hidden;
+        aspect-ratio: 16 / 9;
+        background: #101828;
+    }
+
+    .news-media img {
+        display: block;
+        width: 100%;
+        height: 100%;
+        object-fit: cover;
+    }
+
+    .news-media-fallback {
+        display: grid;
+        place-items: center;
+        height: 100%;
+        color: #fff;
+        font-size: 2rem;
+        opacity: .6;
+    }
+
+    .news-play {
+        position: absolute;
+        inset: 0;
+        margin: auto;
+        width: 54px;
+        height: 54px;
+        display: grid;
+        place-items: center;
+        border-radius: 50%;
+        background: rgba(0, 0, 0, .6);
+        color: #fff;
     }
 
     .news-title-link:hover {

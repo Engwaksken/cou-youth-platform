@@ -28,7 +28,7 @@
             @foreach($items as $item)
                 <a class="card hub-card" href="{{ route('public.news.show', $item) }}">
                     <span class="hub-thumb">
-                        @if($item->featured_image)<img src="{{ asset('storage/'.$item->featured_image) }}" alt="">@else<i class="fas {{ $talent['icon'] }}" aria-hidden="true"></i>@endif
+                        @if($item->featured_image)<img src="{{ $item->image_url }}" alt="">@else<i class="fas {{ $talent['icon'] }}" aria-hidden="true"></i>@endif
                     </span>
                     <span class="hub-body">
                         <span class="hub-meta"><span>{{ optional($item->published_at ?: $item->created_at)->format('d M Y') }}</span></span>

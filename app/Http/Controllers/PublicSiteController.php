@@ -104,11 +104,7 @@ final class PublicSiteController extends Controller
             ->limit(3)
             ->get();
 
-        $externalUrl = null;
-        if ($content->external_url && filter_var($content->external_url, FILTER_VALIDATE_URL)
-            && in_array(strtolower((string) parse_url($content->external_url, PHP_URL_SCHEME)), ['http', 'https'], true)) {
-            $externalUrl = $content->external_url;
-        }
+        $externalUrl = $content->safeExternalUrl();
 
         return view('public.news-show', [
             'content' => $content,

@@ -2,12 +2,15 @@
 
 namespace App\Models;
 
+use App\Support\PublicFile;
+use App\Support\VideoEmbed;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Support\Facades\Storage;
 
 class Content extends Model
 {
-    protected $fillable = ['type', 'organisation_unit_id', 'title', 'slug', 'summary', 'body', 'featured_image', 'file_path', 'external_url', 'target_age_categories', 'is_official', 'status', 'created_by', 'approved_by', 'published_at', 'talent_area'];
+    protected $fillable = ['type', 'organisation_unit_id', 'title', 'slug', 'summary', 'body', 'featured_image', 'video_path', 'file_path', 'external_url', 'target_age_categories', 'is_official', 'status', 'created_by', 'approved_by', 'published_at', 'talent_area'];
 
     /** Talent pages in the youth menu; Talent content can be filed under one of them. */
     public const TALENT_AREAS = [
@@ -18,7 +21,30 @@ class Content extends Model
         'other' => 'Other talents',
     ];
 
+    /** Uploads accepted for content media, on the public disk. */
+    public const MEDIA_DISK = 'public';
+    public const IMAGE_MIMES = 'jpg,jpeg,png,webp,gif';
+    public const IMAGE_ACCEPT = 'image/png,image/jpeg,image/webp,image/gif';
+    public const IMAGE_MAX_KB = 8192;
+    public const VIDEO_MIMES = 'mp4,webm,mov,m4v';
+    public const VIDEO_ACCEPT = 'video/mp4,video/webm,video/quicktime,.m4v';
+    public const VIDEO_MAX_KB = 204800;
+
     protected $casts = ['target_age_categories' => 'array', 'is_official' => 'boolean', 'published_at' => 'datetime'];
+
+    /** Media addresses for API clients (the mobile app), next to the stored paths. */
+    protected $appends = ['image_url', 'video_url', 'embed_url'];
+
+    protected static function booted(): void
+    {
+        static::deleting(function (Content $content): void {
+            foreach (['featured_image', 'video_path'] as $column) {
+                if ($content->{$column}) {
+                    Storage::disk(self::MEDIA_DISK)->delete($content->{$column});
+                }
+            }
+        });
+    }
 
     /** Published and not scheduled for later: what the public may see right now. */
     public function scopePublished(Builder $query): Builder
@@ -30,5 +56,42 @@ class Content extends Model
     public function organisationUnit()
     {
         return $this->belongsTo(OrganisationUnit::class);
+    }
+
+    public function getImageUrlAttribute(): ?string
+    {
+        return PublicFile::url($this->featured_image);
+    }
+
+    public function getVideoUrlAttribute(): ?string
+    {
+        return PublicFile::url($this->video_path);
+    }
+
+    /** The link as a YouTube/Vimeo player address, when it is one. */
+    public function getEmbedUrlAttribute(): ?string
+    {
+        return VideoEmbed::url($this->safeExternalUrl());
+    }
+
+    /** The external link, only when it is a plain http(s) address safe to put in an href. */
+    public function safeExternalUrl(): ?string
+    {
+        $url = trim((string) $this->external_url);
+        if ($url === '' || ! filter_var($url, FILTER_VALIDATE_URL)) {
+            return null;
+        }
+
+        return in_array(strtolower((string) parse_url($url, PHP_URL_SCHEME)), ['http', 'https'], true) ? $url : null;
+    }
+
+    /** Short label of the media a post carries, for lists. */
+    public function mediaKinds(): array
+    {
+        return array_keys(array_filter([
+            'image' => (bool) $this->featured_image,
+            'video' => (bool) $this->video_path || (bool) $this->embed_url,
+            'link' => $this->safeExternalUrl() !== null && ! $this->embed_url,
+        ]));
     }
 }
