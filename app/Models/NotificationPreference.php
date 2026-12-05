@@ -16,7 +16,7 @@ class NotificationPreference extends Model
         'in_app' => 'boolean', 'push' => 'boolean', 'email' => 'boolean',
         'events' => 'boolean', 'discipleship' => 'boolean', 'opportunities' => 'boolean', 'donations' => 'boolean',
         'life_groups' => 'boolean', 'missions' => 'boolean', 'general' => 'boolean',
-        'quiet_hours' => 'boolean', 'email_digest_sent_at' => 'datetime',
+        'quiet_hours' => 'boolean', 'email_digest_sent_at' => 'datetime', 'birthdays' => 'boolean',
     ];
 
     /** The member's settings, created with the column defaults (everything on) the first time they are needed. */

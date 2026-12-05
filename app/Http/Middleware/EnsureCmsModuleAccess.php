@@ -66,6 +66,7 @@ final class EnsureCmsModuleAccess
         'admin.comments.*',
         'admin.reports.*',
         'admin.youth-progress.*',
+        'admin.birthdays.*',
         'admin.guardian-consents.*',
         'admin.notifications.*',
         'admin.page-content.*',

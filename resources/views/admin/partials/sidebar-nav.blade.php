@@ -16,6 +16,7 @@
             ['Life Groups', 'admin.life-groups.index', 'fa-people-group', 'admin.life-groups.*'],
             ['Church Locator', 'admin.church-locations.index', 'fa-location-dot', 'admin.church-locations.*'],
             ['Prayer & Pastoral', 'admin.prayer.index', 'fa-hands-praying', 'admin.prayer.*'],
+            ['Birthdays', 'admin.birthdays.index', 'fa-cake-candles', 'admin.birthdays.*'],
         ]],
         'learning' => ['Discipleship & Learning', 'fa-book-bible', [
             ['Courses', 'admin.courses.index', 'fa-book-bible', ['admin.courses.*', 'admin.quizzes.*']],

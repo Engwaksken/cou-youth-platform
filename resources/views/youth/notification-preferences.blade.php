@@ -41,7 +41,9 @@
             'donations' => ['Giving', 'Receipts and updates on what your giving supports.', 'fa-hand-holding-heart'],
             'missions' => ['Missions', 'Mission team news and updates on stories you share.', 'fa-hands-praying'],
             'general' => ['General news', 'Church news, new media, places to worship and other announcements.', 'fa-bullhorn'],
+            'birthdays' => ['Birthday greeting', 'A greeting from your church on your birthday. Your birthday stays private.', 'fa-cake-candles'],
         ] as $field => [$label, $help, $icon])
+            @continue($field === 'birthdays' && ! \Illuminate\Support\Facades\Schema::hasColumn('notification_preferences', 'birthdays'))
             <label class="toggle-row">
                 <span class="toggle-icon" aria-hidden="true"><i class="fas {{ $icon }}"></i></span>
                 <span class="toggle-copy"><strong>{{ $label }}</strong><small>{{ $help }}</small></span>

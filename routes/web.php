@@ -211,6 +211,9 @@ Route::middleware(['auth', 'cms.access', 'two-factor'])->prefix('admin')->name('
     Route::resource('content', ContentController::class)->except(['show', 'create', 'edit']);
     Route::resource('events', EventController::class)->except(['show', 'create', 'edit']);
     Route::put('events/{event}/registrations/{registration}/attendance', [EventController::class, 'updateAttendance'])->name('events.attendance.update');
+    Route::get('birthdays', [\App\Http\Controllers\Admin\BirthdayController::class, 'index'])->name('birthdays.index');
+    Route::post('birthdays/{profile}/send', [\App\Http\Controllers\Admin\BirthdayController::class, 'resend'])->middleware('throttle:30,1')->name('birthdays.resend');
+    Route::put('birthdays/settings', [\App\Http\Controllers\Admin\BirthdayController::class, 'updateSettings'])->name('birthdays.settings');
     Route::get('events/{event}/check-in', [\App\Http\Controllers\Admin\EventCheckInController::class, 'desk'])->name('events.check-in');
     Route::post('events/{event}/check-in', [\App\Http\Controllers\Admin\EventCheckInController::class, 'lookup'])->middleware('throttle:120,1')->name('events.check-in.lookup');
     Route::get('events/check-in/{code}', [\App\Http\Controllers\Admin\EventCheckInController::class, 'ticket'])->name('events.check-in.ticket');

@@ -42,3 +42,10 @@ Schedule::command('cou:backup-online')
     ->timezone((string) config('cou_youth.engagement_timezone', 'Africa/Kampala'))
     ->withoutOverlapping(120)
     ->onOneServer();
+
+// Birthday greetings to youth (Admin > Birthdays). Re-running the same day greets nobody twice.
+Schedule::command('birthdays:send')
+    ->dailyAt('08:00')
+    ->timezone((string) config('cou_youth.engagement_timezone', 'Africa/Kampala'))
+    ->withoutOverlapping(60)
+    ->onOneServer();

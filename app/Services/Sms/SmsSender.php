@@ -17,6 +17,16 @@ use Illuminate\Support\Facades\Log;
  */
 class SmsSender
 {
+    /** Whether SMS can really be delivered: the log driver (development) or saved Africa's Talking credentials. */
+    public function isConfigured(): bool
+    {
+        if (config('cou_auth.sms.driver') === 'log') {
+            return true;
+        }
+
+        return (string) SiteSetting::get('sms_username', '') !== '' && (string) SiteSetting::get('sms_api_key', '') !== '';
+    }
+
     public function send(string $phone, string $message): bool
     {
         $to = '+'.ltrim($phone, '+');

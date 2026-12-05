@@ -35,4 +35,18 @@ return [
         ],
     ],
 
+    // Push notifications to the mobile app through Firebase Cloud Messaging (HTTP v1).
+    // FCM_CREDENTIALS_PATH points at the Firebase service-account JSON key, kept outside the web root.
+    'fcm' => [
+        'enabled' => (bool) env('FCM_ENABLED', false),
+        'project_id' => env('FCM_PROJECT_ID'),
+        'credentials_path' => env('FCM_CREDENTIALS_PATH'),
+    ],
+
+    // Optional: a relay service that forwards pushes, used only when FCM above is not enabled.
+    'cou_push' => [
+        'bridge_url' => env('COU_PUSH_BRIDGE_URL'),
+        'secret' => env('COU_PUSH_SECRET'),
+    ],
+
 ];

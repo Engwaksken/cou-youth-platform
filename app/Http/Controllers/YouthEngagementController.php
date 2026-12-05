@@ -255,6 +255,9 @@ final class YouthEngagementController extends Controller
         if ($personal) {
             array_push($fields, 'general', 'quiet_hours');
         }
+        if (\Illuminate\Support\Facades\Schema::hasColumn('notification_preferences', 'birthdays')) {
+            $fields[] = 'birthdays';
+        }
 
         $data = [];
         foreach ($fields as $field) {
