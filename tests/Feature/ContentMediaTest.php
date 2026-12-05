@@ -53,7 +53,7 @@ class ContentMediaTest extends TestCase
 
         $this->get(route('public.news.show', $content))->assertOk()
             ->assertSee($content->image_url, false)
-            ->assertSee('<video class="content-video"', false)
+            ->assertSee('<figure class="post-hero post-hero-video">', false)
             ->assertSee('youtube-nocookie.com/embed/dQw4w9WgXcQ', false);
 
         $this->get(route('public.news'))->assertOk()->assertSee($content->image_url, false);
@@ -107,5 +107,48 @@ class ContentMediaTest extends TestCase
         ]))->assertSessionHasErrors(['image_file', 'video_file']);
 
         $this->assertSame(0, Content::query()->count());
+    }
+
+    public function test_homepage_stories_show_pictures_and_open_the_post(): void
+    {
+        $this->actingAs($this->admin())->post(route('admin.content.store'), $this->payload([
+            'type' => 'devotion', 'body' => 'Morning devotion text.',
+            'image_file' => UploadedFile::fake()->image('cover.jpg'),
+        ]));
+        $this->post(route('admin.content.store'), $this->payload([
+            'title' => 'Worship night video', 'external_url' => 'https://youtu.be/dQw4w9WgXcQ',
+        ]));
+        auth()->logout();
+
+        [$devotion, $video] = [Content::query()->where('type', 'devotion')->sole(), Content::query()->where('type', 'news')->sole()];
+
+        $this->get(route('home'))->assertOk()
+            ->assertSee('class="cc-card"', false)
+            ->assertSee($devotion->image_url, false)
+            ->assertSee('https://i.ytimg.com/vi/dQw4w9WgXcQ/hqdefault.jpg', false)
+            ->assertSee('class="cc-play"', false)
+            ->assertSee('class="cc-link" href="'.route('public.news.show', $devotion).'"', false)
+            ->assertSee('class="cc-link" href="'.route('public.news.show', $video).'"', false);
+    }
+
+    public function test_post_page_has_article_layout_share_links_and_social_preview(): void
+    {
+        $this->actingAs($this->admin())->post(route('admin.content.store'), $this->payload([
+            'summary' => 'A short summary.',
+            'body' => "First paragraph.
+
+Second paragraph.",
+            'image_file' => UploadedFile::fake()->image('cover.jpg'),
+        ]));
+        auth()->logout();
+        $content = Content::query()->sole();
+
+        $this->get(route('public.news.show', $content))->assertOk()
+            ->assertSee('<figure class="post-hero post-hero-image">', false)
+            ->assertSee('<p>First paragraph.</p>', false)
+            ->assertSee('<p>Second paragraph.</p>', false)
+            ->assertSee('property="og:image" content="'.$content->image_url.'"', false)
+            ->assertSee('https://wa.me/?text=', false)
+            ->assertSee('1 min read');
     }
 }

@@ -273,6 +273,7 @@
     @include('partials.form-control-styles')
     @include('partials.youth-theme')
     @if(request()->routeIs('public.*'))@include('partials.public-in-portal-styles')@endif
+@stack('head')
 </head>
 <body>
 <div class="top">

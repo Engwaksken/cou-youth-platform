@@ -32,7 +32,7 @@ final class EventController extends Controller
         $this->scope->scopeQuery($base, $request->user());
 
         $query = (clone $base)
-            ->with(['organisationUnit', 'registrations' => fn ($q) => $q->with(array_merge(['user:id,name'], \Illuminate\Support\Facades\Schema::hasTable('event_certificates') ? ['certificate:id,event_registration_id,certificate_number'] : []))->latest()])
+            ->with([...(\Illuminate\Support\Facades\Schema::hasTable('event_media') ? ['media'] : []), 'organisationUnit', 'registrations' => fn ($q) => $q->with(array_merge(['user:id,name'], \Illuminate\Support\Facades\Schema::hasTable('event_certificates') ? ['certificate:id,event_registration_id,certificate_number'] : []))->latest()])
             ->withCount([
                 'registrations',
                 'registrations as attended_count' => fn ($q) => $q->where('attendance_status', 'attended'),

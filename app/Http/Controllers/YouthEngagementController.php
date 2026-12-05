@@ -74,7 +74,7 @@ final class YouthEngagementController extends Controller
         $userId = $request->user()->id;
 
         $registrations = EventRegistration::query()
-            ->with('event')
+            ->with(['event' => fn ($q) => \Illuminate\Support\Facades\Schema::hasTable('event_media') ? $q->withCount('media') : $q])
             ->where('user_id', $userId)
             ->latest()
             ->paginate(12);
@@ -151,7 +151,7 @@ final class YouthEngagementController extends Controller
             ]);
         });
 
-        return back()->with('success', 'Your event registration has been saved.');
+        return back()->with('success', "You're registered! Your ticket is under My tickets below, and we've sent a copy by email/SMS. Show its QR code at the entrance.");
     }
 
     public function certificates(Request $request): View

@@ -45,6 +45,11 @@ Route::get('/news', [PublicSiteController::class, 'news'])->name('public.news');
 Route::get('/news/{content:slug}', [PublicSiteController::class, 'newsShow'])->name('public.news.show');
 Route::get('/events', [PublicSiteController::class, 'events'])->name('public.events');
 Route::get('/events/{event}', [PublicSiteController::class, 'eventShow'])->name('public.events.show');
+// Tickets and event galleries: signed links from emails/SMS work without an account (checked in the controller).
+Route::get('/tickets/{registration}', [\App\Http\Controllers\EventParticipantController::class, 'ticket'])->middleware('throttle:60,1')->name('events.ticket');
+Route::get('/events/{event}/photos', [\App\Http\Controllers\EventParticipantController::class, 'gallery'])->middleware('throttle:60,1')->name('events.gallery');
+Route::get('/events/{event}/photos/download-all', [\App\Http\Controllers\EventParticipantController::class, 'downloadAll'])->middleware('throttle:10,1')->name('events.gallery.zip');
+Route::get('/events/{event}/photos/{media}', [\App\Http\Controllers\EventParticipantController::class, 'media'])->middleware('throttle:300,1')->name('events.gallery.media');
 Route::get('/missions', [\App\Http\Controllers\MissionPortalController::class, 'index'])->name('public.missions');
 Route::get('/missions/{team}', [\App\Http\Controllers\MissionPortalController::class, 'show'])->whereNumber('team')->name('public.missions.show');
 Route::get('/courses', [PublicSiteController::class, 'courses'])->name('public.courses');
@@ -119,6 +124,8 @@ Route::middleware(['auth', 'phone.verified'])->group(function (): void {
 
     Route::get('/dashboard', [YouthPortalController::class, 'dashboard'])->name('youth.dashboard');
     Route::post('/check-in', [YouthPortalController::class, 'checkIn'])->middleware('throttle:20,1')->name('youth.check-in');
+    Route::post('/news/{content:slug}/comments', [\App\Http\Controllers\ContentCommentController::class, 'store'])->middleware('throttle:10,1')->name('content.comments.store');
+    Route::delete('/comments/{comment}', [\App\Http\Controllers\ContentCommentController::class, 'destroy'])->name('content.comments.destroy');
     Route::get('/profile', [YouthPortalController::class, 'profile'])->name('youth.profile');
     Route::put('/profile', [YouthPortalController::class, 'updateProfile'])->name('youth.profile.update');
     Route::get('/my-life-groups', [YouthPortalController::class, 'lifeGroups'])->name('youth.life-groups');
@@ -204,6 +211,13 @@ Route::middleware(['auth', 'cms.access', 'two-factor'])->prefix('admin')->name('
     Route::resource('content', ContentController::class)->except(['show', 'create', 'edit']);
     Route::resource('events', EventController::class)->except(['show', 'create', 'edit']);
     Route::put('events/{event}/registrations/{registration}/attendance', [EventController::class, 'updateAttendance'])->name('events.attendance.update');
+    Route::get('events/{event}/check-in', [\App\Http\Controllers\Admin\EventCheckInController::class, 'desk'])->name('events.check-in');
+    Route::post('events/{event}/check-in', [\App\Http\Controllers\Admin\EventCheckInController::class, 'lookup'])->middleware('throttle:120,1')->name('events.check-in.lookup');
+    Route::get('events/check-in/{code}', [\App\Http\Controllers\Admin\EventCheckInController::class, 'ticket'])->name('events.check-in.ticket');
+    Route::post('events/check-in/{code}', [\App\Http\Controllers\Admin\EventCheckInController::class, 'confirm'])->middleware('throttle:120,1')->name('events.check-in.confirm');
+    Route::post('events/{event}/media', [\App\Http\Controllers\Admin\EventCheckInController::class, 'storeMedia'])->name('events.media.store');
+    Route::delete('events/{event}/media/{media}', [\App\Http\Controllers\Admin\EventCheckInController::class, 'destroyMedia'])->name('events.media.destroy');
+    Route::post('events/{event}/thank-you', [\App\Http\Controllers\Admin\EventCheckInController::class, 'sendThankYou'])->middleware('throttle:5,1')->name('events.thank-you');
     Route::post('events/{event}/certificates', [EventController::class, 'issueCertificates'])->middleware('throttle:20,1')->name('events.certificates.issue');
     Route::get('events/{event}/certificates/{certificate}', [EventController::class, 'certificate'])->name('events.certificates.show');
     Route::get('surveys', [\App\Http\Controllers\Admin\SurveyController::class, 'index'])->name('surveys.index');

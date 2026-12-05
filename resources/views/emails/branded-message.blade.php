@@ -44,6 +44,13 @@
                         <h1 style="margin:0 0 18px;font-size:24px;line-height:1.25;color:#111827;">{{ $heading ?? $subjectLine ?? 'Platform update' }}</h1>
                         <div style="font-size:15px;line-height:1.75;color:#374151;white-space:pre-line;">{{ $messageBody }}</div>
 
+                        @if(!empty($inlineImagePng) && isset($message))
+                            <div style="margin:24px 0 0;text-align:center;">
+                                <img src="{{ $message->embedData($inlineImagePng, 'ticket-qr.png', 'image/png') }}" alt="Ticket QR code" width="200" height="200" style="display:inline-block;width:200px;height:200px;border:1px solid #e5e7eb;border-radius:12px;padding:8px;background:#ffffff;">
+                                @if(!empty($inlineImageCaption))<div style="margin-top:8px;font-size:18px;font-weight:800;letter-spacing:3px;color:#111827;font-family:'Courier New',monospace;">{{ $inlineImageCaption }}</div>@endif
+                            </div>
+                        @endif
+
                         @if(!empty($actionUrl))
                             <p style="margin:26px 0 4px;">
                                 <a href="{{ $actionUrl }}" style="display:inline-block;padding:12px 18px;border-radius:10px;background:{{ $primary }};color:#ffffff;text-decoration:none;font-weight:700;">{{ $actionLabel ?? 'Open COU Youth Platform' }}</a>

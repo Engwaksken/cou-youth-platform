@@ -154,15 +154,12 @@
 @if($latestNews->isNotEmpty())
 <section class="home-section">
     <div class="section-head"><div><h2>@pageText('home.news_title')</h2><p class="muted">@pageText('home.news_intro')</p></div><a class="btn" href="{{ route('public.news') }}">Read more</a></div>
-    <div class="grid">
+    <div class="cc-grid">
         @foreach($latestNews->take(3) as $item)
-            <article class="card story-card">
-                <span class="badge badge-sun">{{ ucwords(str_replace('_', ' ', $item->type ?? 'story')) }}</span>
-                <h3>@if(!empty($item->slug))<a href="{{ route('public.news.show', $item->slug) }}" style="color:inherit">{{ $item->title }}</a>@else{{ $item->title }}@endif</h3>
-                <p class="muted">{{ $item->summary ?: \Illuminate\Support\Str::limit(strip_tags($item->body ?? ''), 130) }}</p>
-            </article>
+            @include('partials.content-card', ['item' => $item])
         @endforeach
     </div>
+    @include('partials.content-card-styles')
 </section>
 @endif
 
@@ -265,8 +262,6 @@ body .btn.btn-lg{min-height:46px;padding:10px 20px;font-size:.98rem}
 .event-copy strong{font-size:1.08rem}
 .event-copy small{color:var(--muted);margin-top:2px}
 .event-row>i{color:var(--muted)}
-.story-card{display:flex;flex-direction:column;align-items:flex-start;gap:4px}
-.story-card h3{margin:8px 0 4px}
 .highlight-icon{width:48px;height:48px;border-radius:14px;display:grid;place-items:center;background:var(--sun-soft);color:var(--ink);font-size:1.2rem;margin-bottom:12px}
 .page-card-img{width:100%;height:180px;object-fit:cover;border-radius:14px;margin-bottom:14px}
 

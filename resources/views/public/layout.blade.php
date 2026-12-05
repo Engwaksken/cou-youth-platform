@@ -80,6 +80,7 @@ body>.container{flex:1}
 @media(min-width:901px) and (max-width:1200px){.nav{flex-wrap:wrap}.nav-links{order:3;width:100%;justify-content:center}.auth-actions{margin-left:auto}}
 @media(max-width:640px){.platform-footer-bottom-inner{padding-bottom:148px}}
 </style>
+@stack('head')
 </head>
 <body>
 <a class="skip-link" href="#main-content">Skip to main content</a>

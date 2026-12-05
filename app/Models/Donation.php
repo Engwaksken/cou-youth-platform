@@ -86,6 +86,29 @@ class Donation extends Model
         return $this->membership_fee_id !== null;
     }
 
+    /**
+     * Why a payment failed, for admins: the error from starting it, or the provider's own message
+     * when the provider failed it later (prompt declined, timed out, not enough balance).
+     */
+    public function failureReason(): ?string
+    {
+        $response = is_array($this->gateway_response) ? $this->gateway_response : [];
+        if (filled($response['error'] ?? null)) {
+            return (string) $response['error'];
+        }
+        if (! in_array($this->status, ['failed', 'cancelled'], true)) {
+            return null;
+        }
+        foreach (['statusMessage', 'status_message', 'message', 'reason', 'error_description', 'description'] as $key) {
+            $value = data_get($response, $key);
+            if (is_string($value) && trim($value) !== '') {
+                return trim($value);
+            }
+        }
+
+        return 'The provider marked this payment as failed without giving a reason. Check the transaction in the provider dashboard using the reference.';
+    }
+
     public function campaign(): BelongsTo
     {
         return $this->belongsTo(DonationCampaign::class, 'campaign_id');

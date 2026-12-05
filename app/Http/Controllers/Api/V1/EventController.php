@@ -102,8 +102,13 @@ final class EventController extends Controller
         });
 
         return response()->json([
-            'message' => 'Event registration saved.',
+            'message' => 'Event registration saved. Your ticket has been sent by email/SMS.',
             'data' => $registration,
+            'ticket' => [
+                'code' => $registration->formattedTicketCode(),
+                'url' => $registration->ticketUrl(),
+                'qr_value' => $registration->checkInUrl(),
+            ],
         ], 201);
     }
 }

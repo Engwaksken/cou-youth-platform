@@ -106,10 +106,19 @@ final class PublicSiteController extends Controller
 
         $externalUrl = $content->safeExternalUrl();
 
+        // Approved comments for everyone; a member also sees their own comments still waiting for a moderator.
+        $userId = auth()->id();
+        $comments = $content->comments()
+            ->with('user:id,name')
+            ->where(fn ($q) => $q->where('status', 'approved')->when($userId, fn ($q) => $q->orWhere(fn ($q) => $q->where('user_id', $userId)->where('status', 'pending'))))
+            ->oldest()
+            ->get();
+
         return view('public.news-show', [
             'content' => $content,
             'related' => $related,
             'externalUrl' => $externalUrl,
+            'comments' => $comments,
             'typeLabel' => self::PUBLIC_CONTENT_TYPES[$content->type] ?? ucwords(str_replace('_', ' ', (string) $content->type)),
         ]);
     }
@@ -368,7 +377,7 @@ final class PublicSiteController extends Controller
         $data = $request->validated();
         $userId = $request->user()?->id;
 
-        DB::transaction(function () use ($event, $data, $userId): void {
+        $registration = DB::transaction(function () use ($event, $data, $userId): EventRegistration {
             $lockedEvent = Event::query()->whereKey($event->id)->lockForUpdate()->firstOrFail();
 
             if ($lockedEvent->registration_deadline && now()->gt($lockedEvent->registration_deadline)) {
@@ -384,7 +393,7 @@ final class PublicSiteController extends Controller
                     ->first();
 
                 if ($existing) {
-                    return;
+                    return $existing;
                 }
             }
 
@@ -401,7 +410,7 @@ final class PublicSiteController extends Controller
                 }
             }
 
-            EventRegistration::query()->create([
+            return EventRegistration::query()->create([
                 'event_id' => $lockedEvent->id,
                 'user_id' => $userId,
                 'name' => trim((string) $data['name']),
@@ -412,7 +421,10 @@ final class PublicSiteController extends Controller
             ]);
         });
 
-        return back()->with('success', 'Registration successful.');
+        $sentTo = array_filter([$registration->email ? 'email' : null, $registration->phone ? 'SMS' : null]);
+
+        return redirect()->to($registration->ticketUrl())->with('success', "You're registered! This is your ticket: show the QR code at the entrance."
+            .($sentTo ? ' We have also sent it to you by '.implode(' and ', $sentTo).'.' : ' Take a screenshot or bookmark this page to keep it.'));
     }
 
     private function distanceKm(float $lat1, float $lng1, float $lat2, float $lng2): float

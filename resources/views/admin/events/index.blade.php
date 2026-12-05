@@ -105,6 +105,40 @@
             </div>
         @endif
 
+        @php($eventMedia = $event->relationLoaded('media') ? $event->media : collect())
+        <div class="event-day-tools">
+            <a class="btn btn-primary" href="{{ route('admin.events.check-in', $event) }}"><i class="fas fa-qrcode"></i> Open check-in desk</a>
+            <span class="muted">Every registration gets a ticket QR by email/SMS. Scan it at the door to check people in.</span>
+        </div>
+
+        <section class="event-media-admin">
+            <div class="attendance-head">
+                <h3 class="attendance-title"><i class="fas fa-images"></i> Photos &amp; videos <span class="tab-count">{{ $eventMedia->count() }}</span></h3>
+                @if((int) $event->attended_count > 0)
+                    <form method="post" action="{{ route('admin.events.thank-you', $event) }}">@csrf
+                        <button class="btn btn-light" title="Email/SMS everyone marked as attended who has not been thanked yet"><i class="fas fa-heart"></i> Send thank-you{{ $eventMedia->isNotEmpty() ? ' with photos' : '' }}</button>
+                    </form>
+                @endif
+            </div>
+            <p class="muted event-media-note">Only people checked in as attended (and staff) can see these. @if($event->thank_you_sent_at)Thank-you last sent {{ $event->thank_you_sent_at->format('j M Y, g:i A') }}; sending again only reaches attendees not yet thanked.@else Upload the photos first, then send the thank-you so it includes the download link.@endif</p>
+            <form method="post" action="{{ route('admin.events.media.store', $event) }}" enctype="multipart/form-data" class="event-media-upload">@csrf
+                <input type="file" name="files[]" multiple required accept="image/jpeg,image/png,image/webp,image/heic,video/mp4,video/webm,video/quicktime,.m4v">
+                <input name="caption" maxlength="200" placeholder="Caption (optional, applies to this batch)">
+                <button class="btn btn-primary"><i class="fas fa-upload"></i> Upload</button>
+            </form>
+            @if($eventMedia->isNotEmpty())
+                <div class="event-media-grid">
+                    @foreach($eventMedia as $item)
+                        <div class="event-media-tile">
+                            @if($item->isVideo())<video src="{{ route('events.gallery.media', [$event, $item]) }}" preload="metadata" muted></video><span class="event-media-kind"><i class="fas fa-play"></i></span>@else<img src="{{ route('events.gallery.media', [$event, $item]) }}" alt="" loading="lazy">@endif
+                            <form method="post" action="{{ route('admin.events.media.destroy', [$event, $item]) }}">@csrf @method('DELETE')<button class="icon-btn" title="Remove"><i class="fas fa-trash"></i></button></form>
+                        </div>
+                    @endforeach
+                </div>
+                <a class="btn btn-light" href="{{ route('events.gallery', $event) }}" target="_blank"><i class="fas fa-arrow-up-right-from-square"></i> View gallery as attendees see it</a>
+            @endif
+        </section>
+
         @php($certified = $event->registrations->filter(fn ($r) => $r->certificate)->count())
         <div class="attendance-head">
             <h3 class="attendance-title"><i class="fas fa-clipboard-check"></i> Attendance</h3>
@@ -119,7 +153,7 @@
         <div class="table-wrap attendance-table"><table><thead><tr><th>Participant</th><th>Contact</th><th>Registration</th><th>Attendance</th><th>Certificate</th><th>Update</th></tr></thead><tbody>
             @forelse($event->registrations as $registration)
                 <tr>
-                    <td><strong>{{ $registration->name ?: $registration->user?->name ?: 'Youth member' }}</strong></td>
+                    <td><strong>{{ $registration->name ?: $registration->user?->name ?: 'Youth member' }}</strong>@if($registration->ticket_code)<small class="ticket-code">Ticket {{ $registration->formattedTicketCode() }}</small>@endif</td>
                     <td>{{ $registration->phone ?: $registration->email ?: '—' }}</td>
                     <td>{{ ucfirst($registration->status ?: 'registered') }}</td>
                     <td><span class="badge {{ $registration->attendance_status==='attended'?'badge-success':($registration->attendance_status==='absent'?'badge-danger':'badge-warning') }}">{{ ucfirst($registration->attendance_status ?: 'registered') }}</span>@if($registration->attended_at)<small>{{ $registration->attended_at->format('d M Y H:i') }}</small>@endif</td>
@@ -143,5 +177,6 @@
 <style>
 .event-stats{grid-template-columns:repeat(4,minmax(0,1fr))}.event-stat{border-left:5px solid var(--tone)}.event-stat .stat-icon{color:var(--tone);background:#f6f4fb}.event-bars{display:grid;gap:12px}.event-bar-row{display:grid;grid-template-columns:90px 1fr 40px;gap:10px;align-items:center}.event-bar-row>span{font-size:0.8125rem;font-weight:700}.event-bar-track{height:12px;background:#f3f4f6;border-radius:99px;overflow:hidden}.event-bar-track span{display:block;height:100%;background:var(--primary);border-radius:99px}.attendance-summary{display:grid;grid-template-columns:repeat(4,1fr);gap:10px;margin-bottom:18px}.attendance-summary>div{display:grid;grid-template-columns:36px 1fr;grid-template-rows:auto auto;gap:0 10px;align-items:center;padding:12px;border:1px solid #e5e7eb;border-radius:10px}.attendance-summary i{grid-row:1/3;width:36px;height:36px;display:grid;place-items:center;border-radius:10px;background:#f2edfa;color:var(--primary)}.attendance-summary strong{font-size:1.25rem;line-height:1}.attendance-summary span{font-size:0.75rem;color:var(--muted)}.event-qr-card{display:flex;justify-content:space-between;align-items:center;gap:18px;margin:18px 0;padding:16px;border:1px solid #e5e7eb;border-radius:10px;background:#faf9fc}.event-qr-card>div{display:grid;gap:8px}.event-qr-card span{font-size:0.75rem;color:var(--muted);font-weight:700}.event-qr-card img{border-radius:10px}.attendance-title{margin:22px 0 10px}.form-section{margin:8px 0 -4px;font-size:.8rem;text-transform:uppercase;letter-spacing:.06em;color:var(--primary)}.field-hint{display:block;font-weight:500;color:var(--muted);margin-top:4px}.poster-current{display:flex;gap:14px;align-items:center;flex-wrap:wrap}.poster-current img{width:160px;height:90px;object-fit:cover;border-radius:8px;border:1px solid #e5e7eb}.event-view-poster{width:100%;max-height:260px;object-fit:cover;border-radius:10px;margin-bottom:14px}.attendance-form{display:flex;gap:7px;align-items:center}.attendance-form select{min-width:110px;border:1px solid #d1d5db;border-radius:8px;padding:8px;background:#fff}.attendance-form .btn{min-height:38px;padding:8px 10px}.attendance-table small{display:block;color:var(--muted);margin-top:3px}@media(max-width:900px){.event-stats,.attendance-summary{grid-template-columns:repeat(2,1fr)}}@media(max-width:600px){.event-stats,.attendance-summary{grid-template-columns:1fr}.event-qr-card{flex-direction:column;align-items:flex-start}.attendance-form{min-width:180px}}
 .attendance-head{display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap}.certificate-issue{display:flex;align-items:center;gap:10px;flex-wrap:wrap}.certificate-issue .muted{font-size:.85rem}
+.event-day-tools{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin:16px 0;padding:14px;border:1px dashed var(--border,#e5e7eb);border-radius:12px}.event-media-admin{margin:8px 0 18px}.event-media-note{margin:0 0 10px;font-size:.85rem}.event-media-upload{display:flex;gap:8px;flex-wrap:wrap;align-items:center;margin-bottom:12px}.event-media-upload input[name=caption]{flex:1;min-width:180px}.event-media-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(110px,1fr));gap:8px;margin-bottom:10px}.event-media-tile{position:relative;aspect-ratio:1;border-radius:10px;overflow:hidden;background:#0f0a1e}.event-media-tile img,.event-media-tile video{width:100%;height:100%;object-fit:cover;display:block}.event-media-tile form{position:absolute;top:4px;right:4px}.event-media-tile .icon-btn{background:rgba(255,255,255,.92)}.event-media-kind{position:absolute;left:6px;bottom:6px;color:#fff;font-size:.8rem;text-shadow:0 1px 3px #000}.ticket-code{display:block;font-family:ui-monospace,Menlo,Consolas,monospace;color:var(--muted);letter-spacing:.06em}
 </style>
 @endsection

@@ -64,6 +64,8 @@
                     @else
                         <span class="badge">{{ ucfirst(str_replace('_', ' ', $attendance)) }}</span>
                     @endif
+                    @if($event && $registration->ticket_code && $attendance !== 'attended' && $registration->status !== 'cancelled')<a class="btn btn-primary" href="{{ route('events.ticket', $registration) }}"><i class="fas fa-qrcode"></i> Show QR</a>@endif
+                    @if($event && $attendance === 'attended' && $event->media_count)<a class="btn btn-primary" href="{{ route('events.gallery', $event) }}"><i class="fas fa-images"></i> Photos ({{ $event->media_count }})</a>@endif
                     @if($event)<a class="btn btn-ghost" href="{{ route('public.events.show', $event) }}">Details <i class="fas fa-arrow-right"></i></a>@endif
                 </div>
             </article>

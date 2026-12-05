@@ -68,61 +68,18 @@
 @endif
 
 
-<div class="grid">
-    @forelse($items as $item)
-        <article class="card">
-            @if($item->featured_image || $item->video_path || $item->embed_url)
-                <a class="news-media" href="{{ route('public.news.show', $item) }}" tabindex="-1" aria-hidden="true">
-                    @if($item->featured_image)<img src="{{ $item->image_url }}" alt="" loading="lazy">@else<span class="news-media-fallback"><i class="fas fa-film"></i></span>@endif
-                    @if($item->video_path || $item->embed_url)<span class="news-play"><i class="fas fa-play"></i></span>@endif
-                </a>
-            @endif
-            <div class="news-badges">
-                <span class="badge">
-                    {{ ucwords(str_replace('_', ' ', $item->type ?? 'update')) }}
-                </span>
-
-                @if($item->is_official)
-                    <span class="badge badge-official" title="Published by authorised Church of Uganda staff as an official communication">
-                        <i class="fas fa-circle-check" aria-hidden="true"></i> Official Church communication
-                    </span>
-                @else
-                    <span class="badge badge-unofficial" title="Ministry content that is not an official Church statement">
-                        Not an official statement
-                    </span>
-                @endif
-            </div>
-
-            <h3 style="margin-top:12px">
-                <a class="news-title-link" href="{{ route('public.news.show', $item) }}">{{ $item->title }}</a>
-            </h3>
-
-            <p class="muted">
-                {{
-                    $item->summary
-                        ?: \Illuminate\Support\Str::limit(
-                            strip_tags($item->body ?? ''),
-                            160
-                        )
-                }}
-            </p>
-
-            <a class="news-read-more" href="{{ route('public.news.show', $item) }}" aria-label="Read {{ $item->title }}">Read more <i class="fas fa-arrow-right" aria-hidden="true"></i></a>
-
-            <small class="muted">
-                {{
-                    optional(
-                        $item->published_at ?: $item->created_at
-                    )->format('d M Y')
-                }}
-            </small>
-        </article>
-    @empty
-        <div class="card">
-            @pageText('news.empty')
-        </div>
-    @endforelse
-</div>
+@if($items->count())
+    <div class="cc-grid">
+        @foreach($items as $item)
+            @include('partials.content-card', ['item' => $item, 'excerpt' => 160])
+        @endforeach
+    </div>
+@else
+    <div class="card">
+        @pageText('news.empty')
+    </div>
+@endif
+@include('partials.content-card-styles')
 
 
 <div class="pagination">
@@ -229,75 +186,15 @@
         color: #fff;
     }
 
-    .news-title-link {
-        color: inherit;
-    }
 
-    .news-media {
-        position: relative;
-        display: block;
-        margin: -4px -4px 14px;
-        border-radius: 14px;
-        overflow: hidden;
-        aspect-ratio: 16 / 9;
-        background: #101828;
-    }
 
-    .news-media img {
-        display: block;
-        width: 100%;
-        height: 100%;
-        object-fit: cover;
-    }
 
-    .news-media-fallback {
-        display: grid;
-        place-items: center;
-        height: 100%;
-        color: #fff;
-        font-size: 2rem;
-        opacity: .6;
-    }
 
-    .news-play {
-        position: absolute;
-        inset: 0;
-        margin: auto;
-        width: 54px;
-        height: 54px;
-        display: grid;
-        place-items: center;
-        border-radius: 50%;
-        background: rgba(0, 0, 0, .6);
-        color: #fff;
-    }
 
-    .news-title-link:hover {
-        color: var(--primary);
-    }
 
-    .news-read-more {
-        display: inline-block;
-        color: var(--primary);
-        font-weight: 800;
-        margin: 4px 12px 0 0;
-    }
 
-    .news-badges {
-        display: flex;
-        gap: 6px;
-        flex-wrap: wrap;
-    }
 
-    .badge-official {
-        background: #dcfce7;
-        color: #166534;
-    }
 
-    .badge-unofficial {
-        background: #f2f4f7;
-        color: #475467;
-    }
 
     .page-cards-grid {
         margin-top: 36px;

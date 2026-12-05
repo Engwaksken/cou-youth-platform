@@ -58,6 +58,11 @@ class Content extends Model
         return $this->belongsTo(OrganisationUnit::class);
     }
 
+    public function comments()
+    {
+        return $this->hasMany(ContentComment::class);
+    }
+
     public function getImageUrlAttribute(): ?string
     {
         return PublicFile::url($this->featured_image);
@@ -72,6 +77,36 @@ class Content extends Model
     public function getEmbedUrlAttribute(): ?string
     {
         return VideoEmbed::url($this->safeExternalUrl());
+    }
+
+    /** Picture for cards: the uploaded image, else the YouTube still of the linked video. */
+    public function thumbnailUrl(): ?string
+    {
+        return $this->image_url ?: VideoEmbed::thumbnail($this->safeExternalUrl());
+    }
+
+    public function hasVideo(): bool
+    {
+        return (bool) $this->video_path || (bool) $this->embed_url;
+    }
+
+    /** Rough reading time of the body, in whole minutes (at least 1). */
+    public function readingMinutes(): int
+    {
+        return max(1, (int) ceil(str_word_count(strip_tags((string) $this->body)) / 200));
+    }
+
+    /** The body as paragraphs: blank lines split paragraphs, single line breaks are kept. */
+    public function bodyParagraphs(): array
+    {
+        $text = trim(str_replace(["\r\n", "\r"], "\n", (string) $this->body));
+
+        return $text === '' ? [] : array_values(array_filter(array_map('trim', preg_split('/\n\s*\n/', $text))));
+    }
+
+    public function typeLabel(): string
+    {
+        return ucwords(str_replace('_', ' ', (string) ($this->type ?: 'story')));
     }
 
     /** The external link, only when it is a plain http(s) address safe to put in an href. */
@@ -90,7 +125,7 @@ class Content extends Model
     {
         return array_keys(array_filter([
             'image' => (bool) $this->featured_image,
-            'video' => (bool) $this->video_path || (bool) $this->embed_url,
+            'video' => $this->hasVideo(),
             'link' => $this->safeExternalUrl() !== null && ! $this->embed_url,
         ]));
     }

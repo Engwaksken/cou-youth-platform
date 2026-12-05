@@ -36,6 +36,7 @@ class Event extends Model
         'contact_name',
         'contact_phone',
         'contact_email',
+        'thank_you_sent_at',
     ];
 
     protected $casts = [
@@ -46,6 +47,7 @@ class Event extends Model
         'registration_required' => 'boolean',
         'allow_external_registration' => 'boolean',
         'fee' => 'decimal:2',
+        'thank_you_sent_at' => 'datetime',
     ];
 
     public function organisationUnit(): BelongsTo
@@ -67,6 +69,11 @@ class Event extends Model
     public function registrationUrl(): string
     {
         return route('public.event.register', $this->qr_token);
+    }
+
+    public function media(): HasMany
+    {
+        return $this->hasMany(EventMedia::class)->orderBy('id');
     }
 
     public function registrations(): HasMany
