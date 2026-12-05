@@ -70,7 +70,30 @@
 @if($unitType === 'fellowship')<p class="near-status" role="status"><i class="fas fa-people-roof" aria-hidden="true"></i> Showing fellowships. <a href="{{ route('public.churches') }}">Show all churches</a></p>@endif
 <div class="near-me">
     @if($near)
-        <p class="near-status" role="status"><i class="fas fa-location-crosshairs" aria-hidden="true"></i> Showing churches nearest to you. <a href="{{ route('public.churches') }}">Show all</a></p>
+        @php
+            $within = $near['within'] ?? 25;
+            $nearest = $items->first()?->distance_km;
+            $kmText = fn ($km) => $km < 1 ? 'less than 1 km' : number_format($km, $km < 10 ? 1 : 0).' km';
+        @endphp
+        <div class="near-result" role="status">
+            @if($items->total() === 0)
+                <p class="near-status"><i class="fas fa-map-location-dot" aria-hidden="true"></i> No churches have a map location yet, so we can't tell which are near you. Search by name or place instead.</p>
+            @elseif(! empty($near['fallback']))
+                <p class="near-status"><i class="fas fa-location-crosshairs" aria-hidden="true"></i> No churches within {{ $within }} km of you. These are the nearest, starting {{ $kmText($nearest) }} away.</p>
+            @else
+                <p class="near-status"><i class="fas fa-location-crosshairs" aria-hidden="true"></i> {{ $items->total() }} {{ \Illuminate\Support\Str::plural('church', $items->total()) }} within {{ $within }} km of you, nearest first.</p>
+            @endif
+            <nav class="near-distances" aria-label="Distance">
+                <span>Within</span>
+                @foreach(\App\Http\Controllers\PublicSiteController::NEAR_DISTANCES_KM as $km)
+                    <a class="near-chip {{ $km === $within ? 'is-active' : '' }}" href="{{ request()->fullUrlWithQuery(['within' => $km, 'page' => null]) }}" @if($km === $within) aria-current="true" @endif>{{ $km }} km</a>
+                @endforeach
+                <a class="near-clear" href="{{ route('public.churches', array_filter(['type' => $unitType])) }}">Show all churches</a>
+            </nav>
+            @if(($near['unmapped'] ?? 0) > 0)
+                <p class="muted near-note"><i class="fas fa-circle-info" aria-hidden="true"></i> {{ $near['unmapped'] }} {{ \Illuminate\Support\Str::plural('church', $near['unmapped']) }} without a map location {{ $near['unmapped'] === 1 ? 'is' : 'are' }} not included. Search by name to find {{ $near['unmapped'] === 1 ? 'it' : 'them' }}.</p>
+            @endif
+        </div>
     @else
         <button type="button" class="btn btn-primary" id="near-me-btn"><i class="fas fa-location-crosshairs" aria-hidden="true"></i> Churches near me</button>
         <small class="muted">Uses your location once to sort the list. It isn't saved.</small>
@@ -585,7 +608,7 @@
             width: 100%;
         }
     }
-.near-me{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 18px}.near-status{margin:0;font-weight:700}.near-error{width:100%;margin:0;color:#991b1b}.church-distance{font-weight:800;color:var(--primary);margin:4px 0}
+.near-me{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:0 0 18px}.near-result{width:100%;display:grid;gap:10px}.near-distances{display:flex;gap:6px;align-items:center;flex-wrap:wrap}.near-distances>span{font-weight:700;margin-right:2px}.near-chip{padding:6px 12px;border-radius:999px;border:1px solid var(--border);background:var(--surface,#fff);color:var(--text);font-weight:700;font-size:.88rem}.near-chip:hover{border-color:var(--primary);color:var(--primary)}.near-chip.is-active{background:var(--primary);border-color:var(--primary);color:#fff}.near-clear{margin-left:6px;font-weight:700;color:var(--primary)}.near-note{margin:0;font-size:.88rem}.near-status{margin:0;font-weight:700}.near-error{width:100%;margin:0;color:#991b1b}.church-distance{font-weight:800;color:var(--primary);margin:4px 0}
 </style>
 
 @endsection

@@ -23,7 +23,7 @@ final class ProductionHardeningTest extends TestCase
             ->assertHeader('X-Content-Type-Options', 'nosniff')
             ->assertHeader('X-Frame-Options', 'SAMEORIGIN')
             ->assertHeader('Referrer-Policy', 'strict-origin-when-cross-origin')
-            ->assertHeader('Permissions-Policy', 'camera=(), microphone=(), geolocation=(self)');
+            ->assertHeader('Permissions-Policy', 'camera=(self), microphone=(), geolocation=(self)');
     }
 
     public function test_admin_login_rejects_valid_account_without_cms_access(): void

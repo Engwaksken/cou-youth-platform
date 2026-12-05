@@ -27,6 +27,11 @@ use Illuminate\View\View;
 
 final class PublicSiteController extends Controller
 {
+    /** Distance choices for "Churches near me", in km. */
+    public const NEAR_DISTANCES_KM = [5, 10, 25, 50, 100];
+
+    public const NEAR_DEFAULT_KM = 25;
+
     /** @return array{slides: Collection<int, PageSlide>, cards: Collection<int, PageCard>} */
     private function pageContent(string $page): array
     {
@@ -240,33 +245,44 @@ final class PublicSiteController extends Controller
                 ->orWhereHas('organisationUnit', fn ($unit) => $unit->where('name', 'like', "%{$search}%")));
         }
 
-        // "Near me": the browser sends rounded coordinates (about 1 km), used only to sort
-        // this page and never stored.
+        // "Near me": the browser sends rounded coordinates (about 1 km), used only for this page and
+        // never stored. Only churches with a map location within the chosen distance are listed,
+        // nearest first; if none are that close, the nearest ones are shown with a note.
         $near = null;
         $lat = filter_var($request->query('lat'), FILTER_VALIDATE_FLOAT);
         $lng = filter_var($request->query('lng'), FILTER_VALIDATE_FLOAT);
         if ($lat !== false && $lng !== false && $lat >= -90 && $lat <= 90 && $lng >= -180 && $lng <= 180) {
-            $near = ['lat' => round($lat, 2), 'lng' => round($lng, 2)];
+            $within = (int) $request->query('within', self::NEAR_DEFAULT_KM);
+            $within = in_array($within, self::NEAR_DISTANCES_KM, true) ? $within : self::NEAR_DEFAULT_KM;
+            $near = ['lat' => round($lat, 2), 'lng' => round($lng, 2), 'within' => $within, 'fallback' => false];
             $scale = cos(deg2rad($near['lat']));
-            // Equirectangular approximation: accurate enough to rank nearby churches.
-            // Churches without map coordinates still show, after the mapped ones.
-            $query->orderByRaw('CASE WHEN latitude IS NULL OR longitude IS NULL THEN 1 ELSE 0 END')
-                ->orderByRaw(
-                    '((latitude - ?) * (latitude - ?)) + (((longitude - ?) * ?) * ((longitude - ?) * ?))',
-                    [$near['lat'], $near['lat'], $near['lng'], $scale, $near['lng'], $scale],
-                );
+            // Equirectangular distance in degrees squared: accurate enough at church-finding distances.
+            $distance = '((latitude - ?) * (latitude - ?)) + (((longitude - ?) * ?) * ((longitude - ?) * ?))';
+            $bindings = [$near['lat'], $near['lat'], $near['lng'], $scale, $near['lng'], $scale];
+
+            $near['unmapped'] = (clone $query)->where(fn ($q) => $q->whereNull('latitude')->orWhereNull('longitude'))->count();
+            $query->whereNotNull('latitude')->whereNotNull('longitude');
+            // The limit is written as a number, not bound: a bound value arrives as text, and SQLite
+            // ranks every number below any text, which would let every church through. It comes from
+            // the fixed NEAR_DISTANCES_KM list, so it is safe in the SQL.
+            $limit = sprintf('%.10F', ($within / 111.32) ** 2);
+            $inRange = (clone $query)->whereRaw($distance.' <= '.$limit, $bindings);
+            if ($inRange->exists()) {
+                $query = $inRange;
+            } else {
+                $near['fallback'] = true;
+            }
+            $query->orderByRaw($distance, $bindings);
         } else {
             $query->latest();
         }
 
         $items = $query->paginate(12)->withQueryString();
         if ($near !== null) {
-            $items->getCollection()
-                ->filter(fn (ChurchLocation $church) => $church->latitude !== null && $church->longitude !== null)
-                ->each(fn (ChurchLocation $church) => $church->setAttribute(
-                    'distance_km',
-                    $this->distanceKm($near['lat'], $near['lng'], (float) $church->latitude, (float) $church->longitude),
-                ));
+            $items->getCollection()->each(fn (ChurchLocation $church) => $church->setAttribute(
+                'distance_km',
+                $this->distanceKm($near['lat'], $near['lng'], (float) $church->latitude, (float) $church->longitude),
+            ));
         }
 
         return view('public.churches', array_merge(

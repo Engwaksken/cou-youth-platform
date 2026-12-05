@@ -18,8 +18,8 @@ final class SecurityHeaders
         $response->headers->set('X-Content-Type-Options', 'nosniff');
         $response->headers->set('X-Frame-Options', 'SAMEORIGIN');
         $response->headers->set('Referrer-Policy', 'strict-origin-when-cross-origin');
-        // Geolocation stays allowed for our own pages: "Churches near me" needs it.
-        $response->headers->set('Permissions-Policy', 'camera=(), microphone=(), geolocation=(self)');
+        // Our own pages may use location ("Churches near me") and the camera (event check-in scanner).
+        $response->headers->set('Permissions-Policy', 'camera=(self), microphone=(), geolocation=(self)');
 
         if (app()->environment('production') && $request->isSecure()) {
             $response->headers->set(

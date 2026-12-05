@@ -92,20 +92,54 @@ class LibraryLocatorNotificationsTest extends TestCase
 
     // Church locator
 
-    public function test_churches_near_me_sorts_by_distance(): void
+    public function test_churches_near_me_lists_only_churches_within_the_chosen_distance(): void
     {
         $kampala = OrganisationUnit::query()->create(['name' => 'Kampala Cathedral', 'type' => 'parish']);
+        $entebbe = OrganisationUnit::query()->create(['name' => 'Entebbe Parish', 'type' => 'parish']);
         $gulu = OrganisationUnit::query()->create(['name' => 'Gulu Parish', 'type' => 'parish']);
+        $unmapped = OrganisationUnit::query()->create(['name' => 'Unmapped Parish', 'type' => 'parish']);
         ChurchLocation::query()->create(['organisation_unit_id' => $gulu->id, 'latitude' => 2.78, 'longitude' => 32.30]);
+        ChurchLocation::query()->create(['organisation_unit_id' => $entebbe->id, 'latitude' => 0.06, 'longitude' => 32.46]);
         ChurchLocation::query()->create(['organisation_unit_id' => $kampala->id, 'latitude' => 0.31, 'longitude' => 32.58]);
+        ChurchLocation::query()->create(['organisation_unit_id' => $unmapped->id]);
 
+        // Default 25 km from central Kampala: Kampala only (Entebbe ~32 km, Gulu ~270 km).
         $this->get(route('public.churches', ['lat' => '0.32', 'lng' => '32.58']))
             ->assertOk()
-            ->assertSee('Showing churches nearest to you')
-            ->assertSeeInOrder(['Kampala Cathedral', 'Gulu Parish'])
+            ->assertSee('1 church within 25 km of you')
+            ->assertSee('Kampala Cathedral')
+            ->assertDontSee('Entebbe Parish')
+            ->assertDontSee('Gulu Parish')
+            ->assertSee('1 church without a map location is not included')
             ->assertSee('km away');
 
+        // Widening to 50 km brings in Entebbe, nearest first.
+        $this->get(route('public.churches', ['lat' => '0.32', 'lng' => '32.58', 'within' => 50]))
+            ->assertSee('2 churches within 50 km')
+            ->assertSeeInOrder(['Kampala Cathedral', 'Entebbe Parish'])
+            ->assertDontSee('Gulu Parish');
+
+        // Nothing close (far north-east): show the nearest ones and say so.
+        $this->get(route('public.churches', ['lat' => '3.50', 'lng' => '34.00']))
+            ->assertSee('No churches within 25 km of you')
+            ->assertSeeInOrder(['Gulu Parish', 'Kampala Cathedral']);
+
         $this->get(route('public.churches', ['lat' => '999', 'lng' => 'abc']))->assertOk()->assertSee('Churches near me');
+    }
+
+    public function test_admin_church_location_rejects_swapped_or_out_of_uganda_coordinates(): void
+    {
+        $admin = User::factory()->create();
+        UserOrganisationRole::query()->create(['user_id' => $admin->id, 'role' => 'super_admin', 'is_active' => true]);
+        config(['cou_auth.admin_two_factor' => false]);
+        $unit = OrganisationUnit::query()->create(['name' => 'Mbarara Parish', 'type' => 'parish']);
+
+        $this->actingAs($admin)->post(route('admin.church-locations.store'), ['organisation_unit_id' => $unit->id, 'latitude' => 30.65, 'longitude' => -0.61])
+            ->assertSessionHasErrors(['latitude' => 'The latitude and longitude look swapped. In Uganda the latitude is small (about -1.5 to 4.2) and the longitude about 29.5 to 35.']);
+        $this->post(route('admin.church-locations.store'), ['organisation_unit_id' => $unit->id, 'latitude' => 51.5, 'longitude' => -0.12])
+            ->assertSessionHasErrors('latitude');
+        $this->post(route('admin.church-locations.store'), ['organisation_unit_id' => $unit->id, 'latitude' => -0.61, 'longitude' => 30.65])
+            ->assertSessionHasNoErrors();
     }
 
     // Notification topics

@@ -144,8 +144,23 @@ final class ChurchLocationController extends Controller
             // One location per church; its name comes from the church unit.
             'organisation_unit_id' => ['required', 'exists:organisation_units,id', Rule::unique('church_locations', 'organisation_unit_id')->ignore($location?->id)],
             'address' => 'nullable|string|max:500',
-            'latitude' => 'nullable|numeric|between:-90,90',
-            'longitude' => 'nullable|numeric|between:-180,180',
+            // Both or neither, and inside Uganda: a swapped pair would put the church thousands of km
+            // away and break "Churches near me".
+            'latitude' => ['nullable', 'required_with:longitude', 'numeric', function (string $attribute, mixed $value, \Closure $fail) use ($request): void {
+                $lng = $request->input('longitude');
+                if (! is_numeric($value) || ! is_numeric($lng)) {
+                    return;
+                }
+                [$latMin, $latMax] = \App\Services\Organisation\ChurchImport::LAT_RANGE;
+                [$lngMin, $lngMax] = \App\Services\Organisation\ChurchImport::LNG_RANGE;
+                $inside = fn (float $la, float $lo): bool => $la >= $latMin && $la <= $latMax && $lo >= $lngMin && $lo <= $lngMax;
+                if (! $inside((float) $value, (float) $lng)) {
+                    $fail($inside((float) $lng, (float) $value)
+                        ? 'The latitude and longitude look swapped. In Uganda the latitude is small (about -1.5 to 4.2) and the longitude about 29.5 to 35.'
+                        : 'That location is outside Uganda. Copy the coordinates from Google Maps, for example 0.3136, 32.5811.');
+                }
+            }],
+            'longitude' => 'nullable|required_with:latitude|numeric|between:-180,180',
             'service_times' => 'nullable|string|max:1000',
             'youth_fellowship_times' => 'nullable|string|max:1000',
             'phone' => 'nullable|string|max:40',

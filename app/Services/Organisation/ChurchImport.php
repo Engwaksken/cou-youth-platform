@@ -61,9 +61,9 @@ final class ChurchImport
     ];
 
     /** Rough box around Uganda, to catch swapped or mistyped coordinates. */
-    private const LAT_RANGE = [-1.6, 4.4];
+    public const LAT_RANGE = [-1.6, 4.4];
 
-    private const LNG_RANGE = [29.4, 35.1];
+    public const LNG_RANGE = [29.4, 35.1];
 
     public const MAX_ROWS = 20000;
 
