@@ -250,6 +250,10 @@ Route::middleware(['auth', 'cms.access', 'two-factor'])->prefix('admin')->name('
     Route::post('work-plans', [PlanningFinanceController::class, 'storeWorkPlan'])->name('work-plans.store');
     Route::put('work-plans/{id}', [PlanningFinanceController::class, 'updateWorkPlan'])->name('work-plans.update');
     Route::delete('work-plans/{id}', [PlanningFinanceController::class, 'destroyWorkPlan'])->name('work-plans.destroy');
+    Route::get('work-plans/{id}', [\App\Http\Controllers\Admin\WorkPlanController::class, 'show'])->whereNumber('id')->name('work-plans.show');
+    Route::post('work-plans/{id}/{section}', [\App\Http\Controllers\Admin\WorkPlanController::class, 'storeItem'])->whereNumber('id')->whereIn('section', ['outcomes', 'milestones', 'activities', 'risks'])->name('work-plans.items.store');
+    Route::put('work-plans/{id}/{section}/{item}', [\App\Http\Controllers\Admin\WorkPlanController::class, 'updateItem'])->whereNumber(['id', 'item'])->whereIn('section', ['outcomes', 'milestones', 'activities', 'risks'])->name('work-plans.items.update');
+    Route::delete('work-plans/{id}/{section}/{item}', [\App\Http\Controllers\Admin\WorkPlanController::class, 'destroyItem'])->whereNumber(['id', 'item'])->whereIn('section', ['outcomes', 'milestones', 'activities', 'risks'])->name('work-plans.items.destroy');
 
     Route::get('annual-themes', [PlanningFinanceController::class, 'themes'])->name('annual-themes.index');
     Route::post('annual-themes', [PlanningFinanceController::class, 'storeTheme'])->name('annual-themes.store');

@@ -24,13 +24,19 @@ class PlanningFinanceController extends Controller
             $query->where(fn ($x) => $x->where('title', 'like', $q)->orWhere('objective', 'like', $q)->orWhere('activity', 'like', $q));
         }
         $plans = $query->paginate(12)->withQueryString();
+        $ids = $plans->pluck('id');
+        $counts = fn (string $table) => $ids->isEmpty() || ! Schema::hasTable($table) ? collect()
+            : DB::table($table)->whereIn('work_plan_id', $ids)->selectRaw('work_plan_id, COUNT(*) n')->groupBy('work_plan_id')->pluck('n', 'work_plan_id');
+        $activityCounts = $counts('work_plan_activities');
+        $milestoneCounts = $counts('work_plan_milestones');
+        $outcomeCounts = $counts('work_plan_outcomes');
         $stats = [
             'total' => DB::table('annual_work_plans')->count(),
             'active' => DB::table('annual_work_plans')->whereIn('status', ['planned','in_progress'])->count(),
             'completed' => DB::table('annual_work_plans')->where('status', 'completed')->count(),
             'budget' => (float) DB::table('annual_work_plans')->sum('budget'),
         ];
-        return view('admin.planning.work-plans', compact('plans','stats'));
+        return view('admin.planning.work-plans', compact('plans','stats','activityCounts','milestoneCounts','outcomeCounts'));
     }
 
     public function storeWorkPlan(Request $request)
@@ -38,8 +44,9 @@ class PlanningFinanceController extends Controller
         $data = $this->validateWorkPlan($request);
         $data['created_by'] = auth()->id();
         $data['created_at'] = $data['updated_at'] = now();
-        DB::table('annual_work_plans')->insert($data);
-        return back()->with('success', 'Annual work plan created.');
+        $id = DB::table('annual_work_plans')->insertGetId($data);
+        // Straight on to the full plan: outcomes, milestones, activities and risks.
+        return redirect()->route('admin.work-plans.show', $id)->with('success', 'Work plan created. Now add its outcomes, milestones, activities and risks.');
     }
 
     public function updateWorkPlan(Request $request, int $id)
@@ -47,13 +54,15 @@ class PlanningFinanceController extends Controller
         $data = $this->validateWorkPlan($request);
         $data['updated_at'] = now();
         DB::table('annual_work_plans')->where('id', $id)->update($data);
+        // With activities, progress comes from them rather than the typed figure.
+        app(\App\Services\Planning\WorkPlanProgress::class)->refresh($id);
         return back()->with('success', 'Annual work plan updated.');
     }
 
     public function destroyWorkPlan(int $id)
     {
         DB::table('annual_work_plans')->where('id', $id)->delete();
-        return back()->with('success', 'Annual work plan deleted.');
+        return redirect()->route('admin.work-plans.index')->with('success', 'Annual work plan deleted.');
     }
 
     private function validateWorkPlan(Request $request): array
