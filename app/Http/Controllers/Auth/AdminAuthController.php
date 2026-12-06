@@ -52,6 +52,7 @@ final class AdminAuthController extends Controller
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        return redirect()->route('admin.login');
+        // Admins land on the website after signing out, like everyone else.
+        return redirect()->route('home');
     }
 }

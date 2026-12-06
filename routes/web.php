@@ -90,8 +90,10 @@ Route::middleware('guest')->group(function (): void {
 });
 
 // Identity steps that must work before the phone is verified or two-step sign-in is done.
+// Logging out works even when already signed out (e.g. the session ran out): it always ends on the website.
+Route::post('/logout', [YouthAuthController::class, 'logout'])->name('logout');
+
 Route::middleware('auth')->group(function (): void {
-    Route::post('/logout', [YouthAuthController::class, 'logout'])->name('logout');
 
     // Verify the account by email (default) or mobile number.
     Route::get('/verify', [AccountVerificationController::class, 'show'])->name('verify.show');
