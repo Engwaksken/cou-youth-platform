@@ -430,5 +430,6 @@ document.addEventListener('DOMContentLoaded', () => {
 </script>
 @include('partials.responsive-tables')
 @include('partials.image-compress')
+@include('partials.auto-filter')
 </body>
 </html>

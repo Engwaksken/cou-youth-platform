@@ -155,5 +155,6 @@
 @include('partials.responsive-tables')
 @include('partials.mobile-navigation')
 @include('partials.image-compress')
+@include('partials.auto-filter')
 </body>
 </html>

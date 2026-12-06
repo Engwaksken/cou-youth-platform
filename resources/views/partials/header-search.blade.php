@@ -6,7 +6,7 @@
 @once
 <dialog class="search-dialog" id="searchDialog" aria-labelledby="searchDialogTitle">
     <h2 class="sr-only" id="searchDialogTitle">Search the site</h2>
-    <form class="search-dialog-form" method="GET" action="{{ route('public.search') }}" role="search">
+    <form class="search-dialog-form" method="GET" data-no-auto-filter action="{{ route('public.search') }}" role="search">
         <i class="fas fa-magnifying-glass" aria-hidden="true"></i>
         <label class="sr-only" for="searchDialogInput">Search events, courses, life groups, stories and churches</label>
         <input id="searchDialogInput" type="search" name="q" value="{{ request()->routeIs('public.search') ? request('q') : '' }}" placeholder="Search events, courses, groups..." maxlength="100" autocomplete="off" enterkeyhint="search">

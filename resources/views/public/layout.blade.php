@@ -157,5 +157,6 @@ body>.container{flex:1}
     });
 })();
 </script>
+@include('partials.auto-filter')
 @include('partials.accessibility-enhancements')
 </body></html>
