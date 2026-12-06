@@ -181,6 +181,43 @@ final class IotecPayGatewayTest extends TestCase
         $this->postJson('/api/v1/payments/webhooks/nothing-here', [])->assertNotFound();
     }
 
+    public function test_an_empty_refusal_from_iotec_names_the_http_status_for_admins(): void
+    {
+        Http::fake([
+            'https://id.iotec.io/connect/token' => Http::response(['access_token' => 'token-abc', 'expires_in' => 300]),
+            'https://pay.iotec.io/api/collections/collect' => Http::response('', 403),
+        ]);
+        $gateway = $this->gateway();
+
+        try {
+            app(PaymentGatewayManager::class)->initializeDonation($this->donation($gateway), $gateway);
+            $this->fail('Expected ioTec to refuse the payment.');
+        } catch (\RuntimeException $e) {
+            $this->assertStringContainsString('HTTP 403', $e->getMessage());
+            $this->assertStringContainsString('Wallet ID belongs to this Client ID', $e->getMessage());
+            // Members are not told to check their phone number for a setup problem.
+            $this->assertStringContainsString('not working at the moment', \App\Services\Payments\PaymentStartError::forMember($e)['message']);
+        }
+    }
+
+    public function test_iotec_validation_messages_are_kept_for_admins(): void
+    {
+        Http::fake([
+            'https://id.iotec.io/connect/token' => Http::response(['access_token' => 'token-abc', 'expires_in' => 300]),
+            'https://pay.iotec.io/api/collections/collect' => Http::response(['title' => 'One or more validation errors occurred.', 'errors' => ['Payer' => ['Invalid phone number']]], 400),
+        ]);
+        $gateway = $this->gateway();
+
+        try {
+            app(PaymentGatewayManager::class)->initializeDonation($this->donation($gateway), $gateway);
+            $this->fail('Expected ioTec to refuse the payment.');
+        } catch (\RuntimeException $e) {
+            $this->assertStringContainsString('HTTP 400', $e->getMessage());
+            $this->assertStringContainsString('Invalid phone number', $e->getMessage());
+            $this->assertStringContainsString('Check the phone number', \App\Services\Payments\PaymentStartError::forMember($e)['message']);
+        }
+    }
+
     public function test_iotec_needs_a_phone_number(): void
     {
         $this->assertTrue(PaymentGatewayManager::needsPhone('iotec'));

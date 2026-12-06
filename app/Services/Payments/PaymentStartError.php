@@ -34,6 +34,11 @@ final class PaymentStartError
                 'field' => 'payment',
                 'message' => 'We could not reach the payment provider just now. Please try again in a few minutes, or choose another payment method.',
             ],
+            // ioTec refusing the setup (credentials, wallet, address) is not the member's doing.
+            preg_match('/http (401|403|404|405|415)\b/', $reason) === 1 || str_contains($reason, 'had a problem on its side') => [
+                'field' => 'payment',
+                'message' => 'This payment method is not working at the moment. Please choose another payment method, or pay through your church.',
+            ],
             str_contains($reason, 'not configured') || str_contains($reason, 'unable to authenticate') || str_contains($reason, 'access token')
                 || str_contains($reason, 'unavailable') || str_contains($reason, 'invalid checkout url') || str_contains($reason, 'insecure checkout url') => [
                 'field' => 'payment',

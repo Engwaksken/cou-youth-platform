@@ -9,6 +9,7 @@ use App\Models\PaymentGateway;
 use App\Services\Payments\Contracts\StatusAwarePaymentDriver;
 use App\Services\Payments\PhoneNumberNormalizer;
 use Illuminate\Http\Client\PendingRequest;
+use Illuminate\Http\Client\Response;
 use Illuminate\Support\Arr;
 use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
@@ -64,7 +65,7 @@ final class IotecPayDriver implements StatusAwarePaymentDriver
         ], static fn ($value): bool => $value !== null));
 
         if (! $response->successful()) {
-            throw new RuntimeException('ioTec Pay rejected the payment request: '.$response->body());
+            throw new RuntimeException('ioTec Pay rejected the payment request: '.$this->describe($response, $gateway));
         }
 
         $payload = (array) $response->json();
@@ -90,7 +91,7 @@ final class IotecPayDriver implements StatusAwarePaymentDriver
             ->get($this->baseUrl($gateway->settings ?? []).'/collections/external-id/'.rawurlencode((string) $donation->reference));
 
         if (! $response->successful()) {
-            throw new RuntimeException('Unable to query ioTec Pay payment status: '.$response->body());
+            throw new RuntimeException('Unable to query ioTec Pay payment status: '.$this->describe($response, $gateway));
         }
 
         $payload = (array) $response->json();
@@ -104,6 +105,37 @@ final class IotecPayDriver implements StatusAwarePaymentDriver
             'transaction_id' => Arr::get($payload, 'vendorTransactionId') ?: Arr::get($payload, 'id'),
             'provider_response' => $payload,
         ];
+    }
+
+    /**
+     * Why ioTec refused a request, for admins: the HTTP status, what it usually means, and
+     * ioTec's own message when it sends one (an empty reply means it never read the request).
+     */
+    private function describe(Response $response, PaymentGateway $gateway): string
+    {
+        $status = $response->status();
+        $json = (array) $response->json();
+        $said = trim((string) (Arr::get($json, 'message') ?? Arr::get($json, 'title') ?? Arr::get($json, 'detail')
+            ?? Arr::get($json, 'statusMessage') ?? Arr::get($json, 'error_description') ?? Arr::get($json, 'error') ?? ''));
+        $errors = Arr::get($json, 'errors');
+        if (is_array($errors) && $errors !== []) {
+            $said = trim($said.' '.collect($errors)->flatten()->filter(fn ($e) => is_string($e))->take(3)->implode(' '));
+        }
+        if ($said === '' && ! $response->json()) {
+            $said = mb_substr(trim(strip_tags($response->body())), 0, 200);
+        }
+
+        $hint = match (true) {
+            $status === 401 => 'ioTec refused the credentials. Check the ioTec Client ID and Client Secret, and that they are for the same environment as the wallet.',
+            $status === 403 => 'ioTec credentials are not allowed to collect into this wallet. Check the Wallet ID belongs to this Client ID, and that collections are enabled on the wallet in the ioTec portal.',
+            $status === 404 => 'ioTec address not found. Set the Base URL to '.self::DEFAULT_BASE_URL.' (or leave it empty).',
+            $status === 405 || $status === 415 => 'ioTec did not accept the request format. Check the Base URL is '.self::DEFAULT_BASE_URL.'.',
+            $status === 400 || $status === 422 => 'ioTec found a problem with the payment details'.($gateway->is_test_mode ? ' (Test mode is on, so the ITX test currency was sent: a live wallet refuses it)' : '').'.',
+            $status >= 500 => 'ioTec had a problem on its side. Try again later.',
+            default => 'Unexpected reply from ioTec.',
+        };
+
+        return 'HTTP '.$status.'. '.$hint.($said !== '' ? ' ioTec said: '.$said : ' ioTec sent no details.');
     }
 
     private function api(PaymentGateway $gateway): PendingRequest
