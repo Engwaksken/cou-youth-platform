@@ -155,7 +155,7 @@
                     <select name="payment_gateway_id" required>
                         <option value="">Select payment method</option>
                         @foreach($gateways as $gateway)
-                            <option value="{{ $gateway->id }}" @selected((string)old('payment_gateway_id')===(string)$gateway->id)>{{ $gateway->name }}, {{ strtoupper($gateway->currency) }}{{ $gateway->is_test_mode ? ' (Test)' : '' }}</option>
+                            <option value="{{ $gateway->id }}" @selected(old('payment_gateway_id') ? (string) old('payment_gateway_id') === (string) $gateway->id : $loop->first)>{{ $gateway->name }}, {{ strtoupper($gateway->currency) }}{{ $gateway->is_test_mode ? ' (Test)' : '' }}</option>
                         @endforeach
                     </select>
                 </label>
@@ -250,6 +250,11 @@ document.addEventListener('DOMContentLoaded',()=>{const requested=new URL(window
             if (ok) usable++;
             if (!ok && option.selected) select.value = '';
         });
+        // Preselect the first method that takes this currency.
+        if (!select.value) {
+            var first = Array.prototype.find.call(select.options, function (o) { return o.value && !o.disabled; });
+            if (first) select.value = first.value;
+        }
         dialog.querySelector('[data-fee-no-gateway]').hidden = usable !== 0;
         if (typeof dialog.showModal === 'function' && !dialog.open) dialog.showModal();
     }

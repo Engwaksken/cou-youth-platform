@@ -98,7 +98,7 @@
         </label>
 
         <label class="gateway-toggle">
-            <input type="checkbox" name="is_enabled" value="1" @checked(old('is_enabled', $editing ? $gateway->is_enabled : false))>
+            <input type="checkbox" name="is_enabled" value="1" @checked(old('is_enabled', $editing ? $gateway->is_enabled : true))>
             <span><strong>Enabled</strong><small>Allow this gateway to be used by the platform.</small></span>
         </label>
     </div>
