@@ -10,6 +10,9 @@ class Course extends Model
 {
     protected $guarded = [];
 
+    /** Full picture addresses for the app; image_path/banner_path are storage paths. */
+    protected $appends = ['image_url', 'banner_url'];
+
     protected $casts = [
         'is_published' => 'boolean',
         'available_from' => 'datetime',
@@ -42,6 +45,16 @@ class Course extends Model
     public function showsImage(): bool
     {
         return ($this->visual_type ?? 'icon') === 'image' && filled($this->image_path);
+    }
+
+    public function getImageUrlAttribute(): ?string
+    {
+        return \App\Support\PublicFile::url($this->image_path);
+    }
+
+    public function getBannerUrlAttribute(): ?string
+    {
+        return \App\Support\PublicFile::url($this->banner_path);
     }
 
     /** upcoming (before Opens on), open, or closed (after Closes on). */
