@@ -51,9 +51,20 @@ table.foot td{vertical-align:bottom;text-align:center;padding:0 6mm;font-size:12
 .actions a,.actions button{display:inline-block;margin:0 5px 6px;padding:10px 16px;border-radius:10px;border:1px solid {{ $accent }};background:{{ $accent }};color:#fff;font-weight:700;text-decoration:none;cursor:pointer;font-size:14px}
 .actions a.secondary{background:#fff;color:{{ $accent }}}
 .preview-note{text-align:center;font-family:system-ui,sans-serif;font-size:13px;color:#92400e;background:#fffaeb;border:1px solid #fde68a;border-radius:10px;max-width:520px;margin:14px auto 0;padding:8px 12px}
-@media screen and (max-width:1150px){.page{transform:scale(.8);transform-origin:top center;margin-bottom:-40mm}}
-@media screen and (max-width:900px){.page{transform:scale(.55);margin-bottom:-95mm}}
-@media print{body{background:#fff}.actions,.preview-note{display:none}.page{margin:0;box-shadow:none;transform:none}}
+@unless($forPdf ?? false)
+/* On screen the A4 sheet is shrunk to fit the window (zoom keeps it centred and
+   takes the space it shows at); the script below sets the exact size. */
+body.screen{min-height:100vh;box-sizing:border-box;padding:12px 12px 24px;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(circle at 50% 0,#fff 0,#eef0f3 70%)}
+body.screen .page{flex:none;margin:12px auto 0;border-radius:2px}
+body.screen .actions{margin:0 auto 4px}
+@media screen and (max-width:1150px){body.screen .page{zoom:.85}}
+@media screen and (max-width:960px){body.screen .page{zoom:.7}}
+@media screen and (max-width:800px){body.screen .page{zoom:.55}}
+@media screen and (max-width:620px){body.screen .page{zoom:.42}}
+@media screen and (max-width:480px){body.screen .page{zoom:.32}}
+@media screen and (max-width:380px){body.screen .page{zoom:.28}}
+@endunless
+@media print{body,body.screen{background:#fff;padding:0;display:block;min-height:0}.actions,.preview-note{display:none}.page{margin:0 !important;box-shadow:none;transform:none;zoom:1 !important}}
 .sig-img{display:block;height:15mm;max-width:58mm;margin:0 auto -1mm}
 .sig-img-space{display:block;height:15mm}
 @if($design)
@@ -66,7 +77,7 @@ table.foot td{vertical-align:bottom;text-align:center;padding:0 6mm;font-size:12
 @endif
 </style>
 </head>
-<body>
+<body @unless($forPdf ?? false) class="screen" @endunless>
 @unless($forPdf ?? false)
     @if(! empty($preview))<div class="preview-note">Preview with sample details. Save the template to use it on real certificates.</div>@endif
     @if(! empty($actions))
@@ -111,5 +122,29 @@ table.foot td{vertical-align:bottom;text-align:center;padding:0 6mm;font-size:12
     @if($footer !== '')<div class="footer">{{ $footer }}</div>@endif
     </div>
 </div></div></div>
+@unless($forPdf ?? false)
+<script>
+// Fit the whole certificate in the window, centred, on phones and desktops alike.
+(function () {
+    var page = document.querySelector('.page');
+    if (!page || !('zoom' in page.style)) return;
+    function fit() {
+        page.style.zoom = 1;
+        var w = page.offsetWidth, h = page.offsetHeight;
+        var bar = document.querySelector('.actions');
+        var note = document.querySelector('.preview-note');
+        var availW = document.documentElement.clientWidth - 24;
+        var availH = window.innerHeight - 48 - (bar ? bar.offsetHeight : 0) - (note ? note.offsetHeight + 14 : 0);
+        var scale = Math.min(1, availW / w);
+        // Landscape screens: also fit the height so nothing needs scrolling.
+        if (window.innerWidth > window.innerHeight) scale = Math.min(scale, availH / h);
+        page.style.zoom = Math.max(0.2, scale).toFixed(3);
+    }
+    fit();
+    window.addEventListener('resize', fit);
+    window.addEventListener('load', fit);
+})();
+</script>
+@endunless
 </body>
 </html>
