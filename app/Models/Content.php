@@ -10,7 +10,7 @@ use Illuminate\Support\Facades\Storage;
 
 class Content extends Model
 {
-    protected $fillable = ['type', 'organisation_unit_id', 'title', 'slug', 'summary', 'body', 'featured_image', 'video_path', 'file_path', 'external_url', 'target_age_categories', 'is_official', 'status', 'created_by', 'approved_by', 'published_at', 'talent_area'];
+    protected $fillable = ['type', 'organisation_unit_id', 'title', 'slug', 'summary', 'body', 'featured_image', 'video_path', 'file_path', 'external_url', 'action_url', 'action_label', 'target_age_categories', 'is_official', 'status', 'created_by', 'approved_by', 'published_at', 'talent_area'];
 
     /** Talent pages in the youth menu; Talent content can be filed under one of them. */
     public const TALENT_AREAS = [
@@ -25,6 +25,7 @@ class Content extends Model
     public const MEDIA_DISK = 'public';
     public const IMAGE_MIMES = 'jpg,jpeg,png,webp,gif';
     public const IMAGE_ACCEPT = 'image/png,image/jpeg,image/webp,image/gif';
+    /** Stored size limit; bigger photos are compressed down to it (see ImageCompressor). */
     public const IMAGE_MAX_KB = 8192;
     public const VIDEO_MIMES = 'mp4,webm,mov,m4v';
     public const VIDEO_ACCEPT = 'video/mp4,video/webm,video/quicktime,.m4v';
@@ -33,7 +34,10 @@ class Content extends Model
     protected $casts = ['target_age_categories' => 'array', 'is_official' => 'boolean', 'published_at' => 'datetime'];
 
     /** Media addresses for API clients (the mobile app), next to the stored paths. */
-    protected $appends = ['image_url', 'video_url', 'embed_url'];
+    protected $appends = ['image_url', 'video_url', 'embed_url', 'action_link'];
+
+    /** Button text suggestions for the action link; the first fitting one is the default. */
+    public const ACTION_LABELS = ['Apply now', 'Register', 'Learn more', 'Sign up', 'Donate', 'Visit website', 'Read more', 'Watch'];
 
     protected static function booted(): void
     {
@@ -112,7 +116,41 @@ class Content extends Model
     /** The external link, only when it is a plain http(s) address safe to put in an href. */
     public function safeExternalUrl(): ?string
     {
-        $url = trim((string) $this->external_url);
+        return self::safeUrl($this->external_url);
+    }
+
+    /** The action link, only when it is a plain http(s) address. */
+    public function safeActionUrl(): ?string
+    {
+        return self::safeUrl($this->action_url);
+    }
+
+    /** Button text for the action link: the admin's own, else one that suits the post type. */
+    public function actionLabel(): string
+    {
+        $label = trim((string) $this->action_label);
+        if ($label !== '') {
+            return $label;
+        }
+
+        return match ($this->type) {
+            'opportunity', 'scholarship', 'career', 'skills', 'entrepreneurship' => 'Apply now',
+            'volunteering', 'mission', 'community_transformation', 'advocacy' => 'Sign up',
+            default => 'Learn more',
+        };
+    }
+
+    /** {url, label} for the app, or null when the post has no action link. */
+    public function getActionLinkAttribute(): ?array
+    {
+        $url = $this->safeActionUrl();
+
+        return $url ? ['url' => $url, 'label' => $this->actionLabel()] : null;
+    }
+
+    private static function safeUrl(?string $value): ?string
+    {
+        $url = trim((string) $value);
         if ($url === '' || ! filter_var($url, FILTER_VALIDATE_URL)) {
             return null;
         }

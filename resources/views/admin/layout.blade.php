@@ -154,5 +154,6 @@
 @include('partials.admin-bulk-delete')
 @include('partials.responsive-tables')
 @include('partials.mobile-navigation')
+@include('partials.image-compress')
 </body>
 </html>

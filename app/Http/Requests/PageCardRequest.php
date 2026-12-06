@@ -22,7 +22,7 @@ class PageCardRequest extends FormRequest
             'title' => 'nullable|string|max:180',
             'body' => 'nullable|string|max:2000',
             'icon' => ['nullable', 'string', 'max:80', 'regex:/^(fa-[a-z0-9\- ]+|[a-z0-9\- ]+)$/'],
-            'image_file' => 'nullable|file|mimes:jpg,jpeg,png,webp|max:10240',
+            'image_file' => 'nullable|file|mimes:jpg,jpeg,png,webp|max:'.\App\Support\ImageCompressor::UPLOAD_MAX_KB,
             'link_url' => ['nullable', 'string', 'max:255', 'regex:/^(\/|https?:\/\/[^\s]+)$/'],
             'sort_order' => 'nullable|integer|min:0',
             'is_active' => 'nullable|boolean',

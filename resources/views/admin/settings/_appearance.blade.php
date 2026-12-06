@@ -5,8 +5,8 @@
 
         <h3 class="appearance-sub">Logo and favicon</h3>
         <div class="form-grid">
-            <label>Logo<input type="file" name="logo" accept="image/png,image/jpeg,image/webp,image/svg+xml"><small>Transparent PNG, WebP or SVG works best.</small></label>
-            <label>Favicon<input type="file" name="favicon" accept="image/png,image/x-icon,image/svg+xml,image/webp"><small>A square image, at least 32 by 32 pixels. Shown in the browser tab.</small></label>
+            <label>Logo<input type="file" data-no-compress name="logo" accept="image/png,image/jpeg,image/webp,image/svg+xml"><small>Transparent PNG, WebP or SVG works best.</small></label>
+            <label>Favicon<input type="file" data-no-compress name="favicon" accept="image/png,image/x-icon,image/svg+xml,image/webp"><small>A square image, at least 32 by 32 pixels. Shown in the browser tab.</small></label>
             <div class="brand-preview span-2">
                 <span>Current logo and favicon</span>
                 <div class="preview-row">

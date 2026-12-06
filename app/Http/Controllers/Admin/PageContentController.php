@@ -134,7 +134,7 @@ class PageContentController extends Controller
         $data = $request->validated();
         unset($data['image_path']);
         if ($request->hasFile('image_file')) {
-            $data['image_path'] = $request->file('image_file')->store('cards', 'public');
+            $data['image_path'] = \App\Support\ImageCompressor::store($request->file('image_file'), 'cards', 'public', 10240);
         }
         unset($data['image_file']);
         $data['is_active'] = $request->boolean('is_active', true);
@@ -148,7 +148,7 @@ class PageContentController extends Controller
         unset($data['image_path']);
         if ($request->hasFile('image_file')) {
             if ($card->image_path) Storage::disk('public')->delete($card->image_path);
-            $data['image_path'] = $request->file('image_file')->store('cards', 'public');
+            $data['image_path'] = \App\Support\ImageCompressor::store($request->file('image_file'), 'cards', 'public', 10240);
         }
         unset($data['image_file']);
         $data['is_active'] = $request->boolean('is_active');

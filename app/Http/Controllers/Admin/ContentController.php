@@ -8,6 +8,7 @@ use App\Http\Controllers\Controller;
 use App\Models\Content;
 use App\Services\Access\HierarchyScopeService;
 use App\Services\Notifications\PlatformUpdateNotificationService;
+use App\Support\ImageCompressor;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
@@ -156,7 +157,11 @@ final class ContentController extends Controller
         foreach ($media as $column => $field) {
             $old = $content?->{$column};
             if ($request->hasFile($field['file'])) {
-                $data[$column] = $request->file($field['file'])->store($field['folder'], Content::MEDIA_DISK);
+                $file = $request->file($field['file']);
+                // Photos are compressed to fit the stored limit; videos are kept as uploaded.
+                $data[$column] = $column === 'featured_image'
+                    ? ImageCompressor::store($file, $field['folder'], Content::MEDIA_DISK, Content::IMAGE_MAX_KB)
+                    : $file->store($field['folder'], Content::MEDIA_DISK);
             } elseif ($request->boolean($field['remove'])) {
                 $data[$column] = null;
             }
@@ -167,6 +172,11 @@ final class ContentController extends Controller
         }
 
         $data['external_url'] = trim((string) ($data['external_url'] ?? '')) ?: null;
+        foreach (['action_url', 'action_label'] as $field) {
+            if (array_key_exists($field, $data)) {
+                $data[$field] = trim((string) $data[$field]) ?: null;
+            }
+        }
 
         return $data;
     }
@@ -208,9 +218,12 @@ final class ContentController extends Controller
             'title' => 'required|string|max:200',
             'summary' => 'nullable|string|max:500',
             'body' => 'nullable|string',
-            'image_file' => 'nullable|file|mimes:'.Content::IMAGE_MIMES.'|max:'.Content::IMAGE_MAX_KB,
+            // Any size a phone takes: the photo is compressed to IMAGE_MAX_KB when stored.
+            'image_file' => 'nullable|file|mimes:'.Content::IMAGE_MIMES.'|max:'.ImageCompressor::UPLOAD_MAX_KB,
             'video_file' => 'nullable|file|mimes:'.Content::VIDEO_MIMES.'|max:'.Content::VIDEO_MAX_KB,
             'external_url' => 'nullable|url:http,https|max:2048',
+            'action_url' => 'nullable|url:http,https|max:2048',
+            'action_label' => 'nullable|string|max:40',
             'remove_image' => 'sometimes|boolean',
             'remove_video' => 'sometimes|boolean',
             'organisation_unit_id' => 'nullable|exists:organisation_units,id',

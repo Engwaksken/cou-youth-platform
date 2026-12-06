@@ -23,7 +23,9 @@ final class LessonMedia
 
         $fileRules = ['nullable'];
         if ($type && $type['mimes']) {
-            $fileRules = [$fileRequired ? 'required' : 'nullable', 'file', 'mimes:'.$type['mimes'], 'max:'.$type['max_kb']];
+            // Lesson pictures of any size are accepted and compressed when stored.
+            $maxKb = $mediaType === 'image' ? \App\Support\ImageCompressor::UPLOAD_MAX_KB : $type['max_kb'];
+            $fileRules = [$fileRequired ? 'required' : 'nullable', 'file', 'mimes:'.$type['mimes'], 'max:'.$maxKb];
         }
 
         $sections = [];
@@ -98,7 +100,10 @@ final class LessonMedia
         }
 
         if ($file && $type && $type !== 'url') {
-            $attributes['media_path'] = $file->store('lessons/'.($lesson?->course_id ?? $courseId ?? 'shared'), Lesson::MEDIA_DISK);
+            $folder = 'lessons/'.($lesson?->course_id ?? $courseId ?? 'shared');
+            $attributes['media_path'] = $type === 'image'
+                ? \App\Support\ImageCompressor::store($file, $folder, Lesson::MEDIA_DISK, (int) Lesson::MEDIA_TYPES['image']['max_kb'])
+                : $file->store($folder, Lesson::MEDIA_DISK);
             $attributes['media_name'] = mb_substr($file->getClientOriginalName(), 0, 190);
         } elseif (! $keepsFile) {
             $attributes['media_path'] = null;

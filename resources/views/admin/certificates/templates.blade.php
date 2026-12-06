@@ -76,7 +76,7 @@
                                     @if($t["signatory_{$slot}_signature"])
                                         <img src="{{ route('admin.certificate-templates.signature', [$type, $slot]) }}?v={{ md5($t["signatory_{$slot}_signature"]) }}" alt="Uploaded signature" class="ct-sig-thumb">
                                     @endif
-                                    <label>{{ $t["signatory_{$slot}_signature"] ? 'Replace signature image' : 'Signature image' }}<input type="file" name="signature_{{ $slot }}" accept="image/png,image/jpeg"><small>A PNG with a clear background looks best. Used when nobody is asked to sign, or until they add their own.</small></label>
+                                    <label>{{ $t["signatory_{$slot}_signature"] ? 'Replace signature image' : 'Signature image' }}<input type="file" data-no-compress name="signature_{{ $slot }}" accept="image/png,image/jpeg"><small>A PNG with a clear background looks best. Used when nobody is asked to sign, or until they add their own.</small></label>
                                     @if($t["signatory_{$slot}_signature"])
                                         <label class="checkbox"><input type="checkbox" name="remove_signature_{{ $slot }}" value="1"> Remove this signature image</label>
                                     @endif
@@ -167,7 +167,7 @@
         @php($layout = \App\Models\CertificateDesign::DEFAULT_SETTINGS)
         <div class="form-grid">
             <label class="span-2">Name<input name="name" maxlength="120" required placeholder="e.g. 2027 gold border design" value="{{ old('name') }}"></label>
-            <label class="span-2">Design image<input type="file" name="design" accept="image/png,image/jpeg" required><small>PNG or JPG, A4 landscape (for example 3508 × 2480 pixels), up to 8 MB. Leave the middle of the design empty for the member's details.</small></label>
+            <label class="span-2">Design image<input type="file" data-no-compress name="design" accept="image/png,image/jpeg" required><small>PNG or JPG, A4 landscape (for example 3508 × 2480 pixels), up to 8 MB. Leave the middle of the design empty for the member's details.</small></label>
             <label>Details start from the top (mm)<input type="number" name="content_top" min="5" max="120" value="{{ old('content_top', $layout['content_top']) }}" required placeholder="e.g. 55"><small>Move the name and details down to clear a heading in the design. A4 is 210 mm tall.</small></label>
             <label>Text colour<span class="ct-color"><input type="color" name="text_color" value="{{ old('text_color', $layout['text_color']) }}"><code>{{ old('text_color', $layout['text_color']) }}</code></span></label>
             <label class="checkbox span-2"><input type="hidden" name="show_heading" value="0"><input type="checkbox" name="show_heading" value="1" @checked(old('show_heading', $layout['show_heading']))> Also print the heading, organisation line and logo (leave off if the design already has them)</label>
@@ -183,7 +183,7 @@
         <form method="post" action="{{ route('admin.certificate-templates.designs.update', $design) }}" enctype="multipart/form-data">@csrf @method('PUT')
             <div class="form-grid">
                 <label class="span-2">Name<input name="name" maxlength="120" required value="{{ $design->name }}" placeholder="e.g. 2027 gold border design"></label>
-                <label class="span-2">Replace design image<input type="file" name="design" accept="image/png,image/jpeg"><small>Leave empty to keep the current image.</small></label>
+                <label class="span-2">Replace design image<input type="file" data-no-compress name="design" accept="image/png,image/jpeg"><small>Leave empty to keep the current image.</small></label>
                 <label>Details start from the top (mm)<input type="number" name="content_top" min="5" max="120" value="{{ $layout['content_top'] }}" required placeholder="e.g. 55"></label>
                 <label>Text colour<span class="ct-color"><input type="color" name="text_color" value="{{ $layout['text_color'] }}"><code>{{ $layout['text_color'] }}</code></span></label>
                 <label class="checkbox span-2"><input type="hidden" name="show_heading" value="0"><input type="checkbox" name="show_heading" value="1" @checked($layout['show_heading'])> Also print the heading, organisation line and logo</label>

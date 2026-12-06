@@ -36,7 +36,11 @@
         <div class="cc-meta">
             @if($date)<time datetime="{{ $date->toDateString() }}">{{ $date->format('d M Y') }}</time>@endif
             @if($hasVideo)<span><i class="fas fa-video" aria-hidden="true"></i> Video</span>@elseif($item->body)<span>{{ $item->readingMinutes() }} min read</span>@endif
-            <span class="cc-go" aria-hidden="true">{{ $hasVideo ? 'Watch' : 'Read' }} <i class="fas fa-arrow-right"></i></span>
+            @if($actionUrl = $item->safeActionUrl())
+                <a class="cc-action" href="{{ $actionUrl }}" target="_blank" rel="noopener noreferrer">{{ $item->actionLabel() }} <i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i></a>
+            @else
+                <span class="cc-go" aria-hidden="true">{{ $hasVideo ? 'Watch' : 'Read' }} <i class="fas fa-arrow-right"></i></span>
+            @endif
         </div>
     </div>
 </article>

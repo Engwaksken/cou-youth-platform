@@ -13,6 +13,10 @@
     $shareUrl = route('public.news.show', $content);
     $shareText = $content->title;
     $linkHost = $externalUrl ? preg_replace('/^www\./', '', (string) parse_url($externalUrl, PHP_URL_HOST)) : null;
+    // The post's action button ("Apply now", "Register"…), shown under the title and again after the text.
+    $actionUrl = $content->safeActionUrl();
+    $actionLabel = $actionUrl ? $content->actionLabel() : null;
+    $actionHost = $actionUrl ? preg_replace('/^www\./', '', (string) parse_url($actionUrl, PHP_URL_HOST)) : null;
 @endphp
 
 @push('head')
@@ -49,6 +53,13 @@
         <h1 class="post-title" itemprop="headline">{{ $content->title }}</h1>
 
         @if(filled($content->summary))<p class="post-lead" itemprop="description">{{ $content->summary }}</p>@endif
+
+        @if($actionUrl)
+            <div class="post-action">
+                <a class="post-action-btn" href="{{ $actionUrl }}" target="_blank" rel="noopener noreferrer">{{ $actionLabel }} <i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i></a>
+                <small>Opens {{ $actionHost }}</small>
+            </div>
+        @endif
 
         <div class="post-byline">
             <span class="post-avatar" aria-hidden="true"><i class="fas fa-church"></i></span>
@@ -103,7 +114,17 @@
                 </section>
             @endif
 
-            @php $linkCard = $externalUrl && ! $embed; @endphp
+            @if($actionUrl)
+                <section class="post-action-card" aria-label="{{ $actionLabel }}">
+                    <div>
+                        <strong>Ready to take the next step?</strong>
+                        <span>{{ $actionHost }}</span>
+                    </div>
+                    <a class="post-action-btn" href="{{ $actionUrl }}" target="_blank" rel="noopener noreferrer">{{ $actionLabel }} <i class="fas fa-arrow-up-right-from-square" aria-hidden="true"></i></a>
+                </section>
+            @endif
+
+            @php $linkCard = $externalUrl && ! $embed && $externalUrl !== $actionUrl; @endphp
             @if($linkCard || !empty($content->file_path))
                 <section class="post-resources" aria-label="Links and downloads">
                     @if($linkCard)
@@ -261,6 +282,16 @@ document.querySelectorAll('[data-copy-link]').forEach(function (button) {
 .post-section .post-embed{border-radius:var(--r-card,16px)}
 
 .post-resources{display:grid;gap:12px;margin-top:34px}
+.post-action{display:flex;flex-wrap:wrap;align-items:center;gap:10px 14px;margin:4px 0 20px}
+.post-action small{color:var(--muted);font-size:.85rem}
+.post-action-btn{display:inline-flex;align-items:center;justify-content:center;gap:9px;min-height:48px;padding:12px 24px;border-radius:999px;background:var(--primary);color:#fff !important;font-weight:800;font-size:1rem;text-decoration:none;box-shadow:0 10px 24px color-mix(in srgb,var(--primary) 28%,transparent);transition:transform .15s ease,box-shadow .15s ease,background-color .15s ease}
+.post-action-btn:hover,.post-action-btn:focus-visible{background:var(--secondary,var(--primary));color:#fff !important;transform:translateY(-1px);box-shadow:0 14px 30px color-mix(in srgb,var(--primary) 34%,transparent)}
+.post-action-btn i{font-size:.85em}
+.post-action-card{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:14px;margin-top:34px;padding:20px 22px;border-radius:18px;background:color-mix(in srgb,var(--primary) 8%,#fff);border:1px solid color-mix(in srgb,var(--primary) 22%,transparent)}
+.post-action-card div{display:flex;flex-direction:column;min-width:0}
+.post-action-card strong{font-size:1.05rem}
+.post-action-card span{color:var(--muted);font-size:.88rem}
+@media (max-width:560px){.post-action-btn{width:100%}.post-action-card .post-action-btn{width:100%}}
 .resource-card{display:flex;align-items:center;gap:14px;padding:16px 18px;border:1px solid var(--border);border-radius:14px;background:var(--surface,#fff);color:var(--text);transition:border-color .15s ease,box-shadow .15s ease,transform .15s ease}
 .resource-card:hover{border-color:var(--primary);box-shadow:0 10px 26px rgba(29,21,48,.08);transform:translateY(-1px)}
 .resource-icon{width:44px;height:44px;flex:none;border-radius:12px;display:grid;place-items:center;background:color-mix(in srgb,var(--primary) 10%,#fff);color:var(--primary)}

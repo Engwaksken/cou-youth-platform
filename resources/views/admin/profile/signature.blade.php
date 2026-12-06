@@ -44,7 +44,7 @@
                     <input type="hidden" name="drawn_signature" data-signature-output>
                 </x-admin.form-tab>
                 <x-admin.form-tab name="upload">
-                    <label class="sig-file">Signature image<input type="file" name="signature" accept="image/png,image/jpeg"><small>Sign on white paper, take a clear photo or scan, and crop it close to the signature. A PNG with a clear background looks best.</small></label>
+                    <label class="sig-file">Signature image<input type="file" data-no-compress name="signature" accept="image/png,image/jpeg"><small>Sign on white paper, take a clear photo or scan, and crop it close to the signature. A PNG with a clear background looks best.</small></label>
                 </x-admin.form-tab>
             </x-admin.form-tabs>
             <label class="checkbox sig-confirm"><input type="checkbox" name="confirm" value="1" required> This is my own signature, and I agree to it being printed on certificates I am asked to sign.</label>

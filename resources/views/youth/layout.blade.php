@@ -429,5 +429,6 @@ document.addEventListener('DOMContentLoaded', () => {
 });
 </script>
 @include('partials.responsive-tables')
+@include('partials.image-compress')
 </body>
 </html>

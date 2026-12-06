@@ -34,7 +34,7 @@
                 </fieldset>
                 <label class="span-2">Mission<textarea name="mission" rows="4" placeholder="Enter the ministry mission statement">{{ old('mission', $settings['mission'] ?? '') }}</textarea><small>Displayed in the mobile Annual Theme screen.</small></label>
                 <label class="span-2">Vision<textarea name="vision" rows="4" placeholder="Enter the ministry vision statement">{{ old('vision', $settings['vision'] ?? '') }}</textarea><small>Displayed in the mobile Annual Theme screen.</small></label>
-                <label>Church of Uganda logo<input type="file" name="cou_logo" accept="image/png,image/jpeg"><small>PNG or JPEG, up to 1.5 MB. Printed at the top left of every certificate, with the COU Youth logo (Appearance tab) at the top right.</small></label>
+                <label>Church of Uganda logo<input type="file" data-no-compress name="cou_logo" accept="image/png,image/jpeg"><small>PNG or JPEG, up to 1.5 MB. Printed at the top left of every certificate, with the COU Youth logo (Appearance tab) at the top right.</small></label>
                 <div class="brand-preview">
                     <span>Current Church of Uganda logo</span>
                     <div class="preview-row">

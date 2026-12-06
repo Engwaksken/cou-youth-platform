@@ -43,7 +43,7 @@
             </select><small>Recommended: a 5–15 minute video.</small></label>
             <label data-media-url @if($type !== 'url') hidden @endif>Link<input placeholder="e.g. https://www.youtube.com/watch?v=..." name="{{ $field('media_url') }}" type="url" value="{{ $lesson?->media_url }}" @disabled($type !== 'url')></label>
             <label data-media-file @if($type === '' || $type === 'url') hidden @endif>Upload file
-                <input name="{{ $field('media_file') }}" type="file" data-accepts='@json(collect(\App\Models\Lesson::MEDIA_TYPES)->map(fn ($o) => ['accept' => $o['accept'], 'max' => $o['max_kb'] ? round($o['max_kb'] / 1024).' MB' : null, 'mimes' => $o['mimes']]))' @disabled($type === '' || $type === 'url')>
+                <input name="{{ $field('media_file') }}" type="file" data-accepts='@json(collect(\App\Models\Lesson::MEDIA_TYPES)->map(fn ($o) => ['accept' => $o['accept'], 'max' => $o['icon'] !== 'fa-file-image' && $o['max_kb'] ? round($o['max_kb'] / 1024).' MB' : null, 'mimes' => $o['mimes']]))' @disabled($type === '' || $type === 'url')>
                 <small data-file-format></small>
                 @if($lesson?->hasFile())<small data-saved-file data-saved-type="{{ $lesson->media_type }}">Saved: <a href="{{ route('admin.courses.lessons.media', [$lesson->course_id, $lesson]) }}" target="_blank" rel="noopener">{{ $lesson->media_name ?: 'current file' }}</a>. Choose a file only to replace it.</small>@endif
             </label>
