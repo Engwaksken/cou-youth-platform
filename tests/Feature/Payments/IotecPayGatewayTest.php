@@ -47,6 +47,21 @@ final class IotecPayGatewayTest extends TestCase
             && $request['transactionChargesCategory'] === 'ChargeWallet');
     }
 
+    public function test_a_pasted_endpoint_or_bare_site_as_base_url_still_reaches_iotec(): void
+    {
+        foreach (['https://pay.iotec.io/api/collections/collect', 'https://pay.iotec.io/api/collections/collect/', 'https://pay.iotec.io', ' https://pay.iotec.io/api/ '] as $baseUrl) {
+            $this->fakeIotec('Pending');
+            $gateway = $this->gateway();
+            $gateway->update(['settings' => ['country' => 'UG', 'base_url' => $baseUrl]]);
+
+            $result = app(PaymentGatewayManager::class)->initializeDonation($this->donation($gateway), $gateway->fresh());
+
+            $this->assertSame('pending', $result['status'], $baseUrl);
+            Http::assertSent(fn (Request $request) => $request->url() === 'https://pay.iotec.io/api/collections/collect');
+            Http::assertNotSent(fn (Request $request) => str_contains($request->url(), 'collect/collections'));
+        }
+    }
+
     public function test_members_can_type_their_number_any_way(): void
     {
         $this->fakeIotec('Pending');

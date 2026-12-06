@@ -191,7 +191,14 @@ final class IotecPayDriver implements StatusAwarePaymentDriver
 
     private function baseUrl(array $settings): string
     {
-        $configured = rtrim((string) Arr::get($settings, 'base_url', ''), '/');
+        $configured = rtrim(trim((string) Arr::get($settings, 'base_url', '')), '/');
+
+        // People often paste a full endpoint ("https://pay.iotec.io/api/collections/collect")
+        // or just the site; the driver adds the endpoint paths itself.
+        $configured = (string) preg_replace('#/collections(/.*)?$#i', '', $configured);
+        if (preg_match('#^https?://pay\.iotec\.io$#i', $configured) === 1) {
+            $configured .= '/api';
+        }
 
         return $configured !== '' ? $configured : self::DEFAULT_BASE_URL;
     }
