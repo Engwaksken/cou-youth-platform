@@ -49,7 +49,9 @@ class DonationController extends Controller
                         ->orWhere('external_transaction_id', 'like', "%{$search}%");
                 });
             })
-            ->when($status !== '', fn ($query) => $query->where('status', $status))
+            ->when($status === 'awaiting', fn ($query) => $query->where('status', 'pending')
+                ->whereHas('gateway', fn ($gateway) => $gateway->where('provider', \App\Services\Payments\ManualPayments::PROVIDER)))
+            ->when($status !== '' && $status !== 'awaiting', fn ($query) => $query->where('status', $status))
             ->when($campaignId > 0, fn ($query) => $query->where('campaign_id', $campaignId))
             ->when($purpose === 'gifts', fn ($query) => $query->gifts())
             ->when($purpose === 'contributions', fn ($query) => $query->contributions())
@@ -98,7 +100,13 @@ class DonationController extends Controller
                 'amount_raised' => (float) $row->amount_raised,
             ]);
 
+        // Merchant code / bank transfer payments members have sent, waiting to be checked.
+        $awaitingCount = Donation::query()->where('status', 'pending')
+            ->whereHas('gateway', fn ($gateway) => $gateway->where('provider', \App\Services\Payments\ManualPayments::PROVIDER))
+            ->count();
+
         return view('admin.donations.index', compact(
+            'awaitingCount',
             'donations',
             'campaigns',
             'summary',

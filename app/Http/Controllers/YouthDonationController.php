@@ -196,6 +196,12 @@ final class YouthDonationController extends Controller
                 'external_transaction_id' => $payment['provider_reference'] ?? $donation->external_transaction_id,
             ])->save();
 
+            if ($payerReference !== null) {
+                // Tell the admins who confirm payments, once the member has their answer.
+                $sent = $donation->fresh();
+                dispatch(fn () => app(\App\Services\Payments\ManualPaymentAlerts::class)->submitted($sent))->afterResponse();
+            }
+
             $checkoutUrl = trim((string) ($payment['checkout_url'] ?? ''));
             if ($checkoutUrl !== '') {
                 return redirect()->away($this->safeCheckoutUrl($checkoutUrl));

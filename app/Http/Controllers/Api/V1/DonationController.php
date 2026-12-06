@@ -240,6 +240,10 @@ class DonationController extends Controller
             if (isset($payment['provider_response'])) {
                 $donation->forceFill(['gateway_response' => $payment['provider_response']])->save();
             }
+            if ($payerReference !== null) {
+                $sent = $donation->fresh();
+                dispatch(fn () => app(\App\Services\Payments\ManualPaymentAlerts::class)->submitted($sent))->afterResponse();
+            }
 
             return response()->json([
                 'success' => true,

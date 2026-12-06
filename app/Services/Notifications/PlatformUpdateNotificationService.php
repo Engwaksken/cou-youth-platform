@@ -57,12 +57,12 @@ final class PlatformUpdateNotificationService
      *
      * @param  iterable<int>  $userIds
      */
-    public function notifyUsers(iterable $userIds, string $title, string $body, ?string $actionUrl = null, ?string $topic = null, ?int $createdBy = null): void
+    public function notifyUsers(iterable $userIds, string $title, string $body, ?string $actionUrl = null, ?string $topic = null, ?int $createdBy = null, string $channel = 'push'): void
     {
         $notification = PlatformNotification::create([
             'title' => $title,
             'body' => $body,
-            'channel' => 'push',
+            'channel' => $channel,
             'organisation_unit_id' => null,
             'age_category' => 'all',
             'action_url' => $actionUrl,

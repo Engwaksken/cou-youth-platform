@@ -162,6 +162,74 @@ final class ManualPaymentTest extends TestCase
         $this->assertSame('TT2612060001', Donation::query()->sole()->external_transaction_id);
     }
 
+    public function test_admins_who_confirm_payments_are_alerted_when_a_transaction_id_is_sent(): void
+    {
+        $super = $this->admin();
+        $finance = User::factory()->create();
+        UserOrganisationRole::query()->create(['user_id' => $finance->id, 'role' => 'finance_admin', 'is_active' => true]);
+        $safeguarding = User::factory()->create();
+        UserOrganisationRole::query()->create(['user_id' => $safeguarding->id, 'role' => 'safeguarding_officer', 'is_active' => true]);
+
+        $donation = $this->submitted();
+
+        $notification = \App\Models\PlatformNotification::query()->sole();
+        $this->assertSame('Payment to confirm: UGX 20,000', $notification->title);
+        $this->assertSame('all', $notification->channel);
+        $this->assertStringContainsString('12345678901', $notification->body);
+        $this->assertStringContainsString('Grace Giver', $notification->body);
+        $this->assertStringContainsString('search=12345678901', (string) $notification->action_url);
+
+        $notified = \App\Models\PlatformNotificationReceipt::query()->pluck('user_id')->map(fn ($id) => (int) $id)->sort()->values()->all();
+        $this->assertSame(collect([$super->id, $finance->id])->sort()->values()->all(), $notified);
+        $this->assertNotContains($this->member->id, $notified);
+        $this->assertNotContains($safeguarding->id, $notified);
+        $this->assertSame('pending', $donation->status);
+    }
+
+    public function test_the_alert_is_emailed_to_the_admins(): void
+    {
+        Mail::clearResolvedInstances();
+        app()->forgetInstance('mail.manager');
+        $finance = User::factory()->create(['email' => 'treasurer@example.org']);
+        UserOrganisationRole::query()->create(['user_id' => $finance->id, 'role' => 'finance_admin', 'is_active' => true]);
+
+        $this->submitted();
+
+        $sent = collect(app('mail.manager')->mailer()->getSymfonyTransport()->messages())
+            ->filter(fn ($message) => collect($message->getOriginalMessage()->getTo())->contains(fn ($to) => $to->getAddress() === 'treasurer@example.org'));
+        $this->assertCount(1, $sent);
+        $this->assertStringContainsString('Payment to confirm: UGX 20,000', $sent->first()->getOriginalMessage()->getSubject());
+        $this->assertStringContainsString('12345678901', $sent->first()->getOriginalMessage()->getHtmlBody());
+    }
+
+    public function test_provider_payments_do_not_alert_admins(): void
+    {
+        $this->admin();
+        $gateway = PaymentGateway::create(['name' => 'Test', 'slug' => 'test-gw', 'provider' => 'test', 'currency' => 'UGX', 'settings' => ['test_outcome' => 'success'], 'is_enabled' => true, 'is_test_mode' => true]);
+        $admin = $this->admin();
+
+        $this->actingAs($admin)->post(route('youth.donations.store'), ['payment_gateway_id' => $gateway->id, 'amount' => 5000, 'currency' => 'UGX'])
+            ->assertSessionHasNoErrors();
+        $this->assertSame(0, \App\Models\PlatformNotification::query()->count());
+    }
+
+    public function test_donations_page_shows_how_many_payments_await_confirmation(): void
+    {
+        $donation = $this->submitted();
+        $other = Donation::create(['reference' => (string) Str::uuid(), 'user_id' => $this->member->id, 'payment_gateway_id' => PaymentGateway::create(['name' => 'ioTec', 'slug' => 'iotec', 'provider' => 'iotec', 'currency' => 'UGX', 'is_enabled' => true, 'is_test_mode' => false])->id, 'amount' => 7000, 'currency' => 'UGX', 'status' => 'pending', 'is_anonymous' => false, 'receipt_number' => 'OTHER-PENDING']);
+
+        $this->actingAs($this->admin())->get(route('admin.donations.index'))->assertOk()
+            ->assertSee('1 payment awaiting confirmation.')
+            ->assertSee('Show it');
+
+        $this->get(route('admin.donations.index', ['status' => 'awaiting']))->assertOk()
+            ->assertSee('12345678901')
+            ->assertDontSee('OTHER-PENDING');
+
+        $this->post(route('admin.donations.confirm', $donation));
+        $this->get(route('admin.donations.index'))->assertDontSee('awaiting confirmation.');
+    }
+
     private function submitted(): Donation
     {
         $gateway = $this->manualGateway();
