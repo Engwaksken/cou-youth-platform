@@ -370,3 +370,11 @@ Route::middleware(['auth', 'cms.access', 'two-factor'])->prefix('admin')->name('
     Route::get('bulk-messages', [BulkMessageController::class, 'index'])->name('bulk.index');
     Route::post('bulk-messages', [BulkMessageController::class, 'store'])->middleware('step.up')->name('bulk.store');
 });
+
+// The payment callback address without the /api/v1 prefix, for when it is typed that way
+// into a provider's portal. Providers cannot send a CSRF token.
+Route::post('/payments/webhooks/{gatewaySlug}', [\App\Http\Controllers\Api\V1\PaymentWebhookController::class, 'handle'])
+    ->withoutMiddleware([\Illuminate\Foundation\Http\Middleware\ValidateCsrfToken::class, \Illuminate\Foundation\Http\Middleware\VerifyCsrfToken::class])
+    ->middleware('throttle:120,1');
+Route::get('/payments/webhooks/{gatewaySlug}', [\App\Http\Controllers\Api\V1\PaymentWebhookController::class, 'ping'])
+    ->middleware('throttle:60,1');

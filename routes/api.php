@@ -60,6 +60,9 @@ Route::prefix('v1')->group(function (): void {
 
     Route::post('/payments/webhooks/{gatewaySlug}', [PaymentWebhookController::class, 'handle'])
         ->middleware('throttle:120,1');
+    // A provider's "test callback" (or a browser) checking the address.
+    Route::match(['get', 'head'], '/payments/webhooks/{gatewaySlug}', [PaymentWebhookController::class, 'ping'])
+        ->middleware('throttle:60,1');
 
     Route::get('/organisation-units', [OrganisationController::class, 'index']);
     // Dioceses and local churches for the profile and sign-up forms.

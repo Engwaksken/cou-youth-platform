@@ -176,8 +176,14 @@
 
     <div class="span-2 gateway-form-section">
         <h3><i class="fas fa-link"></i> Callbacks to this platform</h3>
-        <p>The provider tells the platform about payments at this address:</p>
-        <code class="gateway-webhook" data-webhook-address></code>
+        <p>The provider tells the platform about payments at this address. Paste <strong>exactly this</strong> into the provider's portal (for ioTec: wallet → Settings → Callback URLs, category Collection), then save this gateway before testing.</p>
+        <div class="gateway-webhook-row">
+            <code class="gateway-webhook" data-webhook-address></code>
+            <button type="button" class="btn btn-light btn-sm" data-copy-webhook><i class="fas fa-copy"></i> Copy</button>
+        </div>
+        @if($editing && ! $gateway->is_enabled)
+            <p class="gateway-webhook-warning"><i class="fas fa-triangle-exclamation"></i> This gateway is turned off, so callbacks to it are refused (HTTP 404). Turn it on before testing the callback.</p>
+        @endif
         <p data-verification></p>
     </div>
 
@@ -209,6 +215,7 @@
 </div>
 
 @once
+<style>.gateway-webhook-row{display:flex;gap:8px;align-items:center;flex-wrap:wrap}.gateway-webhook-row .gateway-webhook{flex:1;min-width:0;word-break:break-all}.gateway-webhook-warning{color:#b42318;background:#fef3f2;border:1px solid #fecdca;border-radius:10px;padding:8px 10px;margin-top:8px}</style>
 <style>
     .gateway-form-section { border-top:1px solid var(--border); padding-top:14px; margin-top:4px; }
     .gateway-form-section.gateway-first-section { border-top:0; padding-top:0; margin-top:0; }
@@ -290,6 +297,12 @@
 
     function init() {
         document.querySelectorAll('[data-gateway-form]').forEach((form) => {
+            form.querySelector('[data-copy-webhook]')?.addEventListener('click', (event) => {
+                const text = form.querySelector('[data-webhook-address]').textContent.trim();
+                const button = event.currentTarget;
+                const done = () => { button.innerHTML = '<i class="fas fa-check"></i> Copied'; setTimeout(() => { button.innerHTML = '<i class="fas fa-copy"></i> Copy'; }, 1800); };
+                if (navigator.clipboard) navigator.clipboard.writeText(text).then(done); else { const r = document.createRange(); r.selectNodeContents(form.querySelector('[data-webhook-address]')); getSelection().removeAllRanges(); getSelection().addRange(r); document.execCommand('copy'); done(); }
+            });
             apply(form);
             form.addEventListener('change', () => apply(form));
             form.addEventListener('input', (event) => {

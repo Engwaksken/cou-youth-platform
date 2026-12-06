@@ -145,6 +145,42 @@ final class IotecPayGatewayTest extends TestCase
         $this->assertSame('pending', $donation->refresh()->status);
     }
 
+    public function test_callback_reaches_the_gateway_by_provider_name_and_without_the_api_prefix(): void
+    {
+        $this->fakeIotec('Success');
+        $gateway = $this->gateway();
+
+        // "…/webhooks/iotec" used to answer 404 when the gateway slug was "iotec-pay-…".
+        $first = $this->donation($gateway);
+        $this->postJson('/api/v1/payments/webhooks/iotec', ['externalId' => $first->reference, 'status' => 'Success'])->assertOk();
+        $this->assertSame('successful', $first->refresh()->status);
+
+        $second = $this->donation($gateway);
+        $this->postJson('/payments/webhooks/'.$gateway->slug, ['externalId' => $second->reference, 'status' => 'Success'])->assertOk();
+        $this->assertSame('successful', $second->refresh()->status);
+    }
+
+    public function test_iotec_test_callback_and_browser_checks_get_a_friendly_answer(): void
+    {
+        $gateway = $this->gateway();
+
+        // ioTec's test sends a sample transaction that is not one of our gifts: accepted, nothing changes.
+        $this->postJson('/api/v1/payments/webhooks/'.$gateway->slug, ['id' => 'sample', 'externalId' => 'not-a-gift', 'status' => 'Success'])
+            ->assertStatus(202)->assertJsonPath('success', true);
+        $this->getJson('/api/v1/payments/webhooks/'.$gateway->slug)->assertOk()->assertJsonPath('success', true);
+        $this->getJson('/payments/webhooks/iotec')->assertOk();
+    }
+
+    public function test_unknown_or_disabled_gateways_still_answer_404_with_a_hint(): void
+    {
+        $gateway = $this->gateway();
+        $gateway->update(['is_enabled' => false]);
+
+        $this->postJson('/api/v1/payments/webhooks/'.$gateway->slug, ['externalId' => 'x'])
+            ->assertNotFound()->assertJsonPath('success', false);
+        $this->postJson('/api/v1/payments/webhooks/nothing-here', [])->assertNotFound();
+    }
+
     public function test_iotec_needs_a_phone_number(): void
     {
         $this->assertTrue(PaymentGatewayManager::needsPhone('iotec'));
