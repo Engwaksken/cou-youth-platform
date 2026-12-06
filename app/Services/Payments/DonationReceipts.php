@@ -122,9 +122,10 @@ final class DonationReceipts
         }
 
         try {
+            // DomPDF does not fetch URLs, so the logo is embedded as a data URI.
             $logo = rescue(fn () => app(CertificateTemplates::class)->logoDataUri(), null, false);
 
-            return \Barryvdh\DomPDF\Facade\Pdf::loadView('receipts.donation', ['forPdf' => true, 'logo' => $logo] + $this->details($donation))
+            return \Barryvdh\DomPDF\Facade\Pdf::loadView('receipts.donation', ['forPdf' => true, 'receiptLogo' => $logo] + $this->details($donation))
                 ->setPaper('a4', 'portrait')
                 ->setOption('isFontSubsettingEnabled', true)
                 ->output();

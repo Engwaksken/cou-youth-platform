@@ -4,7 +4,8 @@
     $secondary = $brand['secondary_color'] ?? '#204F78';
     $name = $brand['name'] ?? 'Church of Uganda Youth Platform';
     $tagline = $brand['tagline'] ?? '';
-    $logo = $logo ?? ($forPdf ? null : ($brand['logo_url'] ?? null));
+    // Not $logo: a global view composer overwrites $logo with a bare storage path.
+    $receiptLogo = $receiptLogo ?? ($forPdf ? null : ($brand['logo_url'] ?? null));
 @endphp
 <!doctype html>
 <html lang="en">
@@ -47,7 +48,7 @@
 <div class="sheet">
     <div class="head">
         <table><tr>
-            @if($logo)<td style="width:70px;vertical-align:middle"><img class="logo" src="{{ $logo }}" alt=""></td>@endif
+            @if($receiptLogo)<td style="width:70px;vertical-align:middle"><img class="logo" src="{{ $receiptLogo }}" alt=""></td>@endif
             <td style="vertical-align:middle"><div class="org">{{ $name }}</div>@if($tagline)<div class="tag">{{ $tagline }}</div>@endif</td>
         </tr></table>
     </div>

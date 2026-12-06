@@ -7,12 +7,19 @@ namespace Tests\Feature\Payments;
 use App\Mail\DonationReceipt;
 use App\Models\Donation;
 use App\Models\PaymentGateway;
+use App\Models\SiteSetting;
 use App\Models\User;
+use App\Services\Branding\BrandingService;
+use App\Services\Certificates\CertificateTemplates;
+use App\Services\Payments\DonationReceipts;
 use App\Services\Payments\DonationStatusUpdater;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\Client\Request;
+use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Cache;
 use Illuminate\Support\Facades\Http;
 use Illuminate\Support\Facades\Mail;
+use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Str;
 use Tests\TestCase;
 
@@ -121,6 +128,26 @@ final class PaymentStatusPopupAndReceiptTest extends TestCase
 
         $pending = $this->donation($this->iotec());
         $this->get(route('youth.donations.receipt', $pending))->assertNotFound();
+    }
+
+    public function test_receipt_page_and_pdf_show_the_uploaded_logo(): void
+    {
+        Storage::fake('public');
+        Cache::flush();
+        $path = UploadedFile::fake()->image('logo.png', 120, 120)->store('settings', 'public');
+        SiteSetting::set('logo', $path);
+        Cache::flush();
+        $donation = $this->donation($this->iotec(), ['status' => 'successful', 'paid_at' => now(), 'receipt_number' => 'COU-RCP-LOGO']);
+
+        // The page loads the logo through the app, not as a bare storage path.
+        $this->actingAs($this->member)->get(route('youth.donations.receipt', $donation))->assertOk()
+            ->assertSee('class="logo" src="'.e(app(BrandingService::class)->logoUrl()).'"', false)
+            ->assertDontSee('src="'.$path.'"', false);
+
+        // The PDF embeds it, since DomPDF does not fetch URLs.
+        $html = view('receipts.donation', ['forPdf' => true, 'receiptLogo' => app(CertificateTemplates::class)->logoDataUri()]
+            + app(DonationReceipts::class)->details($donation))->render();
+        $this->assertStringContainsString('class="logo" src="data:image/png;base64,', $html);
     }
 
     public function test_receipt_email_is_branded_with_the_details_and_a_pdf(): void
