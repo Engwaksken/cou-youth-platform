@@ -5,6 +5,7 @@ declare(strict_types=1);
 namespace App\Http\Controllers\Admin;
 
 use App\Http\Controllers\Controller;
+use App\Services\Finance\MembershipPaymentFilters;
 use App\Support\ChurchOfUgandaDioceses;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -195,16 +196,27 @@ class PlanningFinanceController extends Controller
         if ($request->filled('q')) $query->where('mf.name','like','%'.$request->q.'%');
         $fees = $query->paginate(12)->withQueryString();
         $organisations = DB::table('organisation_units')->where('is_active',true)->orderBy('name')->get(['id','name']);
-        $recentPayments = DB::table('membership_fee_payments as p')->join('membership_fees as f','f.id','=','p.membership_fee_id')
-            ->leftJoin('organisation_units as d','d.id','=','p.diocese_id')
-            ->select('p.*','f.name as fee_name','d.name as diocese_name')->orderByDesc('p.paid_at')->limit(20)->get();
         $dioceses = ChurchOfUgandaDioceses::options();
+        $churches = MembershipPaymentFilters::churchOptions();
+        $allFees = DB::table('membership_fees')->orderByDesc('year')->orderBy('name')->get(['id','name','year','amount','currency']);
+
+        // Payments: filtered by diocese, church and period; the totals follow the same filters.
+        $filters = new MembershipPaymentFilters($request);
+        $paid = fn () => $filters->apply(DB::table('membership_fee_payments as p'))->where('p.status','paid');
+        $payments = $filters->apply(DB::table('membership_fee_payments as p'))
+            ->join('membership_fees as f','f.id','=','p.membership_fee_id')
+            ->leftJoin('organisation_units as d','d.id','=','p.diocese_id')
+            ->leftJoin('organisation_units as c','c.id','=','p.organisation_unit_id')
+            ->select('p.*','f.name as fee_name','d.name as diocese_name','c.name as church_name')
+            ->orderByDesc('p.paid_at')->orderByDesc('p.id')
+            ->paginate(25, ['*'], 'payments_page')->withQueryString();
         $stats = [
             'configured' => DB::table('membership_fees')->count(),
-            'collected' => (float) DB::table('membership_fee_payments')->where('status','paid')->sum('amount'),
-            'payments' => DB::table('membership_fee_payments')->where('status','paid')->count(),
+            'collected' => (float) $paid()->sum('p.amount'),
+            'payments' => $paid()->count(),
+            'members' => $paid()->selectRaw('COUNT(DISTINCT COALESCE(CAST(p.user_id AS CHAR), p.member_name)) as n')->value('n'),
         ];
-        return view('admin.finance.membership-fees', compact('fees','organisations','recentPayments','stats','dioceses'));
+        return view('admin.finance.membership-fees', compact('fees','allFees','organisations','payments','stats','dioceses','churches','filters'));
     }
 
     public function storeMembershipFee(Request $request)
@@ -241,7 +253,16 @@ class PlanningFinanceController extends Controller
             'membership_fee_id'=>'required|exists:membership_fees,id','member_name'=>'required|string|max:180','member_reference'=>'nullable|string|max:120',
             'amount'=>'required|numeric|min:0.01','currency'=>'required|string|size:3','payment_method'=>'nullable|string|max:50','reference'=>'nullable|string|max:180','paid_at'=>'required|date',
             'diocese_id'=>['nullable','integer',ChurchOfUgandaDioceses::existsRule()],
+            'organisation_unit_id'=>['nullable','integer','exists:organisation_units,id'],
         ]);
+        // A church picked without a diocese files the payment under the church's diocese.
+        if (! empty($data['organisation_unit_id'])) {
+            $church = MembershipPaymentFilters::churchOptions()->firstWhere('id', (int) $data['organisation_unit_id']);
+            if ($church && empty($data['diocese_id'])) $data['diocese_id'] = $church->diocese_id;
+            if ($church && $church->diocese_id && (int) $data['diocese_id'] !== $church->diocese_id) {
+                return back()->withErrors(['organisation_unit_id' => 'This church is not in the chosen diocese.'])->withInput();
+            }
+        }
         $data['status']='paid';$data['recorded_by']=auth()->id();$data['created_at']=$data['updated_at']=now();
         DB::table('membership_fee_payments')->insert($data);
         return back()->with('success','Membership payment recorded.');

@@ -175,8 +175,15 @@ final class MembershipContributions
             'updated_at' => now(),
         ];
 
+        $profile = $user?->youthProfile;
+
         if (Schema::hasColumn('membership_fee_payments', 'diocese_id')) {
-            $row['diocese_id'] = $donation->diocese_id;
+            $row['diocese_id'] = $donation->diocese_id ?: $profile?->diocese_id;
+        }
+
+        // The member's church, so payments can be filtered by church.
+        if (Schema::hasColumn('membership_fee_payments', 'organisation_unit_id')) {
+            $row['organisation_unit_id'] = $profile?->organisation_unit_id;
         }
 
         DB::table('membership_fee_payments')->insertOrIgnore($row);
