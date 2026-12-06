@@ -3,6 +3,7 @@
 declare(strict_types=1);
 
 use App\Http\Controllers\YouthDonationController;
+use App\Http\Controllers\YouthPaymentStatusController;
 use App\Http\Controllers\YouthEngagementController;
 use Illuminate\Support\Facades\Route;
 
@@ -40,4 +41,8 @@ Route::middleware(['auth', 'phone.verified'])->group(function (): void {
     Route::post('/my-contributions/donate', [YouthDonationController::class, 'store'])
         ->middleware(['throttle:10,1', 'guardian.consent'])
         ->name('youth.donations.store');
+    Route::get('/my-contributions/payments/{donation}/status', [YouthPaymentStatusController::class, 'status'])
+        ->middleware('throttle:60,1')->name('youth.donations.status');
+    Route::get('/my-contributions/payments/{donation}/receipt', [YouthPaymentStatusController::class, 'receipt'])->name('youth.donations.receipt');
+    Route::get('/my-contributions/payments/return/{reference}', [YouthPaymentStatusController::class, 'returned'])->name('youth.donations.return');
 });

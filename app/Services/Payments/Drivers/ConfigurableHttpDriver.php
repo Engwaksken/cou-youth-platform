@@ -36,6 +36,9 @@ class ConfigurableHttpDriver implements StatusAwarePaymentDriver
             'currency' => $donation->currency,
             'callback_url' => Arr::get($settings, 'callback_url'),
             'webhook_url' => Arr::get($settings, 'webhook_url'),
+            // Where the provider sends the member back after card / bank payment.
+            'return_url' => $returnUrl = (Arr::get($settings, 'return_url') ?: ($donation->user_id ? route('youth.donations.return', $donation->reference) : null)),
+            'redirect_url' => $returnUrl,
             'customer' => [
                 'name' => $donation->donor_name,
                 'email' => $donation->donor_email,

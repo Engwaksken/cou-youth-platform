@@ -36,6 +36,7 @@ class Donation extends Model
         'is_anonymous' => 'boolean',
         'gateway_response' => 'array',
         'paid_at' => 'datetime',
+        'receipt_emailed_at' => 'datetime',
     ];
 
     protected static function booted(): void
@@ -45,6 +46,17 @@ class Donation extends Model
         static::saved(function (Donation $donation): void {
             if ($donation->membership_fee_id && ($donation->wasRecentlyCreated || $donation->wasChanged('status'))) {
                 app(MembershipContributions::class)->recordFromDonation($donation);
+            }
+
+            // Email the receipt once the payment is confirmed (callback, status check, reconcile or admin).
+            if (($donation->wasRecentlyCreated || $donation->wasChanged('status')) && \App\Services\Payments\DonationReceipts::isPaid($donation)) {
+                $id = $donation->id;
+                \Illuminate\Support\Facades\DB::afterCommit(function () use ($id): void {
+                    $fresh = Donation::query()->find($id);
+                    if ($fresh) {
+                        app(\App\Services\Payments\DonationReceipts::class)->sendOnce($fresh);
+                    }
+                });
             }
         });
     }

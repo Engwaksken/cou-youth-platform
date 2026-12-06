@@ -195,8 +195,10 @@ final class YouthDonationController extends Controller
                 return redirect()->away($this->safeCheckoutUrl($checkoutUrl));
             }
 
+            // The page opens a popup that waits for the PIN approval and shows the result.
             return redirect()
                 ->route('youth.donations', $fee ? ['history' => 'contributions'] : [])
+                ->with('payment_watch', $donation->id)
                 ->with('success', (string) ($payment['message'] ?? ($fee ? 'Contribution payment started successfully.' : 'Donation payment started successfully.')));
         } catch (Throwable $exception) {
             report($exception);

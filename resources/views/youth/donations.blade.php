@@ -188,7 +188,7 @@
             <div class="history-row">
                 <span class="history-icon"><i class="fas fa-hand-holding-heart"></i></span>
                 <div><strong>{{ $donation->campaign?->title ?? 'General youth ministry support' }}</strong><small>{{ optional($donation->paid_at ?: $donation->created_at)->format('d M Y, H:i') }}</small><small>Ref: {{ $donation->receipt_number ?: $donation->reference }}</small></div>
-                <div class="history-value"><strong>{{ $donation->currency }} {{ number_format((float)$donation->amount,0) }}</strong><span class="status status-{{ strtolower($donation->status) }}">{{ ucfirst(str_replace('_', ' ', $donation->status)) }}</span></div>
+                <div class="history-value"><strong>{{ $donation->currency }} {{ number_format((float)$donation->amount,0) }}</strong><span class="status status-{{ strtolower($donation->status) }}">{{ ucfirst(str_replace('_', ' ', $donation->status)) }}</span>@if(\App\Services\Payments\DonationReceipts::isPaid($donation))<a class="history-link" href="{{ route('youth.donations.receipt', $donation) }}"><i class="fas fa-receipt" aria-hidden="true"></i> Receipt</a>@elseif($donation->status === 'pending')<button type="button" class="history-link" data-payment-watch="{{ $donation->id }}"><i class="fas fa-rotate" aria-hidden="true"></i> Check status</button>@endif</div>
             </div>
             @endforeach
             @if($donations->hasPages())<div class="pagination">{{ $donations->appends(['history'=>'donations'])->links() }}</div>@endif
@@ -219,6 +219,141 @@
     </div>
 </section>
 
+<dialog id="paymentStatusDialog" class="y-dialog pay-status" aria-labelledby="pay-status-title" aria-live="polite" @if(session('payment_watch')) data-watch="{{ session('payment_watch') }}" @endif data-status-url="{{ url('/my-contributions/payments/__ID__/status') }}">
+    <div class="y-dialog-body pay-status-body">
+        <button type="button" class="y-dialog-close pay-status-close" data-pay-close aria-label="Close"><i class="fas fa-xmark" aria-hidden="true"></i></button>
+        <div class="pay-status-icon" data-pay-icon><span class="pay-spinner" aria-hidden="true"></span></div>
+        <h2 id="pay-status-title" data-pay-title>Checking your payment…</h2>
+        <div class="pay-status-amount" data-pay-amount></div>
+        <p class="pay-status-message" data-pay-message>Please wait a moment.</p>
+        <ol class="pay-steps" data-pay-steps hidden>
+            <li>Unlock your phone and look for the Mobile Money prompt.</li>
+            <li>Check the amount, then enter your PIN to approve.</li>
+            <li>Keep this window open: it updates by itself.</li>
+        </ol>
+        <dl class="pay-receipt" data-pay-receipt hidden></dl>
+        <p class="pay-status-note" data-pay-note hidden></p>
+        <div class="pay-status-actions">
+            <a class="btn btn-primary" data-pay-receipt-link hidden href="#"><i class="fas fa-receipt" aria-hidden="true"></i> View receipt</a>
+            <button type="button" class="btn btn-primary" data-pay-retry hidden><i class="fas fa-rotate-right" aria-hidden="true"></i> Try again</button>
+            <button type="button" class="btn btn-ghost" data-pay-close>Close</button>
+        </div>
+    </div>
+</dialog>
+
+<style>
+.history-link{display:inline-flex;align-items:center;gap:5px;margin-top:6px;padding:0;border:0;background:none;color:var(--primary);font-weight:700;font-size:.8rem;text-decoration:none;cursor:pointer}.history-link:hover{text-decoration:underline}
+.pay-status{width:min(27rem,calc(100% - 32px))}.pay-status-body{position:relative;text-align:center;padding:34px 26px 24px!important}
+.pay-status-close{position:absolute;top:12px;right:12px}
+.pay-status-icon{width:76px;height:76px;margin:0 auto 14px;border-radius:50%;display:grid;place-items:center;background:var(--primary-soft,#f1ecfa);color:var(--primary);font-size:2rem}
+.pay-status.is-success .pay-status-icon{background:#ecfdf3;color:#039855;animation:pay-pop .35s ease}.pay-status.is-failed .pay-status-icon{background:#fef3f2;color:#d92d20;animation:pay-pop .35s ease}
+@keyframes pay-pop{0%{transform:scale(.6)}70%{transform:scale(1.08)}100%{transform:scale(1)}}
+.pay-spinner{width:38px;height:38px;border-radius:50%;border:4px solid currentColor;border-right-color:transparent;animation:pay-spin .9s linear infinite}
+@keyframes pay-spin{to{transform:rotate(360deg)}}
+@media (prefers-reduced-motion:reduce){.pay-spinner{animation-duration:2.5s}.pay-status-icon{animation:none!important}}
+.pay-status h2{margin:0 0 6px;font-size:1.35rem}.pay-status-amount{font-family:var(--font-display);font-size:1.9rem;font-weight:800;color:var(--text);margin-bottom:8px}
+.pay-status-message{margin:0 auto 14px;max-width:22rem;color:#475467;line-height:1.55}
+.pay-steps{text-align:left;margin:0 0 16px;padding:14px 16px 14px 34px;border-radius:12px;background:#f8fafc;border:1px solid var(--line,#e5e7eb);color:#344054;font-size:.9rem;line-height:1.6}
+.pay-receipt{display:grid;grid-template-columns:auto 1fr;gap:6px 14px;text-align:left;margin:0 0 16px;padding:14px 16px;border-radius:12px;background:#f8fafc;border:1px solid var(--line,#e5e7eb);font-size:.88rem}.pay-receipt dt{color:var(--muted)}.pay-receipt dd{margin:0;font-weight:700;word-break:break-word}
+.pay-status-note{margin:0 0 14px;font-size:.84rem;color:var(--muted)}
+.pay-status-actions{display:flex;gap:10px;justify-content:center;flex-wrap:wrap}
+</style>
+<script>
+(function () {
+    var dialog = document.getElementById('paymentStatusDialog');
+    if (!dialog) return;
+    var $ = function (s) { return dialog.querySelector(s); };
+    var timer = null, started = 0, watching = null, failures = 0;
+    var WAIT_MS = 180000; // stop asking after 3 minutes; the receipt email still follows
+
+    function show(el, on) { el.hidden = !on; }
+    function icon(kind) {
+        $('[data-pay-icon]').innerHTML = kind === 'success' ? '<i class="fas fa-check" aria-hidden="true"></i>'
+            : kind === 'failed' ? '<i class="fas fa-xmark" aria-hidden="true"></i>'
+            : kind === 'slow' ? '<i class="fas fa-hourglass-half" aria-hidden="true"></i>'
+            : '<span class="pay-spinner" aria-hidden="true"></span>';
+    }
+    function render(data) {
+        dialog.classList.toggle('is-success', data.state === 'success');
+        dialog.classList.toggle('is-failed', data.state === 'failed');
+        icon(data.state);
+        $('[data-pay-title]').textContent = data.title;
+        $('[data-pay-amount]').textContent = data.amount || '';
+        $('[data-pay-message]').textContent = data.message;
+        show($('[data-pay-steps]'), data.state === 'pending' && data.prompt);
+        var receipt = $('[data-pay-receipt]');
+        receipt.innerHTML = '';
+        if (data.state === 'success') {
+            [['Receipt', data.receipt_number], ['Paid with', data.method], ['Emailed to', data.emailed_to]].forEach(function (row) {
+                if (!row[1]) return;
+                var dt = document.createElement('dt'); dt.textContent = row[0];
+                var dd = document.createElement('dd'); dd.textContent = row[1];
+                receipt.appendChild(dt); receipt.appendChild(dd);
+            });
+        }
+        show(receipt, receipt.children.length > 0);
+        var link = $('[data-pay-receipt-link]');
+        show(link, !!data.receipt_url);
+        if (data.receipt_url) link.href = data.receipt_url;
+        show($('[data-pay-retry]'), data.state === 'failed');
+        show($('[data-pay-note]'), false);
+    }
+    function slow() {
+        icon('slow');
+        $('[data-pay-title]').textContent = 'Still waiting for confirmation';
+        $('[data-pay-message]').textContent = 'We have not heard back from the payment provider yet. If you approved the payment, it will show in your history shortly and your receipt will be emailed to you.';
+        show($('[data-pay-steps]'), false);
+        var note = $('[data-pay-note]');
+        note.textContent = 'You can close this window safely.';
+        show(note, true);
+    }
+    function poll() {
+        clearTimeout(timer);
+        if (!watching) return;
+        fetch(dialog.dataset.statusUrl.replace('__ID__', encodeURIComponent(watching)), { headers: { 'Accept': 'application/json' }, credentials: 'same-origin' })
+            .then(function (r) { if (!r.ok) throw new Error(r.status); return r.json(); })
+            .then(function (data) {
+                failures = 0;
+                render(data);
+                if (data.state !== 'pending') { watching = null; return; }
+                if (Date.now() - started > WAIT_MS) { slow(); watching = null; return; }
+                timer = setTimeout(poll, 3000);
+            })
+            .catch(function () {
+                if (++failures > 5 || Date.now() - started > WAIT_MS) { slow(); watching = null; return; }
+                timer = setTimeout(poll, 5000);
+            });
+    }
+    function watch(id) {
+        watching = String(id); started = Date.now(); failures = 0;
+        dialog.classList.remove('is-success', 'is-failed');
+        icon('pending');
+        $('[data-pay-title]').textContent = 'Checking your payment…';
+        $('[data-pay-message]').textContent = 'Please wait a moment.';
+        ['[data-pay-steps]', '[data-pay-receipt]', '[data-pay-receipt-link]', '[data-pay-retry]', '[data-pay-note]'].forEach(function (s) { show($(s), false); });
+        if (!dialog.open) { typeof dialog.showModal === 'function' ? dialog.showModal() : dialog.setAttribute('open', ''); }
+        poll();
+    }
+    function close() {
+        clearTimeout(timer); watching = null;
+        var finished = dialog.classList.contains('is-success') || dialog.classList.contains('is-failed');
+        dialog.close ? dialog.close() : dialog.removeAttribute('open');
+        if (finished) { var url = new URL(location.href); location.replace(url.toString()); } // refresh the history
+    }
+    dialog.querySelectorAll('[data-pay-close]').forEach(function (b) { b.addEventListener('click', close); });
+    dialog.addEventListener('cancel', function (e) { e.preventDefault(); close(); });
+    $('[data-pay-retry]').addEventListener('click', function () {
+        clearTimeout(timer); watching = null;
+        dialog.close ? dialog.close() : dialog.removeAttribute('open');
+        var give = document.getElementById('giveDialog');
+        if (give && typeof give.showModal === 'function') give.showModal();
+    });
+    document.querySelectorAll('[data-payment-watch]').forEach(function (b) {
+        b.addEventListener('click', function () { watch(b.dataset.paymentWatch); });
+    });
+    if (dialog.dataset.watch) watch(dialog.dataset.watch);
+})();
+</script>
 <style>
 .form-errors{padding:13px 15px;border-radius:10px;background:#fff1f0;border:1px solid #f5b7b1;color:#8a1c16;margin-bottom:18px}.hero-give{margin-top:14px}.giving-overview{display:grid;grid-template-columns:1fr 1fr minmax(260px,1.1fr);gap:16px;margin-bottom:28px;align-items:stretch}.giving-stat{display:flex;gap:14px;align-items:flex-start}.giving-stat small{display:block;color:var(--muted);font-weight:700;font-size:.8rem;text-transform:uppercase;letter-spacing:.04em}.giving-stat strong{display:block;font-family:var(--font-display);font-size:1.5rem;margin:2px 0}.giving-stat .muted{font-size:.85rem}.giving-help h2{display:flex;gap:8px;align-items:center;font-size:1rem;margin:0 0 4px}.giving-help h2 i{color:var(--primary)}.amount-presets{display:flex;gap:8px;flex-wrap:wrap;margin-top:-4px}.amount-presets .chip{cursor:pointer;border:1.5px solid var(--line);background:#fff}.amount-presets .chip:hover{border-color:var(--primary);color:var(--primary)}.section-head{display:flex;gap:14px;align-items:flex-start}.section-head h2{margin:3px 0 5px}.section-head p{margin:0}.giving-form{display:grid;gap:14px}.giving-form label{font-size:.84rem;font-weight:800;color:#344054}.giving-form select,.giving-form input{width:100%;margin-top:6px;border:1px solid #d0d5dd;border-radius:10px;padding:11px 12px;background:#fff}.giving-form label>small{display:block;margin-top:5px;color:var(--muted);font-weight:500}.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:12px}.anonymous-option{display:flex;gap:10px;align-items:flex-start;padding:12px;border:1px solid var(--border);border-radius:10px;background:var(--surface-soft)}.anonymous-option input{width:auto;margin:4px 0 0}.anonymous-option strong,.anonymous-option small{display:block}.anonymous-option small{margin-top:3px;color:var(--muted);font-weight:500}.empty-note{display:flex;gap:10px;padding:14px;border-radius:10px;background:#fffaeb;color:#92400e}.help-icon{width:48px;height:48px;border-radius:12px;background:var(--primary-soft);color:var(--primary);display:flex;align-items:center;justify-content:center;font-size:1.15rem}.help-icon i,.history-icon i{line-height:1}.help-points{display:grid;gap:9px;margin-top:10px}.help-points span{display:flex;gap:9px;align-items:center;font-weight:700;font-size:.88rem}.help-points i{width:18px;color:var(--primary)}.history-tabs{display:flex;gap:6px;border-bottom:1px solid var(--border);margin-bottom:16px;overflow-x:auto}.history-tab{border:0;background:transparent;padding:10px 13px;font-weight:800;color:var(--muted);border-bottom:3px solid transparent;cursor:pointer;white-space:nowrap}.history-tab:hover,.history-tab.active{color:var(--primary);background:var(--primary-soft)}.history-tab.active{border-color:var(--primary)}.history-panel{display:none}.history-panel.active{display:block}.history-card{padding:18px}.history-list{display:grid;gap:9px}.history-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:11px;border:1px solid var(--border);border-radius:10px;background:#fff}.history-icon{width:40px;height:40px;border-radius:10px;background:var(--primary-soft);color:var(--primary);display:flex;align-items:center;justify-content:center}.history-row strong,.history-row small{display:block}.history-row small{font-size:.75rem;color:var(--muted);margin-top:2px}.history-value{text-align:right}.status{display:inline-flex;margin-top:4px;padding:3px 7px;border-radius:999px;background:#f2f4f7;color:#475467;font-size:.68rem;font-weight:800}.status-paid,.status-completed,.status-successful,.status-success{background:#ecfdf3;color:#067647}.status-pending{background:#fffaeb;color:#b54708}.status-failed,.status-cancelled{background:#fff1f3;color:#c01048}.empty-state{text-align:center;padding:28px}.fees-card{padding:18px;margin-bottom:24px}.fee-list{display:grid;gap:9px;margin-top:14px}.fee-row{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:14px;align-items:center;padding:13px 14px;border:1px solid var(--border);border-radius:12px;background:#fff}.fee-row.is-paid{background:var(--surface-soft)}.fee-main strong,.fee-main small{display:block}.fee-main small{font-size:.78rem;color:var(--muted);margin-top:2px}.fee-progress{height:6px;border-radius:99px;background:#eef0f3;margin:8px 0 2px;max-width:320px;overflow:hidden}.fee-progress span{display:block;height:100%;border-radius:99px;background:var(--primary)}.fee-side{display:flex;flex-direction:column;align-items:flex-end;gap:6px;text-align:right}.fee-side .status{margin-top:0}.btn-sm{padding:7px 12px;font-size:.82rem}@media(max-width:620px){.fee-row{grid-template-columns:1fr}.fee-side{align-items:flex-start;text-align:left}}.empty-state>i{font-size:1.8rem;color:var(--primary);margin-bottom:8px}@media(max-width:980px){.giving-overview{grid-template-columns:1fr 1fr}.giving-help{grid-column:1/-1}}@media(max-width:560px){.giving-overview{grid-template-columns:1fr}}@media(max-width:620px){.form-grid{grid-template-columns:1fr}.history-row{grid-template-columns:auto 1fr}.history-value{grid-column:2;text-align:left}}
 </style>

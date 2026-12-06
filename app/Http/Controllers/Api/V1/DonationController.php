@@ -266,6 +266,8 @@ class DonationController extends Controller
             'campaign' => $donation->campaign,
             'membership_fee_id' => $donation->membership_fee_id,
             'gateway' => $donation->gateway,
+            // Title, message and receipt details for the app's payment popup.
+            'summary' => \App\Services\Payments\PaymentStatusSummary::for($donation),
         ];
     }
 }
