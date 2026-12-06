@@ -92,7 +92,7 @@
                     <select name="payment_gateway_id" required data-fee-gateways>
                         <option value="">Select payment method</option>
                         @foreach($gateways as $gateway)
-                            <option value="{{ $gateway->id }}" data-currency="{{ strtoupper($gateway->currency) }}" @selected(old('_form') === 'fee' && (string) old('payment_gateway_id') === (string) $gateway->id)>{{ $gateway->name }}, {{ strtoupper($gateway->currency) }}{{ $gateway->is_test_mode ? ' (Test)' : '' }}</option>
+                            <option value="{{ $gateway->id }}" data-currency="{{ strtoupper($gateway->currency) }}" data-provider="{{ $gateway->provider }}" @selected(old('_form') === 'fee' && (string) old('payment_gateway_id') === (string) $gateway->id)>{{ $gateway->name }}, {{ strtoupper($gateway->currency) }}{{ $gateway->is_test_mode ? ' (Test)' : '' }}</option>
                         @endforeach
                     </select>
                     <small data-fee-no-gateway hidden>No payment method takes this currency yet. Pay through your church.</small>
@@ -102,6 +102,7 @@
                     <small>Needed for Mobile Money. Type it any way: 0772 123456, 772123456 or +256 772 123456.</small>
                 </label>
             </div>
+            @include('youth.partials.manual-payment', ['formName' => 'fee'])
             <div class="y-dialog-actions">
                 <button type="button" class="btn btn-ghost" data-dialog-close>Cancel</button>
                 <button class="btn btn-primary" type="submit"><i class="fas fa-lock" aria-hidden="true"></i> Pay securely</button>
@@ -155,7 +156,7 @@
                     <select name="payment_gateway_id" required>
                         <option value="">Select payment method</option>
                         @foreach($gateways as $gateway)
-                            <option value="{{ $gateway->id }}" @selected(old('payment_gateway_id') ? (string) old('payment_gateway_id') === (string) $gateway->id : $loop->first)>{{ $gateway->name }}, {{ strtoupper($gateway->currency) }}{{ $gateway->is_test_mode ? ' (Test)' : '' }}</option>
+                            <option value="{{ $gateway->id }}" data-provider="{{ $gateway->provider }}" @selected(old('payment_gateway_id') ? (string) old('payment_gateway_id') === (string) $gateway->id : $loop->first)>{{ $gateway->name }}, {{ strtoupper($gateway->currency) }}{{ $gateway->is_test_mode ? ' (Test)' : '' }}</option>
                         @endforeach
                     </select>
                 </label>
@@ -164,6 +165,7 @@
                     <small>Needed for Mobile Money. Type it any way: 0772 123456, 772123456 or +256 772 123456.</small>
                 </label>
             </div>
+            @include('youth.partials.manual-payment', ['formName' => 'give'])
             <label class="anonymous-option"><input type="checkbox" name="is_anonymous" value="1" @checked(old('is_anonymous'))><span><strong>Give anonymously</strong><small>Your account still owns the transaction, but your name is not shown as the donor where the campaign allows anonymous giving.</small></span></label>
             <div class="y-dialog-actions">
                 <button type="button" class="btn btn-ghost" data-dialog-close>Cancel</button>
@@ -188,7 +190,7 @@
             <div class="history-row">
                 <span class="history-icon"><i class="fas fa-hand-holding-heart"></i></span>
                 <div><strong>{{ $donation->campaign?->title ?? 'General youth ministry support' }}</strong><small>{{ optional($donation->paid_at ?: $donation->created_at)->format('d M Y, H:i') }}</small><small>Ref: {{ $donation->receipt_number ?: $donation->reference }}</small></div>
-                <div class="history-value"><strong>{{ $donation->currency }} {{ number_format((float)$donation->amount,0) }}</strong><span class="status status-{{ strtolower($donation->status) }}">{{ ucfirst(str_replace('_', ' ', $donation->status)) }}</span>@if(\App\Services\Payments\DonationReceipts::isPaid($donation))<a class="history-link" href="{{ route('youth.donations.receipt', $donation) }}"><i class="fas fa-receipt" aria-hidden="true"></i> Receipt</a>@elseif($donation->status === 'pending')<button type="button" class="history-link" data-payment-watch="{{ $donation->id }}"><i class="fas fa-rotate" aria-hidden="true"></i> Check status</button>@endif</div>
+                <div class="history-value"><strong>{{ $donation->currency }} {{ number_format((float)$donation->amount,0) }}</strong><span class="status status-{{ strtolower($donation->status) }}">{{ $donation->isAwaitingConfirmation() ? 'Awaiting confirmation' : ucfirst(str_replace('_', ' ', $donation->status)) }}</span>@if(\App\Services\Payments\DonationReceipts::isPaid($donation))<a class="history-link" href="{{ route('youth.donations.receipt', $donation) }}"><i class="fas fa-receipt" aria-hidden="true"></i> Receipt</a>@elseif($donation->status === 'pending')<button type="button" class="history-link" data-payment-watch="{{ $donation->id }}"><i class="fas fa-rotate" aria-hidden="true"></i> Check status</button>@endif</div>
             </div>
             @endforeach
             @if($donations->hasPages())<div class="pagination">{{ $donations->appends(['history'=>'donations'])->links() }}</div>@endif
@@ -242,6 +244,48 @@
 </dialog>
 
 <style>
+.manual-pay-card{border:1px solid var(--line,#e5e7eb);border-radius:14px;background:#f8fafc;padding:14px 16px;display:grid;gap:12px}
+.manual-pay-lead{margin:0;font-size:.88rem;color:#344054;font-weight:600}.manual-pay-lead i{color:var(--primary)}
+.manual-pay-block h3{margin:0 0 6px;font-size:.95rem;display:flex;gap:8px;align-items:center}.manual-pay-block h3 i{color:var(--primary)}
+.manual-pay-block dl{display:grid;grid-template-columns:auto 1fr;gap:5px 14px;margin:0;font-size:.9rem}.manual-pay-block dt{color:var(--muted)}.manual-pay-block dd{margin:0;font-weight:600;display:flex;gap:8px;align-items:center;flex-wrap:wrap;word-break:break-word}
+.manual-pay-code{font-size:1.05rem;letter-spacing:.04em;font-family:ui-monospace,Consolas,monospace}
+.manual-copy{border:1px solid var(--line,#d0d5dd);background:#fff;border-radius:8px;padding:3px 8px;font-size:.75rem;font-weight:700;color:var(--primary);cursor:pointer}
+.manual-pay-note{margin:0;font-size:.85rem;color:#475467;white-space:pre-line}
+.manual-pay-ref{margin-top:12px}
+.manual-pay{display:grid;gap:0}
+</style>
+<script>
+(function () {
+    // Merchant code / bank transfer: show the chosen method's details and ask for the transaction ID.
+    document.querySelectorAll('.giving-form').forEach(function (form) {
+        var select = form.querySelector('select[name="payment_gateway_id"]');
+        var box = form.querySelector('[data-manual-pay]');
+        if (!select || !box) return;
+        var ref = box.querySelector('[data-manual-ref]');
+        var input = ref.querySelector('input');
+        var phone = form.querySelector('input[name="donor_phone"]');
+        var phoneLabel = phone ? phone.closest('label') : null;
+        function update() {
+            var option = select.options[select.selectedIndex];
+            var manual = !!option && option.dataset.provider === 'manual';
+            box.querySelectorAll('[data-manual-for]').forEach(function (card) { card.hidden = !manual || card.dataset.manualFor !== select.value; });
+            ref.hidden = !manual;
+            input.required = manual;
+            input.disabled = !manual;
+            if (phoneLabel) phoneLabel.hidden = manual;
+        }
+        select.addEventListener('change', update);
+        update();
+        box.addEventListener('click', function (event) {
+            var button = event.target.closest('[data-copy]');
+            if (!button) return;
+            var done = function () { var t = button.innerHTML; button.innerHTML = '<i class="fas fa-check"></i> Copied'; setTimeout(function () { button.innerHTML = t; }, 1600); };
+            if (navigator.clipboard) navigator.clipboard.writeText(button.dataset.copy).then(done, function () {}); else done();
+        });
+    });
+})();
+</script>
+<style>
 .history-link{display:inline-flex;align-items:center;gap:5px;margin-top:6px;padding:0;border:0;background:none;color:var(--primary);font-weight:700;font-size:.8rem;text-decoration:none;cursor:pointer}.history-link:hover{text-decoration:underline}
 .pay-status{width:min(27rem,calc(100% - 32px))}.pay-status-body{position:relative;text-align:center;padding:34px 26px 24px!important}
 .pay-status-close{position:absolute;top:12px;right:12px}
@@ -271,11 +315,13 @@
         $('[data-pay-icon]').innerHTML = kind === 'success' ? '<i class="fas fa-check" aria-hidden="true"></i>'
             : kind === 'failed' ? '<i class="fas fa-xmark" aria-hidden="true"></i>'
             : kind === 'slow' ? '<i class="fas fa-hourglass-half" aria-hidden="true"></i>'
+            : kind === 'awaiting' ? '<i class="fas fa-paper-plane" aria-hidden="true"></i>'
             : '<span class="pay-spinner" aria-hidden="true"></span>';
     }
     function render(data) {
         dialog.classList.toggle('is-success', data.state === 'success');
         dialog.classList.toggle('is-failed', data.state === 'failed');
+        dialog.classList.toggle('is-awaiting', data.state === 'awaiting');
         icon(data.state);
         $('[data-pay-title]').textContent = data.title;
         $('[data-pay-amount]').textContent = data.amount || '';
@@ -283,8 +329,11 @@
         show($('[data-pay-steps]'), data.state === 'pending' && data.prompt);
         var receipt = $('[data-pay-receipt]');
         receipt.innerHTML = '';
-        if (data.state === 'success') {
-            [['Receipt', data.receipt_number], ['Paid with', data.method], ['Emailed to', data.emailed_to]].forEach(function (row) {
+        var rows = data.state === 'success' ? [['Receipt', data.receipt_number], ['Paid with', data.method], ['Emailed to', data.emailed_to]]
+            : data.state === 'awaiting' ? [['Transaction ID', data.payer_reference], ['Paid with', data.method], ['Status', 'Awaiting confirmation']]
+            : [];
+        if (rows.length) {
+            rows.forEach(function (row) {
                 if (!row[1]) return;
                 var dt = document.createElement('dt'); dt.textContent = row[0];
                 var dd = document.createElement('dd'); dd.textContent = row[1];
@@ -326,7 +375,7 @@
     }
     function watch(id) {
         watching = String(id); started = Date.now(); failures = 0;
-        dialog.classList.remove('is-success', 'is-failed');
+        dialog.classList.remove('is-success', 'is-failed', 'is-awaiting');
         icon('pending');
         $('[data-pay-title]').textContent = 'Checking your payment…';
         $('[data-pay-message]').textContent = 'Please wait a moment.';
@@ -336,7 +385,7 @@
     }
     function close() {
         clearTimeout(timer); watching = null;
-        var finished = dialog.classList.contains('is-success') || dialog.classList.contains('is-failed');
+        var finished = dialog.classList.contains('is-success') || dialog.classList.contains('is-failed') || dialog.classList.contains('is-awaiting');
         dialog.close ? dialog.close() : dialog.removeAttribute('open');
         if (finished) { var url = new URL(location.href); location.replace(url.toString()); } // refresh the history
     }
@@ -391,6 +440,7 @@ document.addEventListener('DOMContentLoaded',()=>{const requested=new URL(window
             if (first) select.value = first.value;
         }
         dialog.querySelector('[data-fee-no-gateway]').hidden = usable !== 0;
+        select.dispatchEvent(new Event('change', { bubbles: true }));
         if (typeof dialog.showModal === 'function' && !dialog.open) dialog.showModal();
     }
     document.querySelectorAll('[data-pay-fee]').forEach(function (button) {

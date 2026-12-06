@@ -308,6 +308,9 @@ Route::middleware(['auth', 'cms.access', 'two-factor'])->prefix('admin')->name('
     Route::post('social/accounts/{account}/verify', [\App\Http\Controllers\Admin\SocialMediaController::class, 'verifyAccount'])->middleware('throttle:20,1')->name('social.accounts.verify');
 
     Route::get('donations', [DonationController::class, 'index'])->name('donations.index');
+    // Merchant code / bank transfer payments: confirmed or rejected after checking the statement.
+    Route::post('donations/{donation}/confirm', [DonationController::class, 'confirmPayment'])->name('donations.confirm');
+    Route::post('donations/{donation}/reject', [DonationController::class, 'rejectPayment'])->name('donations.reject');
     Route::post('donations/campaigns', [DonationController::class, 'storeCampaign'])->name('donations.campaigns.store');
     Route::put('donations/campaigns/{campaign}', [DonationController::class, 'updateCampaign'])->name('donations.campaigns.update');
     Route::delete('donations/campaigns/{campaign}', [DonationController::class, 'destroyCampaign'])->name('donations.campaigns.destroy');

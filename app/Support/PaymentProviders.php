@@ -62,6 +62,14 @@ final class PaymentProviders
             'base_urls' => ['test' => 'https://pay.iotec.io/api', 'live' => 'https://pay.iotec.io/api'],
             'verification' => 'Callbacks are confirmed by asking ioTec for the payment status before a gift is marked paid. Pending gifts are re-checked every five minutes. Test mode uses ioTec\'s ITX test currency.',
         ],
+        'manual' => [
+            'label' => 'Merchant code / bank transfer (confirmed by an admin)',
+            'fields' => ['merchant_network', 'merchant_code', 'merchant_name', 'merchant_ussd', 'bank_name', 'bank_account_name', 'bank_account_number', 'bank_branch', 'bank_swift', 'payment_instructions'],
+            'labels' => [],
+            'endpoints' => [],
+            'base_urls' => null,
+            'verification' => 'Nothing is sent to a provider. Members see the merchant code and bank details on the giving form, pay with them, then enter the transaction ID from their SMS or bank slip. The gift shows "Awaiting confirmation" until an admin checks it against the statement and confirms it in Donations; the receipt is then emailed to the member.',
+        ],
         'test' => [
             'label' => 'Test gateway (no real money)',
             'fields' => ['test_outcome'],

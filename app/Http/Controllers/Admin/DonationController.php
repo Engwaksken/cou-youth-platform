@@ -228,4 +228,53 @@ class DonationController extends Controller
 
         return $slug;
     }
+
+    /** A merchant code / bank transfer payment found on the statement: mark it paid (the receipt is emailed). */
+    public function confirmPayment(Request $request, Donation $donation, \App\Services\Payments\DonationStatusUpdater $statuses): RedirectResponse
+    {
+        $this->assertAwaitingConfirmation($donation);
+        $data = $request->validate([
+            'external_transaction_id' => ['nullable', 'string', 'max:100'],
+        ]);
+
+        $response = is_array($donation->gateway_response) ? $donation->gateway_response : [];
+        $statuses->apply(
+            $donation,
+            'SUCCESSFUL',
+            filled($data['external_transaction_id'] ?? null) ? trim((string) $data['external_transaction_id']) : $donation->external_transaction_id,
+            $response + ['confirmed_by' => $request->user()->id, 'confirmed_at' => now()->toIso8601String()],
+        );
+
+        return redirect()->to(route('admin.donations.index').'#donations-transactions')
+            ->with('success', 'Payment confirmed. The receipt has been emailed to the giver.');
+    }
+
+    /** Not found on the statement: mark it failed, with the reason the member will see. */
+    public function rejectPayment(Request $request, Donation $donation, \App\Services\Payments\DonationStatusUpdater $statuses): RedirectResponse
+    {
+        $this->assertAwaitingConfirmation($donation);
+        $data = $request->validate([
+            'reason' => ['nullable', 'string', 'max:300'],
+        ]);
+
+        $response = is_array($donation->gateway_response) ? $donation->gateway_response : [];
+        $statuses->apply($donation, 'FAILED', null, [
+            ...$response,
+            'statusMessage' => filled($data['reason'] ?? null) ? trim((string) $data['reason']) : 'We could not find this payment on the statement',
+            'rejected_by' => $request->user()->id,
+            'rejected_at' => now()->toIso8601String(),
+        ]);
+
+        return redirect()->to(route('admin.donations.index').'#donations-transactions')
+            ->with('success', 'Payment marked as not received.');
+    }
+
+    private function assertAwaitingConfirmation(Donation $donation): void
+    {
+        abort_unless(
+            $donation->status === 'pending' && \App\Services\Payments\ManualPayments::isManualDonation($donation),
+            422,
+            'Only merchant code and bank transfer payments that are awaiting confirmation can be confirmed here.'
+        );
+    }
 }

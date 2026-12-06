@@ -39,6 +39,6 @@ final class PaymentMethodDefaultsTest extends TestCase
         $html = $this->actingAs($member)->get(route('youth.donations'))->assertOk()->getContent();
 
         $first = PaymentGateway::query()->where('name', 'ioTec Pay')->value('id');
-        $this->assertMatchesRegularExpression('/<option value="'.$first.'"\s+selected/', $html);
+        $this->assertMatchesRegularExpression('/<option value="'.$first.'"[^>]*\s+selected/', $html);
     }
 }

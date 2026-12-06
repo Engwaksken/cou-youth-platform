@@ -39,7 +39,16 @@ class DonationController extends Controller
         // A public route: the app sends its token when signed in, so admins also see test gateways.
         $gateways = PaymentGatewayManager::availableFor($request->user() ?? auth('sanctum')->user())
             ->orderBy('sort_order')
-            ->get(['id', 'name', 'slug', 'provider', 'currency', 'is_test_mode']);
+            ->get(['id', 'name', 'slug', 'provider', 'currency', 'is_test_mode', 'settings'])
+            ->map(fn (\App\Models\PaymentGateway $gateway) => [
+                ...$gateway->only(['id', 'name', 'slug', 'provider', 'currency', 'is_test_mode']),
+                // Merchant code / bank details members pay to; then they send the transaction ID.
+                'payment_details' => \App\Services\Payments\ManualPayments::isManual($gateway->provider)
+                    ? \App\Services\Payments\ManualPayments::details($gateway)
+                    : null,
+                'needs_reference' => \App\Services\Payments\ManualPayments::isManual($gateway->provider),
+            ])
+            ->values();
 
         return response()->json(['success' => true, 'data' => $gateways]);
     }
@@ -136,6 +145,8 @@ class DonationController extends Controller
             'donor_name' => ['nullable', 'string', 'max:150'],
             'donor_email' => ['nullable', 'email', 'max:190'],
             'donor_phone' => ['nullable', 'string', 'max:40'],
+            // Merchant code / bank transfer: the transaction ID from the SMS or bank slip.
+            'payer_reference' => ['nullable', 'string', 'max:100'],
         ]);
 
         $validated['currency'] = strtoupper($validated['currency']);
@@ -204,6 +215,15 @@ class DonationController extends Controller
 
         if ($validated['is_anonymous']) {
             $validated['donor_name'] = null;
+        }
+
+        // Merchant code / bank transfer: the member has paid and sends the transaction ID.
+        $payerReference = \App\Services\Payments\ManualPayments::isManual($gateway->provider)
+            ? \App\Services\Payments\ManualPayments::reference($validated['payer_reference'] ?? null, $gateway)
+            : null;
+        unset($validated['payer_reference']);
+        if ($payerReference !== null) {
+            $validated['external_transaction_id'] = $payerReference;
         }
 
         $donation = Donation::create([

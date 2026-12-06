@@ -93,6 +93,12 @@ class Donation extends Model
             : $query->whereRaw('1 = 0');
     }
 
+    /** A merchant code / bank transfer payment the member has sent, not yet checked by an admin. */
+    public function isAwaitingConfirmation(): bool
+    {
+        return $this->status === 'pending' && \App\Services\Payments\ManualPayments::isManualDonation($this);
+    }
+
     public function isContribution(): bool
     {
         return $this->membership_fee_id !== null;

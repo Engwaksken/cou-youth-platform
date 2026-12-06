@@ -38,7 +38,7 @@ final class YouthDonationController extends Controller
         $gateways = Schema::hasTable('payment_gateways')
             ? PaymentGatewayManager::availableFor($request->user())
                 ->orderBy('sort_order')
-                ->get(['id', 'name', 'slug', 'provider', 'currency', 'is_test_mode'])
+                ->get(['id', 'name', 'slug', 'provider', 'currency', 'is_test_mode', 'settings'])
             : collect();
 
         $donations = Schema::hasTable('donations')
@@ -99,6 +99,8 @@ final class YouthDonationController extends Controller
             'amount' => ['required', 'numeric', 'min:100'],
             'currency' => ['required', 'string', 'size:3'],
             'donor_phone' => ['nullable', 'string', 'max:40'],
+            // Merchant code / bank transfer: the transaction ID from the SMS or bank slip.
+            'payer_reference' => ['nullable', 'string', 'max:100'],
             'is_anonymous' => ['sometimes', 'boolean'],
         ]);
 
@@ -163,6 +165,9 @@ final class YouthDonationController extends Controller
             ]);
         }
         $validated['donor_phone'] = PaymentGatewayManager::standardPhone($gateway, $validated['donor_phone'] ?? null);
+        $payerReference = \App\Services\Payments\ManualPayments::isManual($gateway->provider)
+            ? \App\Services\Payments\ManualPayments::reference($validated['payer_reference'] ?? null, $gateway)
+            : null;
 
         $donation = Donation::create([
             'reference' => (string) Str::uuid(),
@@ -178,6 +183,7 @@ final class YouthDonationController extends Controller
             'donor_name' => $validated['is_anonymous'] ? null : $user->name,
             'donor_email' => $user->email,
             'donor_phone' => $validated['donor_phone'] ?? null,
+            'external_transaction_id' => $payerReference,
         ]);
 
         try {

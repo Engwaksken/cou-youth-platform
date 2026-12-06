@@ -130,6 +130,7 @@ final class PaymentGatewayManager
             'airtel_money', 'airtel', 'airtel_momo' => app(AirtelMoneyDriver::class),
             'iotec', 'iotec_pay' => app(IotecPayDriver::class),
             'mobile_money' => app(MobileMoneyPromptDriver::class),
+            ManualPayments::PROVIDER => app(\App\Services\Payments\Drivers\ManualPaymentDriver::class),
             self::TEST_PROVIDER => app(\App\Services\Payments\Drivers\TestGatewayDriver::class),
             'flutterwave', 'pesapal', 'stripe', 'paypal', 'http' => app(ConfigurableHttpDriver::class),
             default => app(ConfigurableHttpDriver::class),

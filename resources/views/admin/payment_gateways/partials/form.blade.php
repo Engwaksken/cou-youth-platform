@@ -85,6 +85,59 @@
         <small>Only admins see a test gateway, so youth can't pay into it. Sign in as an admin on the portal or the app to try giving. No money moves and nothing counts as money raised.</small>
     </label>
 
+    <div class="span-2 gateway-form-section" data-field="merchant_code">
+        <h3><i class="fas fa-mobile-screen-button"></i> Merchant code</h3>
+        <p>Members pay to this merchant code from their phone (e.g. MTN MoMoPay or Airtel Pay), then enter the transaction ID from their SMS.</p>
+    </div>
+    <label data-field="merchant_network">
+        Network / service
+        <input type="text" name="merchant_network" value="{{ old('merchant_network', $settings['merchant_network'] ?? '') }}" maxlength="80" placeholder="e.g. MTN MoMoPay" list="merchant-networks-{{ $formKey }}">
+        <datalist id="merchant-networks-{{ $formKey }}"><option value="MTN MoMoPay"><option value="Airtel Money Pay"><option value="MTN MoMoPay / Airtel Pay"></datalist>
+    </label>
+    <label data-field="merchant_code">
+        Merchant code
+        <input type="text" name="merchant_code" value="{{ old('merchant_code', $settings['merchant_code'] ?? '') }}" maxlength="60" placeholder="e.g. 123456">
+    </label>
+    <label data-field="merchant_name">
+        Merchant name (as shown on the phone)
+        <input type="text" name="merchant_name" value="{{ old('merchant_name', $settings['merchant_name'] ?? '') }}" maxlength="120" placeholder="e.g. COU Youth Ministry">
+    </label>
+    <label data-field="merchant_ussd">
+        USSD code to dial (optional)
+        <input type="text" name="merchant_ussd" value="{{ old('merchant_ussd', $settings['merchant_ussd'] ?? '') }}" maxlength="60" placeholder="e.g. *165*3*123456#">
+        <small>On phones, members can tap it to dial.</small>
+    </label>
+
+    <div class="span-2 gateway-form-section" data-field="bank_account_number">
+        <h3><i class="fas fa-building-columns"></i> Bank account</h3>
+        <p>For bank deposits and transfers. Members enter the deposit slip or transfer reference.</p>
+    </div>
+    <label data-field="bank_name">
+        Bank
+        <input type="text" name="bank_name" value="{{ old('bank_name', $settings['bank_name'] ?? '') }}" maxlength="120" placeholder="e.g. Stanbic Bank Uganda">
+    </label>
+    <label data-field="bank_account_name">
+        Account name
+        <input type="text" name="bank_account_name" value="{{ old('bank_account_name', $settings['bank_account_name'] ?? '') }}" maxlength="160" placeholder="e.g. Church of Uganda Youth Ministry">
+    </label>
+    <label data-field="bank_account_number">
+        Account number
+        <input type="text" name="bank_account_number" value="{{ old('bank_account_number', $settings['bank_account_number'] ?? '') }}" maxlength="60" placeholder="e.g. 9030012345678">
+    </label>
+    <label data-field="bank_branch">
+        Branch
+        <input type="text" name="bank_branch" value="{{ old('bank_branch', $settings['bank_branch'] ?? '') }}" maxlength="120" placeholder="e.g. Kampala Road">
+    </label>
+    <label data-field="bank_swift">
+        SWIFT / BIC (for transfers from abroad, optional)
+        <input type="text" name="bank_swift" value="{{ old('bank_swift', $settings['bank_swift'] ?? '') }}" maxlength="20" placeholder="e.g. SBICUGKX">
+    </label>
+    <label class="span-2" data-field="payment_instructions">
+        Extra instructions for members (optional)
+        <textarea name="payment_instructions" rows="3" maxlength="2000" placeholder="e.g. Use your name as the payment reason. Payments are confirmed within 2 working days.">{{ old('payment_instructions', $settings['payment_instructions'] ?? '') }}</textarea>
+        <small>Fill in the merchant code, the bank account, or both. Payments stay "Awaiting confirmation" until you confirm them in Donations.</small>
+    </label>
+
     <label class="span-2" data-field="base_url">
         Base URL
         <input type="url" name="base_url" value="{{ old('base_url', $settings['base_url'] ?? '') }}" placeholder="Leave blank to use the default" data-base-url>

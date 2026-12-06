@@ -130,7 +130,7 @@ final class PaymentGatewayController extends Controller
 
     private function validated(Request $request, ?PaymentGateway $paymentGateway = null): array
     {
-        return $request->validate([
+        $validated = $request->validate([
             'name' => ['required', 'string', 'max:120'],
             'slug' => [
                 'required', 'string', 'max:120',
@@ -163,7 +163,30 @@ final class PaymentGatewayController extends Controller
             'wallet_id' => ['nullable', 'string', 'max:255'],
             'charges_category' => ['nullable', Rule::in(['ChargeWallet', 'ChargeCustomer'])],
             'test_outcome' => ['nullable', Rule::in(array_keys(\App\Services\Payments\Drivers\TestGatewayDriver::OUTCOMES))],
+            // Merchant code / bank transfer details shown to members.
+            'merchant_network' => ['nullable', 'string', 'max:80'],
+            'merchant_code' => ['nullable', 'string', 'max:60'],
+            'merchant_name' => ['nullable', 'string', 'max:120'],
+            'merchant_ussd' => ['nullable', 'string', 'max:60', 'regex:/^[0-9*#+ ]+$/'],
+            'bank_name' => ['nullable', 'string', 'max:120'],
+            'bank_account_name' => ['nullable', 'string', 'max:160'],
+            'bank_account_number' => ['nullable', 'string', 'max:60'],
+            'bank_branch' => ['nullable', 'string', 'max:120'],
+            'bank_swift' => ['nullable', 'string', 'max:20'],
+            'payment_instructions' => ['nullable', 'string', 'max:2000'],
+        ], [
+            'merchant_ussd.regex' => 'The USSD code may only contain digits, *, # and +, for example *165*3*123456#.',
         ]);
+
+        // A merchant code / bank transfer method needs something for members to pay to.
+        if (\App\Services\Payments\ManualPayments::isManual($request->input('provider'))
+            && ! $request->filled('merchant_code') && ! $request->filled('bank_account_number')) {
+            throw \Illuminate\Validation\ValidationException::withMessages([
+                'merchant_code' => 'Enter a merchant code, a bank account number, or both, so members know where to pay.',
+            ]);
+        }
+
+        return $validated;
     }
 
     private function assertSecureProviderUrls(Request $request): void
@@ -218,7 +241,7 @@ final class PaymentGatewayController extends Controller
         $settings = $existing;
         unset($settings['webhook_secret']);
 
-        foreach (['callback_url', 'webhook_url', 'initialize_url', 'status_url', 'base_url', 'target_environment', 'country', 'charges_category', 'test_outcome'] as $field) {
+        foreach (['callback_url', 'webhook_url', 'initialize_url', 'status_url', 'base_url', 'target_environment', 'country', 'charges_category', 'test_outcome', ...\App\Services\Payments\ManualPayments::FIELDS] as $field) {
             if ($request->filled($field)) {
                 $value = trim((string) $request->input($field));
                 $settings[$field] = $field === 'country' ? strtoupper($value) : $value;
