@@ -20,6 +20,10 @@
 
 <section class="hero"><span class="section-kicker">@pageText('courses.hero_kicker')</span><h1>@pageText('courses.hero_title') <span class="scribble">@pageText('courses.hero_title_highlight')</span></h1><p>@pageText('courses.hero_intro')</p></section>
 @include('partials.active-search', ['route' => 'public.courses'])
+@if(($departments ?? collect())->isNotEmpty())
+<nav class="course-departments" aria-label="Course departments"><a class="chip {{ $departmentId ? '' : 'active' }}" href="{{ route('public.courses', array_filter(['q' => request('q')])) }}">All</a>@foreach($departments as $d)<a class="chip {{ $departmentId === $d->id ? 'active' : '' }}" href="{{ route('public.courses', array_filter(['q' => request('q'), 'department' => $d->id])) }}" @if($departmentId === $d->id) aria-current="true" @endif>{{ $d->name }}</a>@endforeach</nav>
+<style>.course-departments{display:flex;flex-wrap:wrap;gap:8px;margin:0 0 18px}.course-departments .chip{padding:6px 14px;border-radius:999px;border:1px solid var(--border,#ddd);text-decoration:none;color:inherit;font-weight:600;font-size:.9rem}.course-departments .chip.active{background:var(--primary,#4b2e83);border-color:var(--primary,#4b2e83);color:#fff}</style>
+@endif
 
 <div class="grid">
 @forelse($items as $course)
@@ -28,7 +32,7 @@
 @if(!empty($course->age_category))<span class="badge">{{ ucwords(str_replace('_',' ',$course->age_category)) }}</span>@endif
 <h3>{{ $course->title }}</h3>
 <p class="muted">{{ \Illuminate\Support\Str::limit($course->description ?: 'Discipleship course', 150) }}</p>
-<div class="course-meta"><span><i class="fas fa-list"></i> {{ number_format($course->lessons_count ?? 0) }} {{ ($course->lessons_count ?? 0) === 1 ? 'lesson' : 'lessons' }}</span><span><i class="fas {{ $course->requiresTuition() ? 'fa-graduation-cap' : 'fa-gift' }}"></i> {{ $course->tuitionLabel() }}</span><span class="detail-link">View course <i class="fas fa-arrow-right"></i></span></div>
+<div class="course-meta"><span><i class="fas fa-list"></i> {{ number_format($course->lessons_count ?? 0) }} {{ ($course->lessons_count ?? 0) === 1 ? 'lesson' : 'lessons' }}</span><span><i class="fas {{ $course->requiresTuition() ? 'fa-graduation-cap' : 'fa-gift' }}"></i> {{ $course->tuitionLabel() }}</span>@if($course->department)<span><i class="fas fa-sitemap"></i> {{ $course->department->name }}</span>@endif<span class="detail-link">View course <i class="fas fa-arrow-right"></i></span></div>
 </a>
 @empty
 <div class="card empty-card"><i class="fas fa-book-open"></i><h3>@pageText('courses.empty_title')</h3><p class="muted">@pageText('courses.empty_body')</p></div>

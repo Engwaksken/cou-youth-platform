@@ -66,6 +66,12 @@
             ['Settings', 'admin.settings.index', 'fa-gear', 'admin.settings.*'],
         ]],
     ]);
+    // Someone who is only a tutor sees just their courses.
+    if ($roles !== [] && array_diff(array_intersect($roles, \App\Models\User::CMS_ROLES), [\App\Services\Access\CourseAccess::TUTOR_ROLE]) === []) {
+        $groups = ['learning' => ['Discipleship & Learning', 'fa-book-bible', [
+            ['My Courses', 'admin.courses.index', 'fa-chalkboard-user', ['admin.courses.*', 'admin.quizzes.*']],
+        ]]];
+    }
     $isActive = fn (array $link) => request()->routeIs(...(array) $link[3]);
     // A link whose route is missing (e.g. a stale route cache after an update) is hidden, not a 500.
     foreach ($groups as $key => $group) {

@@ -282,6 +282,10 @@ Route::middleware(['auth', 'cms.access', 'two-factor'])->prefix('admin')->name('
     Route::get('courses/{course}/lessons/{lesson}/media', [CourseController::class, 'lessonMedia'])->name('courses.lessons.media');
     Route::delete('courses/{course}/lessons/{lesson}', [CourseController::class, 'destroyLesson'])->name('courses.lessons.destroy');
     Route::get('courses/{course}/quizzes', [QuizController::class, 'index'])->name('courses.quizzes.index');
+    Route::get('courses/{course}/learners', [CourseController::class, 'learners'])->name('courses.learners');
+    Route::post('course-departments', [\App\Http\Controllers\Admin\CourseDepartmentController::class, 'store'])->name('course-departments.store');
+    Route::put('course-departments/{courseDepartment}', [\App\Http\Controllers\Admin\CourseDepartmentController::class, 'update'])->name('course-departments.update');
+    Route::delete('course-departments/{courseDepartment}', [\App\Http\Controllers\Admin\CourseDepartmentController::class, 'destroy'])->name('course-departments.destroy');
     Route::get('courses/{course}/assignments', [\App\Http\Controllers\Admin\LessonAssignmentController::class, 'index'])->name('courses.assignments.index');
     Route::put('courses/{course}/assignments/{submission}', [\App\Http\Controllers\Admin\LessonAssignmentController::class, 'review'])->name('courses.assignments.review');
     Route::get('courses/{course}/assignments/{submission}/file', [\App\Http\Controllers\Admin\LessonAssignmentController::class, 'file'])->name('courses.assignments.file');

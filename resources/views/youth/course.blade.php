@@ -24,7 +24,8 @@
     <span class="yc-icon" aria-hidden="true"><i class="{{ $course->iconClasses('fa-book-open') }}"></i></span>
     <div class="yc-head-copy">
         <h1>{{ $course->title }}</h1>
-        <p class="muted">{{ $doneCount }} of {{ $lessons->count() }} {{ \Illuminate\Support\Str::plural('lesson', $lessons->count()) }} done @if($course->periodLabel()) · <i class="fas fa-calendar-days" aria-hidden="true"></i> {{ $course->periodLabel() }} @endif</p>
+        <p class="muted">{{ $doneCount }} of {{ $lessons->count() }} {{ \Illuminate\Support\Str::plural('lesson', $lessons->count()) }} done @if($course->periodLabel()) · <i class="fas fa-calendar-days" aria-hidden="true"></i> {{ $course->periodLabel() }} @endif @if($course->department) · <i class="fas fa-sitemap" aria-hidden="true"></i> {{ $course->department->name }} @endif</p>
+        @if($course->tutors->isNotEmpty())<p class="muted course-tutors"><i class="fas fa-chalkboard-user" aria-hidden="true"></i> Your {{ $course->tutors->count() === 1 ? 'tutor' : 'tutors' }}: <strong>{{ $course->tutors->pluck('name')->join(', ', ' and ') }}</strong></p>@endif
         <div class="yc-progress">
             <div class="meter" role="progressbar" aria-valuemin="0" aria-valuemax="100" aria-valuenow="{{ $pct }}" aria-label="Course progress"><span style="width:{{ min(100, max(0, $pct)) }}%"></span></div>
             <strong>{{ $pct }}%</strong>

@@ -27,14 +27,20 @@ final class CourseController extends Controller
         private LessonMedia $media,
         private ProgressInsights $insights,
         private \App\Services\Courses\LessonQuizBuilder $quizzes,
+        private \App\Services\Access\CourseAccess $access,
     ) {}
 
     public function index(Request $request): View
     {
         $base = Course::query();
-        $this->scope->scopeQuery($base, $request->user());
+        // Admins see their hierarchy's courses; tutors also see the courses they teach.
+        $this->access->scopeQuery($base, $request->user());
 
-        $query = (clone $base)->with('lessons.quiz')->withCount('lessons');
+        $query = (clone $base)->with(['lessons.quiz', 'department:id,name', 'tutors:id,name,email'])->withCount('lessons');
+        $departmentId = $request->integer('department') ?: null;
+        if ($departmentId) {
+            $query->where('course_department_id', $departmentId);
+        }
         $search = trim((string) $request->query('q', ''));
         $status = (string) $request->query('status', '');
 
@@ -74,9 +80,23 @@ final class CourseController extends Controller
                 : [])
             ->filter()->unique()->values();
 
+        $courses = $query->latest()->paginate(12)->withQueryString();
+        $user = $request->user();
+
         return view('admin.courses.index', [
             'tuitionCurrencies' => $tuitionCurrencies,
-            'courses' => $query->latest()->paginate(12)->withQueryString(),
+            'courses' => $courses,
+            'departments' => \App\Models\CourseDepartment::query()->ordered()->withCount('courses')->get(),
+            'departmentId' => $departmentId,
+            // Users with the Tutor role, offered in the course form.
+            'tutorOptions' => \App\Models\User::query()
+                ->whereHas('organisationRoles', fn ($q) => $q->where('is_active', true)->where('role', \App\Services\Access\CourseAccess::TUTOR_ROLE))
+                ->orderBy('name')->get(['id', 'name', 'email']),
+            // Tutors work on their courses' lessons and quizzes, not on the course settings.
+            'isTutorOnly' => $this->access->isTutorOnly($user),
+            // Departments are shared by every church: super admins and content managers.
+            'canManageDepartments' => $this->scope->isSuperAdmin($user) || (bool) $user?->organisationRoles()->where('is_active', true)->where('role', 'content_manager')->exists(),
+            'settingsCourseIds' => $courses->getCollection()->filter(fn (Course $c) => $this->access->canManageSettings($user, $c))->pluck('id')->map(fn ($id) => (int) $id)->all(),
             'units' => $units,
             'stats' => [
                 'total' => (clone $base)->count(),
@@ -90,7 +110,7 @@ final class CourseController extends Controller
                 'rate' => $enrolled > 0 ? (int) round($certTotal / $enrolled * 100) : null,
                 'exam_pass' => $examTakers > 0 ? (int) round($examPassers / $examTakers * 100) : null,
             ],
-            'filters' => ['q' => $search, 'status' => $status],
+            'filters' => ['q' => $search, 'status' => $status, 'department' => $departmentId],
             'charts' => [
                 'enrolments' => $this->insights->monthly(DB::table('course_enrolments')->whereIn('course_id', $courseIds)),
                 'completions' => $this->insights->weekly(
@@ -129,7 +149,13 @@ final class CourseController extends Controller
             throw ValidationException::withMessages(['image' => ['Upload a card image when Image is selected.']]);
         }
         $data = $this->storeVisualFiles($request, $data);
+        $tutorIds = $data['tutor_ids'] ?? [];
+        unset($data['tutor_ids']);
         $course = Course::create([...$data, 'is_published' => $request->boolean('is_published')]);
+        // The form always sends the list (an empty one clears it); other callers leave tutors alone.
+        if ($request->has('tutor_ids') || $request->boolean('sync_tutors')) {
+            $course->tutors()->sync($tutorIds);
+        }
 
         if ($course->is_published) {
             $this->updates->notifyYouth(
@@ -157,7 +183,13 @@ final class CourseController extends Controller
         }
         $wasPublished = (bool) $course->is_published;
         $data = $this->storeVisualFiles($request, $data, $course);
+        $tutorIds = $data['tutor_ids'] ?? [];
+        unset($data['tutor_ids']);
         $course->update([...$data, 'is_published' => $request->boolean('is_published')]);
+        // The form always sends the list (an empty one clears it); other callers leave tutors alone.
+        if ($request->has('tutor_ids') || $request->boolean('sync_tutors')) {
+            $course->tutors()->sync($tutorIds);
+        }
 
         if ($course->is_published) {
             $this->updates->notifyYouth(
@@ -206,7 +238,7 @@ final class CourseController extends Controller
 
     public function storeLesson(Request $request, Course $course)
     {
-        $this->authoriseUnit($request, $course->organisation_unit_id);
+        $this->authoriseTeach($request, $course);
 
         // The form sends lessons[0..n]; a single lesson posted flat still works.
         $rows = $request->input('lessons');
@@ -267,7 +299,7 @@ final class CourseController extends Controller
     public function updateLesson(Request $request, Course $course, Lesson $lesson)
     {
         abort_unless($lesson->course_id === $course->id, 404);
-        $this->authoriseUnit($request, $course->organisation_unit_id);
+        $this->authoriseTeach($request, $course);
 
         $type = $request->input('media_type') ?: null;
         // A new file is needed only when switching to a file type with none saved.
@@ -290,7 +322,7 @@ final class CourseController extends Controller
     public function lessonMedia(Request $request, Course $course, Lesson $lesson)
     {
         abort_unless($lesson->course_id === $course->id, 404);
-        $this->authoriseUnit($request, $course->organisation_unit_id);
+        $this->authoriseTeach($request, $course);
 
         return $this->media->respond($lesson);
     }
@@ -298,14 +330,60 @@ final class CourseController extends Controller
     public function destroyLesson(Request $request, Course $course, Lesson $lesson)
     {
         abort_unless($lesson->course_id === $course->id, 404);
-        $this->authoriseUnit($request, $course->organisation_unit_id);
+        $this->authoriseTeach($request, $course);
         $this->media->delete($lesson);
         $lesson->delete();
         return back()->with('success', 'Lesson deleted.');
     }
 
+    /** Who is enrolled, how far they are, their scores, certificates and tuition. */
+    public function learners(Request $request, Course $course): View
+    {
+        $this->authoriseTeach($request, $course);
+        $search = trim((string) $request->query('q', ''));
+
+        $enrolments = \App\Models\CourseEnrolment::query()->where('course_id', $course->id)
+            ->with('user:id,name,email')
+            ->when($search !== '', fn ($q) => $q->whereHas('user', fn ($u) => $u->where('name', 'like', "%{$search}%")->orWhere('email', 'like', "%{$search}%")))
+            ->orderByRaw('completed_at IS NULL')->orderByDesc('progress_percent')->latest()
+            ->paginate(25)->withQueryString();
+
+        $userIds = $enrolments->getCollection()->pluck('user_id');
+        $lessonIds = $course->lessons()->where('is_published', true)->select('id');
+        $quizIds = $course->quizzes()->select('id');
+        $tuition = app(\App\Services\Courses\CourseTuition::class);
+
+        return view('admin.courses.learners', [
+            'course' => $course->load(['department:id,name', 'tutors:id,name']),
+            'enrolments' => $enrolments,
+            'lessonsTotal' => $course->lessons()->where('is_published', true)->count(),
+            'lessonsDone' => DB::table('lesson_progress')->whereIn('lesson_id', $lessonIds)->whereIn('user_id', $userIds)->whereNotNull('completed_at')
+                ->selectRaw('user_id, COUNT(*) as total')->groupBy('user_id')->pluck('total', 'user_id'),
+            'bestScores' => DB::table('quiz_attempts')->whereIn('course_quiz_id', $quizIds)->whereIn('user_id', $userIds)
+                ->selectRaw('user_id, MAX(percentage) as best')->groupBy('user_id')->pluck('best', 'user_id'),
+            'certificates' => \App\Models\CourseCertificate::query()->where('course_id', $course->id)->whereIn('user_id', $userIds)->pluck('issued_at', 'user_id'),
+            'tuition' => $course->requiresTuition()
+                ? $enrolments->getCollection()->mapWithKeys(fn ($e) => [$e->user_id => $e->user ? $tuition->status($course, $e->user) : null])
+                : collect(),
+            'stats' => [
+                'enrolled' => \App\Models\CourseEnrolment::query()->where('course_id', $course->id)->count(),
+                'completed' => \App\Models\CourseEnrolment::query()->where('course_id', $course->id)->whereNotNull('completed_at')->count(),
+                'certificates' => \App\Models\CourseCertificate::query()->where('course_id', $course->id)->count(),
+            ],
+            'search' => $search,
+        ]);
+    }
+
+    /** Lessons, quizzes and learners: the course's admins and its tutors. */
+    private function authoriseTeach(Request $request, Course $course): void
+    {
+        abort_unless($this->access->canTeach($request->user(), $course), 403);
+    }
+
     private function authoriseUnit(Request $request, mixed $unitId): void
     {
+        // Tutors never change a course's settings, whatever unit their role names.
+        abort_if($this->access->isTutorOnly($request->user()), 403);
         $normalised = $unitId === null || $unitId === '' ? null : (int) $unitId;
         if (! $this->scope->canManage($request->user(), $normalised)) {
             abort(403);
@@ -332,12 +410,18 @@ final class CourseController extends Controller
             'requires_payment' => 'sometimes|boolean',
             'tuition_amount' => 'nullable|required_if:requires_payment,1|numeric|min:100|max:100000000',
             'tuition_currency' => 'nullable|string|size:3',
+            'course_department_id' => 'nullable|integer|exists:course_departments,id',
+            // Only users with the Tutor role can be assigned.
+            'tutor_ids' => 'nullable|array|max:20',
+            'tutor_ids.*' => ['integer', \Illuminate\Validation\Rule::exists('user_organisation_roles', 'user_id')->where('role', \App\Services\Access\CourseAccess::TUTOR_ROLE)->where('is_active', true)],
         ], [
+            'tutor_ids.*.exists' => 'Only users with the Tutor role can be assigned to a course.',
             'available_until.after' => 'The close date must be after the open date.',
             'tuition_amount.required_if' => 'Enter the tuition amount for a paid course.',
         ], [
             'available_from' => 'opens on', 'available_until' => 'closes on', 'pass_mark' => 'pass mark',
             'tuition_amount' => 'tuition amount', 'tuition_currency' => 'currency',
+            'course_department_id' => 'department',
         ]);
         $data['pass_mark'] = (int) ($data['pass_mark'] ?? 70);
         // Free or paid. A free course keeps no tuition amount.

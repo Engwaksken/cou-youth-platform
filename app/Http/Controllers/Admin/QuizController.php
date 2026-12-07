@@ -12,8 +12,11 @@ use Illuminate\Http\Request;
 
 class QuizController extends Controller
 {
-    public function index(Course $course)
+    public function __construct(private \App\Services\Access\CourseAccess $access) {}
+
+    public function index(Request $request, Course $course)
     {
+        $this->authorise($request, $course);
         return view('admin.quizzes.index', [
             'course' => $course,
             'quizzes' => $course->hasMany(CourseQuiz::class)->with('questions', 'lesson')->get(),
@@ -23,6 +26,7 @@ class QuizController extends Controller
 
     public function store(Request $request, Course $course)
     {
+        $this->authorise($request, $course);
         $data = $this->quizData($request);
         abort_if(! empty($data['lesson_id']) && ! $course->lessons()->whereKey($data['lesson_id'])->exists(), 422, 'That lesson is not in this course.');
         $course->hasMany(CourseQuiz::class)->create([...$data, 'is_published' => $request->boolean('is_published')]);
@@ -31,6 +35,7 @@ class QuizController extends Controller
 
     public function update(Request $request, CourseQuiz $quiz)
     {
+        $this->authorise($request, $quiz->course);
         $data = $this->quizData($request);
         abort_if(! empty($data['lesson_id']) && ! $quiz->course->lessons()->whereKey($data['lesson_id'])->exists(), 422, 'That lesson is not in this course.');
         $quiz->update([...$data, 'is_published' => $request->boolean('is_published')]);
@@ -39,6 +44,7 @@ class QuizController extends Controller
 
     public function storeQuestion(Request $request, CourseQuiz $quiz)
     {
+        $this->authorise($request, $quiz->course);
         $data = $this->questionData($request);
         $quiz->questions()->create([
             ...$data,
@@ -50,6 +56,7 @@ class QuizController extends Controller
 
     public function updateQuestion(Request $request, CourseQuiz $quiz, QuizQuestion $question)
     {
+        $this->authorise($request, $quiz->course);
         abort_unless($question->course_quiz_id === $quiz->id, 404);
         $data = $this->questionData($request);
         $question->update([
@@ -60,17 +67,25 @@ class QuizController extends Controller
         return back()->with('success', 'Question updated.');
     }
 
-    public function destroy(CourseQuiz $quiz)
+    public function destroy(Request $request, CourseQuiz $quiz)
     {
+        $this->authorise($request, $quiz->course);
         $quiz->delete();
         return back()->with('success', 'Quiz deleted.');
     }
 
-    public function destroyQuestion(CourseQuiz $quiz, QuizQuestion $question)
+    public function destroyQuestion(Request $request, CourseQuiz $quiz, QuizQuestion $question)
     {
+        $this->authorise($request, $quiz->course);
         abort_unless($question->course_quiz_id === $quiz->id, 404);
         $question->delete();
         return back()->with('success', 'Question deleted.');
+    }
+
+    /** The course's admins and its tutors. */
+    private function authorise(Request $request, ?Course $course): void
+    {
+        abort_unless($course && $this->access->canTeach($request->user(), $course), 403);
     }
 
     private function quizData(Request $request): array

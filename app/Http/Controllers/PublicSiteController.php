@@ -171,7 +171,13 @@ final class PublicSiteController extends Controller
 
     public function courses(Request $request): View
     {
-        $query = Course::query()->where('is_published', true)->withCount('lessons');
+        $query = Course::query()->where('is_published', true)->with('department:id,name')->withCount('lessons');
+        $departments = \App\Models\CourseDepartment::query()->where('is_active', true)->ordered()
+            ->whereHas('courses', fn ($q) => $q->where('is_published', true))->get(['id', 'name']);
+        $departmentId = $request->integer('department') ?: null;
+        if ($departmentId) {
+            $query->where('course_department_id', $departmentId);
+        }
         if ($request->filled('q')) {
             $search = trim((string) $request->query('q'));
             $query->where(fn ($q) => $q->where('title', 'like', "%{$search}%")
@@ -179,7 +185,7 @@ final class PublicSiteController extends Controller
         }
 
         return view('public.courses', array_merge(
-            ['items' => $query->latest()->paginate(12)->withQueryString()],
+            ['items' => $query->latest()->paginate(12)->withQueryString(), 'departments' => $departments, 'departmentId' => $departmentId],
             $this->pageContent('courses'),
         ));
     }
@@ -196,7 +202,7 @@ final class PublicSiteController extends Controller
             return redirect()->route('youth.courses.show', $course);
         }
 
-        $course->load(['lessons' => fn ($query) => $query->where('is_published', true)]);
+        $course->load(['lessons' => fn ($query) => $query->where('is_published', true), 'department:id,name', 'tutors:id,name']);
         $relatedCourses = Course::query()
             ->where('is_published', true)
             ->whereKeyNot($course->getKey())

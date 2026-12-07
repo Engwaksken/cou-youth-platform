@@ -37,6 +37,28 @@ class Course extends Model
         return $this->hasMany(CourseQuiz::class);
     }
 
+    public function department()
+    {
+        return $this->belongsTo(CourseDepartment::class, 'course_department_id');
+    }
+
+    /** Users who teach this course. A user with the Tutor role manages only their courses. */
+    public function tutors()
+    {
+        return $this->belongsToMany(User::class, 'course_tutors')->withTimestamps()->orderBy('name');
+    }
+
+    /** The department and tutors as learners see them: names and photos, no contact details. */
+    public function teachingJson(): array
+    {
+        $this->loadMissing(['department:id,name', 'tutors:id,name,profile_photo']);
+
+        return [
+            'department' => $this->department ? ['id' => $this->department->id, 'name' => $this->department->name] : null,
+            'tutors' => $this->tutors->map(fn (User $tutor) => ['id' => $tutor->id, 'name' => $tutor->name, 'photo_url' => $tutor->photoUrl()])->values()->all(),
+        ];
+    }
+
     /** Full Font Awesome classes for the icon chosen in the admin. */
     public function iconClasses(string $default = 'fa-book-bible'): string
     {

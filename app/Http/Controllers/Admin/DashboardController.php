@@ -28,9 +28,13 @@ final class DashboardController extends Controller
         private readonly ProgressInsights $insights,
     ) {}
 
-    public function index(Request $request): View
+    public function index(Request $request): View|\Illuminate\Http\RedirectResponse
     {
         $user = $request->user();
+        // Tutors have no dashboard of their own: they start at their courses.
+        if (app(\App\Services\Access\CourseAccess::class)->isTutorOnly($user)) {
+            return redirect()->route('admin.courses.index');
+        }
         $isSuper = $this->scope->isSuperAdmin($user);
         $allowedUnitIds = $this->scope->allowedUnitIds($user);
 

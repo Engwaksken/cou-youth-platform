@@ -8,7 +8,6 @@ use App\Http\Controllers\Controller;
 use App\Models\Course;
 use App\Models\LessonAssignmentSubmission;
 use App\Services\Courses\LessonAssignments;
-use App\Services\Access\HierarchyScopeService;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
 use Illuminate\Validation\Rule;
@@ -17,7 +16,7 @@ use Illuminate\View\View;
 /** Leaders review the assignments youth hand in for a course's lessons. */
 class LessonAssignmentController extends Controller
 {
-    public function __construct(private LessonAssignments $assignments, private HierarchyScopeService $scope) {}
+    public function __construct(private LessonAssignments $assignments, private \App\Services\Access\CourseAccess $access) {}
 
     public function index(Request $request, Course $course): View
     {
@@ -66,6 +65,7 @@ class LessonAssignmentController extends Controller
     private function authorise(Request $request, Course $course, ?LessonAssignmentSubmission $submission = null): void
     {
         abort_if($submission && $submission->lesson?->course_id !== $course->id, 404);
-        abort_unless($this->scope->canManage($request->user(), $course->organisation_unit_id === null ? null : (int) $course->organisation_unit_id), 403);
+        // The course's admins and its tutors.
+        abort_unless($this->access->canTeach($request->user(), $course), 403);
     }
 }

@@ -34,6 +34,8 @@ class User extends Authenticatable implements PasskeyUser
         'safeguarding_officer',
         'finance_admin',
         'donations_manager',
+        // Manages only the courses they are assigned to (see CourseAccess).
+        'tutor',
     ];
 
     /**

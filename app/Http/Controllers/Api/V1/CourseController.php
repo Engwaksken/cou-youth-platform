@@ -30,7 +30,11 @@ class CourseController extends Controller
             $query->whereIn('id', CourseEnrolment::query()->where('user_id', $user->id)->select('course_id'));
         }
 
-        $page = $query->latest()->paginate(12);
+        if ($departmentId = $request->integer('department')) {
+            $query->where('course_department_id', $departmentId);
+        }
+
+        $page = $query->with(['department:id,name', 'tutors:id,name,profile_photo'])->latest()->paginate(12);
         $enrolments = $user
             ? CourseEnrolment::query()->where('user_id', $user->id)->whereIn('course_id', $page->getCollection()->pluck('id'))->get()->keyBy('course_id')
             : collect();
@@ -42,6 +46,7 @@ class CourseController extends Controller
             'enrolment' => $this->enrolmentJson($enrolments->get($course->id)),
             // "Free", or the tuition, e.g. "UGX 50,000".
             'tuition_label' => $course->tuitionLabel(),
+            ...$course->teachingJson(),
         ]);
 
         return response()->json($page);
@@ -70,6 +75,8 @@ class CourseController extends Controller
         $data = [
             ...$course->toArray(),
             ...$this->schedule($course),
+            // Department and tutors (name and photo).
+            ...$course->teachingJson(),
             'is_enrolled' => (bool) $enrolment,
             'enrolment' => $this->enrolmentJson($enrolment),
             'progress' => $summary,

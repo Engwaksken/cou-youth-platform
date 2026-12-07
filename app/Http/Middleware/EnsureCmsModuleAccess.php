@@ -80,6 +80,8 @@ final class EnsureCmsModuleAccess
             'admin.content.*',
             'admin.courses.*',
             'admin.quizzes.*',
+            // Departments are shared by every church, so not for hierarchy admins.
+            'admin.course-departments.*',
             'admin.academy.*',
             'admin.surveys.*',
             'admin.feedback.*',
@@ -121,6 +123,17 @@ final class EnsureCmsModuleAccess
             'admin.membership-fees.*',
             'admin.financial-reports.*',
             'admin.reports.*',
+        ],
+        // Tutors work on the courses assigned to them; the controllers check which.
+        // They cannot create, edit the settings of, or delete courses.
+        'tutor' => [
+            'admin.dashboard',
+            'admin.courses.index',
+            'admin.courses.lessons.*',
+            'admin.courses.quizzes.*',
+            'admin.courses.assignments.*',
+            'admin.courses.learners',
+            'admin.quizzes.*',
         ],
         'donations_manager' => [
             'admin.dashboard',
