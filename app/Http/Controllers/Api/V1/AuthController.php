@@ -160,6 +160,8 @@ class AuthController extends Controller
             'date_of_birth' => ['sometimes', 'required', 'date', 'before:today'],
             'diocese_id' => ['sometimes', 'nullable', 'integer', ChurchOfUgandaDioceses::existsRule()],
             'organisation_unit_id' => ['sometimes', 'nullable', 'integer', Rule::exists('organisation_units', 'id')->where('type', 'local_church')->where('is_active', true)],
+            // A church that is not in the list, typed by the member.
+            'other_church_name' => ['sometimes', 'nullable', 'string', 'max:190'],
             'school_institution' => ['nullable', 'string', 'max:190'],
             'interests' => ['sometimes', 'nullable'],
             'talents' => ['sometimes', 'nullable'],
@@ -169,7 +171,7 @@ class AuthController extends Controller
             'profile_photo_base64' => ['nullable', 'string', 'max:7000000'],
             'profile_photo_name' => ['nullable', 'string', 'max:160'],
             'remove_photo' => ['nullable', 'boolean'],
-        ], [], ['diocese_id' => 'diocese', 'organisation_unit_id' => 'local church']);
+        ], [], ['diocese_id' => 'diocese', 'organisation_unit_id' => 'local church', 'other_church_name' => 'church name']);
 
         $profile = YouthProfile::query()->firstOrNew(['user_id' => $user->id], ['profile_public' => false]);
 
@@ -202,11 +204,30 @@ class AuthController extends Controller
         if (array_key_exists('diocese_id', $data)) {
             $profileFields['diocese_id'] = $data['diocese_id'];
         }
+        $typedChurch = array_key_exists('other_church_name', $data) ? trim((string) $data['other_church_name']) : null;
+        if ($typedChurch !== null && $typedChurch !== '' && ! empty($data['organisation_unit_id'])) {
+            throw ValidationException::withMessages([
+                'other_church_name' => ['Choose a church from the list or type its name, not both.'],
+            ]);
+        }
         if (array_key_exists('organisation_unit_id', $data)) {
             $profileFields['organisation_unit_id'] = $data['organisation_unit_id'];
+            if ($data['organisation_unit_id'] !== null) {
+                $profileFields['other_church_name'] = null;
+            }
         } elseif (array_key_exists('diocese_id', $data) && (int) $data['diocese_id'] !== (int) $profile->diocese_id) {
             // A new diocese without a church: the old church belongs to the old diocese.
             $profileFields['organisation_unit_id'] = null;
+            $profileFields['other_church_name'] = null;
+        }
+        if ($typedChurch !== null) {
+            if ($typedChurch !== '') {
+                // A typed church replaces a listed one.
+                $profileFields['other_church_name'] = $typedChurch;
+                $profileFields['organisation_unit_id'] = null;
+            } elseif (empty($profileFields['organisation_unit_id'])) {
+                $profileFields['other_church_name'] = null;
+            }
         }
         $churchId = $profileFields['organisation_unit_id'] ?? null;
         if ($churchId !== null && ! LocalChurches::belongsTo((int) $churchId, (int) $dioceseId)) {
@@ -366,7 +387,8 @@ class AuthController extends Controller
         unset($json['diocese'], $json['organisation_unit']);
         $json['profile_photo'] = $user->profile_photo ?: $profile->profile_photo;
         $json['diocese_name'] = $profile->diocese?->name;
-        $json['church_name'] = $profile->organisationUnit?->name;
+        // A listed church, or the name the member typed when theirs was not listed.
+        $json['church_name'] = $profile->organisationUnit?->name ?? ($profile->other_church_name ?: null);
 
         return $json;
     }

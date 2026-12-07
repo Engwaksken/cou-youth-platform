@@ -431,5 +431,6 @@ document.addEventListener('DOMContentLoaded', () => {
 @include('partials.responsive-tables')
 @include('partials.image-compress')
 @include('partials.auto-filter')
+@include('partials.password-toggle')
 </body>
 </html>

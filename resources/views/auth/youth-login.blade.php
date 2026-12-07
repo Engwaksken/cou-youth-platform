@@ -1,6 +1,7 @@
 @extends('public.layout')
 
 @section('title', 'Login | COU Youth')
+@section('inline_flash', '1')
 
 @section('content')
 @php($brand = app(\App\Services\Branding\BrandingService::class)->data())
@@ -26,6 +27,13 @@
                 <h1>Welcome back</h1>
                 <p>Good to see you. Your streak's waiting.</p>
             </div>
+
+            @if(session('success') && ! $errors->any())
+                <div class="auth-alert is-success" role="status">
+                    <i class="fas fa-circle-check" aria-hidden="true"></i>
+                    <span>{{ session('success') }}</span>
+                </div>
+            @endif
 
             @if($errors->any())
                 <div class="auth-alert" role="alert">
@@ -184,6 +192,8 @@
         color: #991b1b;
         font-size: .92rem;
     }
+
+    .auth-alert.is-success { border-color: #bbf7d0; background: #f0fdf4; color: #166534; }
 
     .auth-form { display: grid; gap: 16px; }
 

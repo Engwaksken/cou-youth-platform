@@ -122,6 +122,49 @@ class MobileProfileEditTest extends TestCase
             ->assertJsonPath('youth_profile.organisation_unit_id', null);
     }
 
+    public function test_member_can_type_a_church_that_is_not_listed(): void
+    {
+        $church = $this->church("St Paul's", $this->kampala);
+        $user = $this->member(['diocese_id' => $this->kampala->id, 'organisation_unit_id' => $church->id]);
+        Sanctum::actingAs($user);
+
+        $this->patchJson('/api/v1/me', [
+            'diocese_id' => $this->kampala->id,
+            'organisation_unit_id' => null,
+            'other_church_name' => '  St Mark Church, Kireka  ',
+        ])
+            ->assertOk()
+            ->assertJsonPath('youth_profile.organisation_unit_id', null)
+            ->assertJsonPath('youth_profile.other_church_name', 'St Mark Church, Kireka')
+            ->assertJsonPath('youth_profile.church_name', 'St Mark Church, Kireka');
+
+        // Choosing a listed church again replaces the typed name.
+        $this->patchJson('/api/v1/me', [
+            'diocese_id' => $this->kampala->id,
+            'organisation_unit_id' => $church->id,
+            'other_church_name' => null,
+        ])
+            ->assertOk()
+            ->assertJsonPath('youth_profile.other_church_name', null)
+            ->assertJsonPath('youth_profile.church_name', "St Paul's");
+
+        $this->patchJson('/api/v1/me', [
+            'diocese_id' => $this->kampala->id,
+            'organisation_unit_id' => $church->id,
+            'other_church_name' => 'Somewhere else',
+        ])->assertUnprocessable()->assertJsonValidationErrors('other_church_name');
+    }
+
+    public function test_changing_diocese_clears_a_typed_church(): void
+    {
+        $user = $this->member(['diocese_id' => $this->kampala->id, 'other_church_name' => 'St Mark Church']);
+        Sanctum::actingAs($user);
+
+        $this->patchJson('/api/v1/me', ['diocese_id' => $this->mbale->id])
+            ->assertOk()
+            ->assertJsonPath('youth_profile.other_church_name', null);
+    }
+
     public function test_age_rules_match_the_website(): void
     {
         Sanctum::actingAs($this->member());

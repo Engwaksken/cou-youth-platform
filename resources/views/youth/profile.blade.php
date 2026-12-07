@@ -152,7 +152,7 @@
                 @if($photoUrl)<span class="remove-photo"><input type="checkbox" name="remove_photo" value="1"> Remove my current photo</span>@endif
             </label>
             <label>Birthday
-                <input type="date" name="date_of_birth" value="{{ old('date_of_birth', optional($profile?->date_of_birth)->format('Y-m-d')) }}" required>
+                @include('partials.dob-select', ['value' => old('date_of_birth', optional($profile?->date_of_birth)->format('Y-m-d')), 'id' => 'profile-date-of-birth'])
                 <small>We use this to show you the right age group and to send you a birthday greeting. It's never shown publicly. You can turn the greeting off in notification settings.</small>
             </label>
             <label>Your diocese

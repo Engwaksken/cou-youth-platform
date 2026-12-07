@@ -83,4 +83,21 @@ class GuardianConsentRegistrationTest extends TestCase
 
         $this->assertDatabaseCount('guardian_consents', 0);
     }
+
+    public function test_registration_can_carry_a_typed_church_name(): void
+    {
+        $this->postJson('/api/v1/register', [
+            'name' => 'Youth Member',
+            'email' => 'typed-church@example.test',
+            'password' => 'StrongPass9',
+            'password_confirmation' => 'StrongPass9',
+            'date_of_birth' => now()->subYears(21)->toDateString(),
+            'other_church_name' => ' St Mark Church, Kireka ',
+        ])->assertCreated();
+
+        $this->assertDatabaseHas('youth_profiles', [
+            'organisation_unit_id' => null,
+            'other_church_name' => 'St Mark Church, Kireka',
+        ]);
+    }
 }

@@ -108,7 +108,7 @@ body>.container{flex:1}
 <div class="auth-actions">@auth<a class="btn btn-sun" href="{{ route('youth.dashboard') }}"><i class="fas fa-house"></i> My space</a><form method="post" action="{{ route('logout') }}">@csrf<button class="btn btn-ghost" type="submit">Log out</button></form>@else<a class="btn btn-ghost" href="{{ route('login') }}">Log in</a><a class="btn btn-sun" href="{{ route('register') }}">Join free</a>@endauth</div>
 </nav>
 </header>
-<main id="main-content" class="container" tabindex="-1">@if(session('success'))<div class="flash" role="status">{{ session('success') }}</div>@endif @yield('content')</main>
+<main id="main-content" class="container" tabindex="-1">@if(session('success') && ! View::hasSection('inline_flash'))<div class="flash" role="status">{{ session('success') }}</div>@endif @yield('content')</main>
 <x-platform-footer :brand="$platformBrand" />
 <div class="floating-tools" aria-label="Accessibility and support tools"><button class="float-btn" type="button" id="accessToggle" aria-label="Open accessibility settings" title="Accessibility"><i class="fas fa-universal-access" aria-hidden="true"></i></button><button class="float-btn chat" type="button" id="chatToggle" aria-label="Open Youth Assistant" title="Youth Assistant"><i class="fas fa-comments" aria-hidden="true"></i></button></div>
 @include('partials.accessibility-panel')
@@ -159,4 +159,5 @@ body>.container{flex:1}
 </script>
 @include('partials.auto-filter')
 @include('partials.accessibility-enhancements')
+@include('partials.password-toggle')
 </body></html>

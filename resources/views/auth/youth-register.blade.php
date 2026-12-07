@@ -93,7 +93,7 @@
                     <div class="register-grid one-column">
                         <div class="form-field">
                             <label for="date_of_birth">Date of birth</label>
-                            <input id="date_of_birth" class="field" type="date" name="date_of_birth" value="{{ old('date_of_birth') }}" placeholder="Select your date of birth" required autocomplete="bday">
+                            @include('partials.dob-select', ['value' => old('date_of_birth'), 'selectClass' => 'field'])
                         </div>
 
                         <div class="form-field">

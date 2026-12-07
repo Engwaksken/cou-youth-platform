@@ -34,6 +34,8 @@ class RegistrationController extends Controller
             'password' => ['required', 'confirmed', Password::min(8)->mixedCase()->numbers()],
             'date_of_birth' => ['required', 'date', 'before:today'],
             'organisation_unit_id' => ['nullable', 'exists:organisation_units,id'],
+            // A church that is not in the list, typed by the member.
+            'other_church_name' => ['nullable', 'string', 'max:190'],
             // Optional here so older mobile app builds keep working.
             'diocese_id' => ['nullable', 'integer', ChurchOfUgandaDioceses::existsRule()],
             'school_institution' => ['nullable', 'string', 'max:255'],
@@ -81,7 +83,9 @@ class RegistrationController extends Controller
                 'user_id' => $user->id,
                 'date_of_birth' => $data['date_of_birth'],
                 'age_category' => $category,
-                'organisation_unit_id' => $data['organisation_unit_id'] ?? null,
+                // A typed church name means theirs was not in the list.
+                'organisation_unit_id' => filled($data['other_church_name'] ?? null) ? null : ($data['organisation_unit_id'] ?? null),
+                'other_church_name' => filled($data['other_church_name'] ?? null) ? trim($data['other_church_name']) : null,
                 'diocese_id' => $data['diocese_id'] ?? null,
                 'school_institution' => $data['school_institution'] ?? null,
                 'interests' => $data['interests'] ?? [],

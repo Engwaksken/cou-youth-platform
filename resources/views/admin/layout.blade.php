@@ -156,5 +156,6 @@
 @include('partials.mobile-navigation')
 @include('partials.image-compress')
 @include('partials.auto-filter')
+@include('partials.password-toggle')
 </body>
 </html>
