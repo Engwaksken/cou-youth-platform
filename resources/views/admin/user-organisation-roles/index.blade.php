@@ -13,34 +13,40 @@
 </div>
 
 <div class="card table-card">
-    <div class="users-table-heading"><h2>Role assignments</h2><span class="badge">{{ number_format($assignments->total()) }} total</span></div>
+    <div class="users-table-heading"><h2>People with roles</h2><span class="badge">{{ number_format($people->total()) }} {{ $people->total() === 1 ? 'person' : 'people' }} · {{ number_format($assignmentTotal) }} {{ $assignmentTotal === 1 ? 'role' : 'roles' }}</span></div>
     <div class="table-wrap">
         <table class="users-table assignments-table">
-            <caption class="users-sr-only">Organisation role assignments and available actions</caption>
-            <thead><tr><th scope="col">User</th><th scope="col">Role</th><th scope="col">Organisation</th><th scope="col">Status</th><th scope="col">Actions</th></tr></thead>
+            <caption class="users-sr-only">People with organisation roles, each role with its actions</caption>
+            <thead><tr><th scope="col">User</th><th scope="col">Roles</th><th scope="col">Actions</th></tr></thead>
             <tbody>
-            @forelse($assignments as $assignment)
+            @forelse($people as $person)
                 <tr>
-                    <td><div class="user-identity"><span class="user-avatar" aria-hidden="true">{{ mb_strtoupper(mb_substr($assignment->user?->name ?? '?', 0, 1)) }}</span><div><strong>{{ $assignment->user?->name ?? 'Unknown user' }}</strong><small>{{ $assignment->user?->email }}</small></div></div></td>
-                    <td><strong>{{ $assignment->role }}</strong></td>
-                    <td>{{ $assignment->organisationUnit?->name ?? 'Global' }}</td>
-                    <td><span class="assignment-status {{ $assignment->is_active ? 'is-active' : 'is-inactive' }}">{{ $assignment->is_active ? 'Active' : 'Inactive' }}</span></td>
-                    <td><div class="actions">
-                        <button class="icon-btn" type="button" data-user-dialog="edit-assignment-{{ $assignment->id }}" title="Edit assignment" aria-label="Edit role assignment for {{ $assignment->user?->name }}"><i class="fas fa-pen" aria-hidden="true"></i></button>
-                        <button class="icon-btn icon-btn-danger" type="button" data-user-dialog="delete-assignment-{{ $assignment->id }}" title="Remove assignment" aria-label="Remove role assignment for {{ $assignment->user?->name }}"><i class="fas fa-trash" aria-hidden="true"></i></button>
-                    </div></td>
+                    <td><div class="user-identity"><span class="user-avatar" aria-hidden="true">{{ mb_strtoupper(mb_substr($person->name ?? '?', 0, 1)) }}</span><div><strong>{{ $person->name }}</strong><small>{{ $person->email }}</small></div></div></td>
+                    <td><ul class="assignment-list">
+                        @foreach($person->organisationRoles as $assignment)
+                            <li>
+                                <div><strong>{{ $assignment->role }}</strong><small>{{ $assignment->organisationUnit?->name ?? 'Global' }}</small></div>
+                                <span class="assignment-status {{ $assignment->is_active ? 'is-active' : 'is-inactive' }}">{{ $assignment->is_active ? 'Active' : 'Inactive' }}</span>
+                                <div class="actions">
+                                    <button class="icon-btn" type="button" data-user-dialog="edit-assignment-{{ $assignment->id }}" title="Edit assignment" aria-label="Edit {{ $assignment->role }} for {{ $person->name }}"><i class="fas fa-pen" aria-hidden="true"></i></button>
+                                    <button class="icon-btn icon-btn-danger" type="button" data-user-dialog="delete-assignment-{{ $assignment->id }}" title="Remove assignment" aria-label="Remove {{ $assignment->role }} from {{ $person->name }}"><i class="fas fa-trash" aria-hidden="true"></i></button>
+                                </div>
+                            </li>
+                        @endforeach
+                    </ul></td>
+                    <td><button class="btn btn-light" type="button" data-user-dialog="create-assignment" data-assign-user="{{ $person->id }}" aria-label="Add another role for {{ $person->name }}"><i class="fas fa-plus" aria-hidden="true"></i> Add role</button></td>
                 </tr>
             @empty
-                <tr><td colspan="5" class="empty"><i class="fas fa-user-shield" aria-hidden="true"></i><p>No role assignments. Assign a role to get started.</p></td></tr>
+                <tr><td colspan="3" class="empty"><i class="fas fa-user-shield" aria-hidden="true"></i><p>No role assignments. Assign a role to get started.</p></td></tr>
             @endforelse
             </tbody>
         </table>
     </div>
-    <div class="pagination users-pagination">{{ $assignments->links() }}</div>
+    <div class="pagination users-pagination">{{ $people->links() }}</div>
 </div>
 
 <dialog class="user-dialog" id="create-assignment" aria-labelledby="create-assignment-title" @if($failedForm === 'create' || ($failedForm === null && request()->boolean('assign'))) data-auto-open @endif>
-    <div class="user-dialog-heading"><div><h2 id="create-assignment-title">Assign role</h2><p>Choose the person, the church unit where they will use the role, and the role.</p></div><button class="icon-btn" type="button" data-user-dialog-close aria-label="Close assign role dialog"><i class="fas fa-xmark" aria-hidden="true"></i></button></div>
+    <div class="user-dialog-heading"><div><h2 id="create-assignment-title">Assign role</h2><p>Choose the person, the church unit where they will use the role, and the role. A person who already has a role keeps it: this adds another.</p></div><button class="icon-btn" type="button" data-user-dialog-close aria-label="Close assign role dialog"><i class="fas fa-xmark" aria-hidden="true"></i></button></div>
     <form method="POST" action="{{ route('admin.user-organisation-roles.store') }}">
         @csrf
         <input type="hidden" name="_assignment_form" value="create">
@@ -77,12 +83,19 @@
 
 @push('styles')
 <style>
-    .assignments-table{min-width:760px}.assignment-hint{display:block;margin-top:5px;font-weight:400;font-size:.8rem;color:var(--muted);line-height:1.4}.assignment-status{display:inline-flex;padding:5px 9px;border-radius:999px;font-size:0.75rem;font-weight:800}.assignment-status.is-active{background:#ecfdf5;color:#166534}.assignment-status.is-inactive{background:#f2f4f7;color:#475467}.assignment-active{display:flex;align-items:center;gap:8px;margin-top:16px}.assignment-active input{width:18px;height:18px;accent-color:var(--primary)}
+    .assignments-table{min-width:760px}.assignment-hint{display:block;margin-top:5px;font-weight:400;font-size:.8rem;color:var(--muted);line-height:1.4}.assignment-status{display:inline-flex;padding:5px 9px;border-radius:999px;font-size:0.75rem;font-weight:800}.assignment-status.is-active{background:#ecfdf5;color:#166534}.assignment-status.is-inactive{background:#f2f4f7;color:#475467}.assignment-active{display:flex;align-items:center;gap:8px;margin-top:16px}.assignment-active input{width:18px;height:18px;accent-color:var(--primary)}.assignment-list{list-style:none;margin:0;padding:0;display:grid;gap:8px}.assignment-list li{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:10px;align-items:center}.assignment-list small{display:block;color:var(--muted)}
 </style>
 @endpush
 
 @push('scripts')
 <script>
+// "Add role" on a person opens the assign dialog with that person chosen.
+document.querySelectorAll('[data-assign-user]').forEach(button => {
+    button.addEventListener('click', () => {
+        const select = document.querySelector('#create-assignment select[name="user_id"]');
+        if (select) select.value = button.dataset.assignUser;
+    });
+});
 document.querySelectorAll('[data-role-scope]').forEach(scope => {
     const form = scope.closest('form');
     const roleSelect = form.querySelector('[data-scoped-roles]');

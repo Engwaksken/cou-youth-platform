@@ -41,6 +41,29 @@ class AdminAssignmentDialogsTest extends TestCase
         $this->assertStringNotContainsString('<select', $table[0]);
     }
 
+    public function test_a_second_role_is_added_to_the_same_person_and_listed_once(): void
+    {
+        $admin = $this->admin();
+        $person = User::factory()->create(['name' => 'Grace Twice', 'email' => 'grace.twice@example.com']);
+        UserOrganisationRole::query()->create(['user_id' => $person->id, 'role' => 'content_manager', 'is_active' => true]);
+        $users = User::query()->count();
+
+        $this->actingAs($admin)->from(route('admin.user-organisation-roles.index'))
+            ->post(route('admin.user-organisation-roles.store'), [
+                'user_id' => $person->id, 'role' => 'tutor', 'organisation_unit_id' => '', 'is_active' => '1', '_assignment_form' => 'create',
+            ])->assertSessionHasNoErrors();
+
+        $this->assertSame($users, User::query()->count());
+        $this->assertEqualsCanonicalizing(['content_manager', 'tutor'], $person->organisationRoles()->pluck('role')->all());
+
+        $html = $this->actingAs($admin)->get(route('admin.user-organisation-roles.index'))->assertOk()->getContent();
+        preg_match('/<table class="users-table assignments-table">.*?<\/table>/s', $html, $table);
+        $this->assertSame(1, substr_count($table[0], 'grace.twice@example.com'));
+        $this->assertStringContainsString('content_manager', $table[0]);
+        $this->assertStringContainsString('tutor', $table[0]);
+        $this->assertStringContainsString('data-assign-user="'.$person->id.'"', $table[0]);
+    }
+
     public function test_unchecked_active_assignment_can_be_deactivated(): void
     {
         $admin = $this->admin();

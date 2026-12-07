@@ -28,8 +28,15 @@ final class UserOrganisationRoleController extends Controller
     public function index(Request $request): View|AnonymousResourceCollection
     {
         $this->authorize('viewAny', UserOrganisationRole::class);
-        $assignments = UserOrganisationRole::query()->with(['user', 'organisationUnit'])->orderBy('id')->paginate(20);
-        if ($request->expectsJson()) return UserOrganisationRoleResource::collection($assignments);
+        if ($request->expectsJson()) {
+            return UserOrganisationRoleResource::collection(UserOrganisationRole::query()->with(['user', 'organisationUnit'])->orderBy('id')->paginate(20));
+        }
+        // One row per person, with every role they hold, so someone with two roles is not listed twice.
+        $people = User::query()->whereHas('organisationRoles')
+            ->with(['organisationRoles' => fn ($q) => $q->with('organisationUnit')->orderByDesc('is_active')->orderBy('role')])
+            ->withCount('organisationRoles')
+            ->orderBy('name')->paginate(20)->withQueryString();
+        $assignments = $people->getCollection()->flatMap(fn (User $user) => $user->organisationRoles->each->setRelation('user', $user));
         $roles = OrganisationRole::query()
             ->when($request->filled('organisation_unit_id'), function ($query) use ($request): void {
                 $query->where(function ($query) use ($request): void {
@@ -42,7 +49,9 @@ final class UserOrganisationRoleController extends Controller
             ->get();
 
         return view('admin.user-organisation-roles.index', [
+            'people' => $people,
             'assignments' => $assignments,
+            'assignmentTotal' => UserOrganisationRole::query()->count(),
             'users' => User::query()->orderBy('name')->get(),
             'organisationUnits' => OrganisationUnit::query()->orderBy('name')->get(),
             'roles' => $roles,
