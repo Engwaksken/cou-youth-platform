@@ -33,14 +33,12 @@ class AuthRecoveryController extends Controller
 
     public function requestPasswordReset(Request $request, VerificationService $verification)
     {
-        $data = $request->validate(['email' => ['required', 'email']]);
-        $user = User::query()->where('email', $data['email'])->first();
+        $data = $request->validate(['email' => ['required', 'email', 'exists:users,email']], [
+            'email.exists' => 'We could not find an account with this email address. Check it, or sign up.',
+        ]);
+        $verification->issue(User::query()->where('email', $data['email'])->firstOrFail(), 'password_reset');
 
-        if ($user) {
-            $verification->issue($user, 'password_reset');
-        }
-
-        return response()->json(['message' => 'If the account exists, a reset code has been sent.']);
+        return response()->json(['message' => 'A reset code has been sent to '.$data['email'].'.']);
     }
 
     public function resetPassword(Request $request, VerificationService $verification)
@@ -61,14 +59,12 @@ class AuthRecoveryController extends Controller
 
     public function requestLoginOtp(Request $request, VerificationService $verification)
     {
-        $data = $request->validate(['email' => ['required', 'email']]);
-        $user = User::query()->where('email', $data['email'])->first();
+        $data = $request->validate(['email' => ['required', 'email', 'exists:users,email']], [
+            'email.exists' => 'We could not find an account with this email address. Check it, or sign up.',
+        ]);
+        $verification->issue(User::query()->where('email', $data['email'])->firstOrFail(), 'login_otp');
 
-        if ($user) {
-            $verification->issue($user, 'login_otp');
-        }
-
-        return response()->json(['message' => 'If the account exists, a login code has been sent.']);
+        return response()->json(['message' => 'A sign-in code has been sent to '.$data['email'].'.']);
     }
 
     public function verifyLoginOtp(Request $request, VerificationService $verification)

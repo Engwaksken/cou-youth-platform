@@ -207,15 +207,15 @@ final class YouthAuthController extends Controller
 
     public function requestReset(Request $request, VerificationService $verification): RedirectResponse
     {
-        $data = $request->validate(['email' => ['required', 'email']]);
-        $user = User::query()->where('email', $data['email'])->first();
-
-        if ($user) {
-            $verification->issue($user, 'password_reset');
-        }
+        // Say so when no account has this email, rather than sending nothing.
+        $data = $request->validate(['email' => ['required', 'email', 'exists:users,email']], [
+            'email.exists' => 'We could not find an account with this email address. Check it, or sign up.',
+        ]);
+        $user = User::query()->where('email', $data['email'])->firstOrFail();
+        $verification->issue($user, 'password_reset');
 
         return redirect()->route('password.reset.form', ['email' => $data['email']])
-            ->with('success', 'If the account exists, a six-digit reset code has been sent.');
+            ->with('success', 'A six-digit reset code has been sent to '.$data['email'].'.');
     }
 
     public function showReset(Request $request): View
