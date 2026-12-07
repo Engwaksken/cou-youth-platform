@@ -138,6 +138,8 @@ class DonationController extends Controller
         $validated = $request->validate([
             'campaign_id' => ['nullable', 'integer', 'exists:donation_campaigns,id'],
             'membership_fee_id' => ['nullable', 'integer'],
+            // Tuition for a paid course.
+            'course_id' => ['nullable', 'integer'],
             'payment_gateway_id' => ['required', 'integer', 'exists:payment_gateways,id'],
             'amount' => ['required', 'numeric', 'min:100'],
             'currency' => ['required', 'string', 'size:3'],
@@ -177,6 +179,16 @@ class DonationController extends Controller
             $validated['membership_fee_id'] = $fee->id;
         } else {
             unset($validated['membership_fee_id']);
+        }
+
+        if (! empty($validated['course_id']) && empty($validated['membership_fee_id'])) {
+            // Course tuition, not a gift: no campaign, and the learner is named.
+            $course = app(\App\Services\Courses\CourseTuition::class)->checkPayment($request->user(), (int) $validated['course_id'], (float) $validated['amount'], $validated['currency']);
+            $validated['campaign_id'] = null;
+            $validated['is_anonymous'] = false;
+            $validated['course_id'] = $course->id;
+        } else {
+            unset($validated['course_id']);
         }
 
         if (! empty($validated['campaign_id'])) {
@@ -289,6 +301,7 @@ class DonationController extends Controller
             'paid_at' => $donation->paid_at,
             'campaign' => $donation->campaign,
             'membership_fee_id' => $donation->membership_fee_id,
+            'course_id' => $donation->course_id,
             'gateway' => $donation->gateway,
             // Title, message and receipt details for the app's payment popup.
             'summary' => \App\Services\Payments\PaymentStatusSummary::for($donation),

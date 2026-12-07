@@ -67,7 +67,15 @@ final class CourseController extends Controller
         $examTakers = (clone $examAttempts)->distinct()->count('user_id');
         $examPassers = (clone $examAttempts)->where('passed', true)->distinct()->count('user_id');
 
+        // Tuition can be charged in UGX or any currency a payment method takes.
+        $tuitionCurrencies = collect(['UGX'])
+            ->merge(\Illuminate\Support\Facades\Schema::hasTable('payment_gateways')
+                ? \App\Models\PaymentGateway::query()->pluck('currency')->map(fn ($c) => strtoupper((string) $c))
+                : [])
+            ->filter()->unique()->values();
+
         return view('admin.courses.index', [
+            'tuitionCurrencies' => $tuitionCurrencies,
             'courses' => $query->latest()->paginate(12)->withQueryString(),
             'units' => $units,
             'stats' => [
@@ -321,12 +329,21 @@ final class CourseController extends Controller
             'available_from' => 'nullable|date',
             'available_until' => 'nullable|date|after:available_from',
             'pass_mark' => 'nullable|integer|min:1|max:100',
+            'requires_payment' => 'sometimes|boolean',
+            'tuition_amount' => 'nullable|required_if:requires_payment,1|numeric|min:100|max:100000000',
+            'tuition_currency' => 'nullable|string|size:3',
         ], [
             'available_until.after' => 'The close date must be after the open date.',
+            'tuition_amount.required_if' => 'Enter the tuition amount for a paid course.',
         ], [
             'available_from' => 'opens on', 'available_until' => 'closes on', 'pass_mark' => 'pass mark',
+            'tuition_amount' => 'tuition amount', 'tuition_currency' => 'currency',
         ]);
         $data['pass_mark'] = (int) ($data['pass_mark'] ?? 70);
+        // Free or paid. A free course keeps no tuition amount.
+        $data['requires_payment'] = (bool) ($data['requires_payment'] ?? false);
+        $data['tuition_amount'] = $data['requires_payment'] ? $data['tuition_amount'] : null;
+        $data['tuition_currency'] = strtoupper((string) ($data['tuition_currency'] ?? 'UGX')) ?: 'UGX';
 
         return $data;
     }

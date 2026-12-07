@@ -79,7 +79,7 @@ final class YouthPaymentStatusController extends Controller
     {
         $donation = Donation::query()->where('reference', $reference)->where('user_id', $request->user()->id)->first();
 
-        return redirect()->route('youth.donations', $donation?->isContribution() ? ['history' => 'contributions'] : [])
+        return redirect()->route('youth.donations', ($donation?->isContribution() || $donation?->isTuition()) ? ['history' => 'contributions'] : [])
             ->with($donation ? ['payment_watch' => $donation->id] : []);
     }
 

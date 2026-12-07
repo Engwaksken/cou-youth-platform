@@ -40,6 +40,8 @@ class CourseController extends Controller
             ...$this->schedule($course),
             'is_enrolled' => $enrolments->has($course->id),
             'enrolment' => $this->enrolmentJson($enrolments->get($course->id)),
+            // "Free", or the tuition, e.g. "UGX 50,000".
+            'tuition_label' => $course->tuitionLabel(),
         ]);
 
         return response()->json($page);
@@ -71,6 +73,8 @@ class CourseController extends Controller
             'is_enrolled' => (bool) $enrolment,
             'enrolment' => $this->enrolmentJson($enrolment),
             'progress' => $summary,
+            // Paid courses: what is due, paid and pending. The certificate waits for the tuition.
+            'tuition' => app(\App\Services\Courses\CourseTuition::class)->status($course, $user),
             'certificate' => $enrolment ? CourseCertificate::query()->where('course_id', $course->id)->where('user_id', $user->id)->first(['uuid', 'certificate_number', 'issued_at']) : null,
             'quizzes' => $course->quizzes()->practiceQuizzes()->where('is_published', true)->whereNull('lesson_id')->whereHas('questions')->get(['id', 'title'])
                 ->map(fn ($quiz) => ['id' => $quiz->id, 'title' => $quiz->title])->values(),
@@ -126,6 +130,7 @@ class CourseController extends Controller
 
         return response()->json([
             'message' => match (true) {
+                $summary['certificate_awaiting_payment'] => 'Course completed. Pay the course tuition to receive your certificate.',
                 $summary['completed'] => 'Course completed. Your certificate is ready.',
                 $summary['lessons_done'] >= $summary['lessons_total'] && ! $summary['passed'] => $summary['has_exam'] ? 'All lessons done. The final exam is now open: pass it with '.$summary['pass_mark'].'% to get your certificate.' : 'All lessons done. Reach '.$summary['pass_mark'].'% in the quizzes to get your certificate.',
                 default => 'Lesson completed.',

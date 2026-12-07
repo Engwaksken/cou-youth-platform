@@ -54,7 +54,7 @@ class QuizController extends Controller
         return response()->json([
             'message' => match (true) {
                 $late => 'Time ran out before your answers arrived, so this attempt scores 0%.',
-                $attempt->passed => 'You scored '.$attempt->percentage.'%. Well done, you passed.'.($summary['certificate_issued'] ? ' Your certificate is ready.' : ''),
+                $attempt->passed => 'You scored '.$attempt->percentage.'%. Well done, you passed.'.($summary['certificate_issued'] ? ' Your certificate is ready.' : ($summary['certificate_awaiting_payment'] ? ' Pay the course tuition to receive your certificate.' : '')),
                 default => 'You scored '.$attempt->percentage.'%. The pass mark is '.$course->passMark().'%.',
             },
             'attempt' => $attempt,

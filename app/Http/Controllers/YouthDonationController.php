@@ -73,7 +73,27 @@ final class YouthDonationController extends Controller
             ? Donation::query()->where('user_id', $user->id)->where('status', 'pending')->count()
             : 0;
 
+        // Tuition for a paid course, opened from the course page with ?course=ID.
+        $tuitionCourse = null;
+        $tuition = null;
+        $courseId = $request->integer('course') ?: (old('_form') === 'tuition' ? (int) old('course_id') : 0);
+        if ($courseId && \App\Services\Courses\CourseTuition::tracked()) {
+            $tuitionCourse = \App\Models\Course::query()->whereKey($courseId)->where('is_published', true)->first();
+            if ($tuitionCourse && $tuitionCourse->requiresTuition()) {
+                $tuition = app(\App\Services\Courses\CourseTuition::class)->status($tuitionCourse, $user);
+            } else {
+                $tuitionCourse = null;
+            }
+        }
+
+        $tuitionPayments = \App\Services\Courses\CourseTuition::tracked()
+            ? Donation::query()->tuition()->with('course:id,title')->where('user_id', $user->id)->latest()->limit(20)->get()
+            : collect();
+
         return view('youth.donations', [
+            'tuitionCourse' => $tuitionCourse,
+            'tuition' => $tuition,
+            'tuitionPayments' => $tuitionPayments,
             'campaigns' => $campaigns,
             'gateways' => $gateways,
             'donations' => $donations,
@@ -95,6 +115,8 @@ final class YouthDonationController extends Controller
         $validated = $request->validate([
             'campaign_id' => ['nullable', 'integer', 'exists:donation_campaigns,id'],
             'membership_fee_id' => ['nullable', 'integer'],
+            // Tuition for a paid course.
+            'course_id' => ['nullable', 'integer'],
             'payment_gateway_id' => ['required', 'integer', 'exists:payment_gateways,id'],
             'amount' => ['required', 'numeric', 'min:100'],
             'currency' => ['required', 'string', 'size:3'],
@@ -127,6 +149,14 @@ final class YouthDonationController extends Controller
         if (! empty($validated['membership_fee_id'])) {
             // A contribution, not a gift: no campaign, and the member is named.
             $fee = $contributions->checkPayment($request->user(), (int) $validated['membership_fee_id'], (float) $validated['amount'], $validated['currency']);
+            $validated['campaign_id'] = null;
+            $validated['is_anonymous'] = false;
+        }
+
+        $course = null;
+        if (! $fee && ! empty($validated['course_id'])) {
+            // Course tuition, not a gift: no campaign, and the learner is named.
+            $course = app(\App\Services\Courses\CourseTuition::class)->checkPayment($request->user(), (int) $validated['course_id'], (float) $validated['amount'], $validated['currency']);
             $validated['campaign_id'] = null;
             $validated['is_anonymous'] = false;
         }
@@ -173,6 +203,7 @@ final class YouthDonationController extends Controller
             'reference' => (string) Str::uuid(),
             'campaign_id' => $validated['campaign_id'] ?? null,
             ...(Donation::tracksContributions() ? ['membership_fee_id' => $fee?->id] : []),
+            ...($course ? ['course_id' => $course->id] : []),
             'user_id' => $user->id,
             'payment_gateway_id' => $gateway->id,
             'diocese_id' => $user->youthProfile?->diocese_id,
@@ -209,9 +240,13 @@ final class YouthDonationController extends Controller
 
             // The page opens a popup that waits for the PIN approval and shows the result.
             return redirect()
-                ->route('youth.donations', $fee ? ['history' => 'contributions'] : [])
+                ->route('youth.donations', ($fee || $course) ? ['history' => 'contributions'] : [])
                 ->with('payment_watch', $donation->id)
-                ->with('success', (string) ($payment['message'] ?? ($fee ? 'Contribution payment started successfully.' : 'Donation payment started successfully.')));
+                ->with('success', (string) ($payment['message'] ?? match (true) {
+                    $fee !== null => 'Contribution payment started successfully.',
+                    $course !== null => 'Tuition payment started successfully.',
+                    default => 'Donation payment started successfully.',
+                }));
         } catch (Throwable $exception) {
             report($exception);
             // Keep the reason so admins can see it on the donation.

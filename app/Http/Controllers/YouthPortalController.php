@@ -447,7 +447,9 @@ final class YouthPortalController extends Controller
             ->selectRaw('course_quiz_id, MAX(percentage) as best')->groupBy('course_quiz_id')
             ->pluck('best', 'course_quiz_id')->map(fn ($v) => (int) $v)->all();
 
-        return view('youth.course', compact('course', 'enrolment', 'lessons', 'completedLessonIds', 'current', 'summary', 'finalQuizzes', 'exams', 'bestScores'));
+        $tuition = app(\App\Services\Courses\CourseTuition::class)->status($course, $request->user());
+
+        return view('youth.course', compact('course', 'enrolment', 'lessons', 'completedLessonIds', 'current', 'summary', 'finalQuizzes', 'exams', 'bestScores', 'tuition'));
     }
 
     /** A lesson's uploaded file, for enrolled youth while the lesson is open. */
@@ -499,6 +501,8 @@ final class YouthPortalController extends Controller
         };
         if ($summary['certificate_issued']) {
             $message .= ' Course completed: your certificate is ready.';
+        } elseif ($summary['certificate_awaiting_payment']) {
+            $message .= ' Course completed: pay the course tuition to receive your certificate.';
         }
 
         return redirect()->route('youth.courses.quiz', [$course, $quiz])->with($attempt->passed ? 'success' : 'error', $message);

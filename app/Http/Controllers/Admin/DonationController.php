@@ -38,7 +38,7 @@ class DonationController extends Controller
             ->when($dioceseId > 0, fn ($query) => $query->where('diocese_id', $dioceseId));
 
         $donations = $base()
-            ->with(['campaign', 'gateway', 'diocese'])
+            ->with(['campaign', 'gateway', 'diocese', ...(\App\Services\Courses\CourseTuition::tracked() ? ['course:id,title'] : [])])
             ->when($search !== '', function ($query) use ($search): void {
                 $query->where(function ($q) use ($search): void {
                     $q->where('reference', 'like', "%{$search}%")
@@ -55,6 +55,7 @@ class DonationController extends Controller
             ->when($campaignId > 0, fn ($query) => $query->where('campaign_id', $campaignId))
             ->when($purpose === 'gifts', fn ($query) => $query->gifts())
             ->when($purpose === 'contributions', fn ($query) => $query->contributions())
+            ->when($purpose === 'tuition', fn ($query) => $query->tuition())
             ->latest()
             ->paginate(25)
             ->withQueryString();
@@ -77,6 +78,7 @@ class DonationController extends Controller
             'failed' => $base()->gifts()->where('status', 'failed')->count(),
             'amount_raised' => (float) $base()->gifts()->whereIn('status', $successful)->sum('amount'),
             'contributions' => (float) $base()->contributions()->whereIn('status', $successful)->sum('amount'),
+            'tuition' => (float) $base()->tuition()->whereIn('status', $successful)->sum('amount'),
         ];
 
         $feeNames = ! Donation::tracksContributions() ? collect() : DB::table('membership_fees')

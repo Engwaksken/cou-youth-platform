@@ -20,12 +20,18 @@ use Illuminate\Support\Facades\DB;
  * A youth's progress in a course: lessons done, quiz score against the course
  * pass mark, and the certificate once both are met.
  *
+ * On a paid course the certificate also waits for the tuition to be paid
+ * (see CourseTuition); the lessons and quizzes stay open.
+ *
  * Course score = the average of the best result on each published quiz (a quiz
  * not yet taken counts as 0). A course with no quizzes needs only its lessons.
  */
 final class CourseProgress
 {
-    public function __construct(private CertificateService $certificates) {}
+    public function __construct(
+        private CertificateService $certificates,
+        private CourseTuition $tuition,
+    ) {}
 
     public function markLessonComplete(Lesson $lesson, User $user): array
     {
@@ -53,7 +59,7 @@ final class CourseProgress
         ]);
 
         $issued = false;
-        if ($summary['completed']) {
+        if ($summary['completed'] && ! $summary['certificate_awaiting_payment']) {
             $issued = ! CourseCertificate::query()->where('course_id', $course->id)->where('user_id', $user->id)->exists();
             $this->certificates->issue($course, $user);
         }
@@ -94,6 +100,7 @@ final class CourseProgress
             ? $examIds->every(fn ($id) => (int) ($best[$id] ?? -1) >= $passMark)
             : ($quizScore === null || $quizScore >= $passMark);
         $lessonsDone = $total > 0 && $done >= $total;
+        $tuitionDue = $course->requiresTuition() && ! $this->tuition->isSettled($course, $user);
 
         return [
             'progress_percent' => $progress,
@@ -110,6 +117,9 @@ final class CourseProgress
             'exam_passed' => $examIds->isNotEmpty() && $passed,
             'passed' => $passed,
             'completed' => $lessonsDone && $passed,
+            'tuition_due' => $tuitionDue,
+            // Finished, but the certificate waits for the tuition.
+            'certificate_awaiting_payment' => $lessonsDone && $passed && $tuitionDue,
         ];
     }
 

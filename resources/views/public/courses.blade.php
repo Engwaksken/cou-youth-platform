@@ -28,7 +28,7 @@
 @if(!empty($course->age_category))<span class="badge">{{ ucwords(str_replace('_',' ',$course->age_category)) }}</span>@endif
 <h3>{{ $course->title }}</h3>
 <p class="muted">{{ \Illuminate\Support\Str::limit($course->description ?: 'Discipleship course', 150) }}</p>
-<div class="course-meta"><span><i class="fas fa-list"></i> {{ number_format($course->lessons_count ?? 0) }} {{ ($course->lessons_count ?? 0) === 1 ? 'lesson' : 'lessons' }}</span><span class="detail-link">View course <i class="fas fa-arrow-right"></i></span></div>
+<div class="course-meta"><span><i class="fas fa-list"></i> {{ number_format($course->lessons_count ?? 0) }} {{ ($course->lessons_count ?? 0) === 1 ? 'lesson' : 'lessons' }}</span><span><i class="fas {{ $course->requiresTuition() ? 'fa-graduation-cap' : 'fa-gift' }}"></i> {{ $course->tuitionLabel() }}</span><span class="detail-link">View course <i class="fas fa-arrow-right"></i></span></div>
 </a>
 @empty
 <div class="card empty-card"><i class="fas fa-book-open"></i><h3>@pageText('courses.empty_title')</h3><p class="muted">@pageText('courses.empty_body')</p></div>

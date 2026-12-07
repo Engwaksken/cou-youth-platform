@@ -57,6 +57,7 @@ final class YouthEngagementController extends Controller
         $summary = $progress->markLessonComplete($lesson, $request->user());
 
         $message = match (true) {
+            $summary['certificate_awaiting_payment'] => 'Course completed. Pay the course tuition to receive your certificate.',
             $summary['completed'] => 'Course completed. Your certificate is ready.',
             $summary['lessons_done'] >= $summary['lessons_total'] && ! $summary['passed'] => $summary['has_exam'] ? 'All lessons done. The final exam is now open: pass it with '.$summary['pass_mark'].'% to get your certificate.' : 'All lessons done. Reach '.$summary['pass_mark'].'% in the quizzes to get your certificate.',
             default => 'Lesson completed. Course progress is now '.$summary['progress_percent'].'%.',

@@ -1,11 +1,11 @@
 {{--
     Merchant code / bank transfer details for each such payment method, shown when it is
     chosen in the form's payment method list, with the transaction ID field.
-    $gateways: the gateways offered;  $formName: which form ('give' or 'fee') for old input.
+    $gateways: the gateways offered;  $formName: which form ('give', 'fee' or 'tuition') for old input.
 --}}
 @php
     $manualGateways = $gateways->filter(fn ($g) => \App\Services\Payments\ManualPayments::isManual($g->provider));
-    $isThisForm = old('_form', 'give') === $formName || ($formName === 'give' && ! in_array(old('_form'), ['fee', 'compose'], true));
+    $isThisForm = old('_form', 'give') === $formName || ($formName === 'give' && ! in_array(old('_form'), ['fee', 'compose', 'tuition'], true));
 @endphp
 @if($manualGateways->isNotEmpty())
 <div class="manual-pay" data-manual-pay>

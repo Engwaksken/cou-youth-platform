@@ -21,7 +21,7 @@
 </section>
 </article>
 <aside class="course-sidebar"><div class="card course-action"><span class="action-icon" aria-hidden="true"><i class="{{ $course->iconClasses() }}"></i></span><h2>Start learning</h2>
-<ul class="course-facts">@if($course->periodLabel())<li><i class="fas fa-calendar-days" aria-hidden="true"></i> {{ $course->periodLabel() }}</li>@endif<li><i class="fas fa-award" aria-hidden="true"></i> Certificate at {{ $course->passMark() }}% or more</li></ul>
+<ul class="course-facts">@if($course->periodLabel())<li><i class="fas fa-calendar-days" aria-hidden="true"></i> {{ $course->periodLabel() }}</li>@endif<li><i class="fas fa-award" aria-hidden="true"></i> Certificate at {{ $course->passMark() }}% or more</li>@if($course->requiresTuition())<li><i class="fas fa-graduation-cap" aria-hidden="true"></i> Tuition {{ $course->tuitionLabel() }}: lessons are free to study, the certificate is issued once tuition is paid</li>@else<li><i class="fas fa-gift" aria-hidden="true"></i> Free course</li>@endif</ul>
 @if($course->availability() === 'closed')
 <p class="muted">Enrolment for this course has closed.</p><button class="btn btn-wide" type="button" disabled>Enrolment closed</button>
 @else

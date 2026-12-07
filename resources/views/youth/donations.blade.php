@@ -113,13 +113,83 @@
 @endif
 @endif
 
-<dialog id="giveDialog" class="y-dialog large" aria-labelledby="give-title" @if(($errors->any() && ! in_array(old('_form'), ['compose', 'fee'], true)) || $selectedCampaign) data-open-on-load @endif>
+@if($tuitionCourse && $tuition)
+@php($tuitionGateways = $gateways->filter(fn ($g) => strtoupper((string) $g->currency) === $tuition['currency'])->values())
+<section class="card fees-card" id="course-tuition">
+    <div class="section-head"><span class="help-icon"><i class="fas fa-graduation-cap" aria-hidden="true"></i></span><div><span class="section-kicker">COURSE TUITION</span><h2>{{ $tuitionCourse->title }}</h2><p class="muted">Your certificate for this course is issued once the tuition is paid.</p></div></div>
+    <div class="fee-list">
+        <div class="fee-row {{ $tuition['settled'] ? 'is-paid' : '' }}">
+            <div class="fee-main">
+                <strong>Tuition: {{ $tuition['label'] }}</strong>
+                @if($tuition['paid'] > 0 && ! $tuition['settled'])<small>{{ $tuition['currency'] }} {{ number_format($tuition['paid']) }} paid so far</small>@endif
+                @if($tuition['pending'])<small>A payment is waiting for confirmation. Your certificate follows once it is confirmed.</small>@endif
+            </div>
+            <div class="fee-side">
+                @if($tuition['settled'])
+                    <span class="status status-paid"><i class="fas fa-check" aria-hidden="true"></i>&nbsp;Paid</span>
+                @else
+                    <strong>{{ $tuition['currency'] }} {{ number_format($tuition['balance']) }}</strong>
+                    @if($tuitionGateways->isNotEmpty())
+                    <button type="button" class="btn btn-primary btn-sm" data-dialog-open="tuitionDialog"><i class="fas fa-lock" aria-hidden="true"></i> Pay tuition</button>
+                    @endif
+                @endif
+            </div>
+        </div>
+    </div>
+    @if(! $tuition['settled'] && $tuitionGateways->isEmpty())
+    <div class="empty-note"><i class="fas fa-circle-info"></i><span>No payment method takes {{ $tuition['currency'] }} yet. Ask your church or the course team how to pay.</span></div>
+    @endif
+</section>
+
+@if(! $tuition['settled'] && $tuitionGateways->isNotEmpty())
+<dialog id="tuitionDialog" class="y-dialog" aria-labelledby="tuition-title" @if((! $tuition['pending'] && request()->has('course')) || ($errors->any() && old('_form') === 'tuition')) data-open-on-load @endif>
+    <div class="y-dialog-head">
+        <div class="section-head"><span class="help-icon"><i class="fas fa-graduation-cap" aria-hidden="true"></i></span><div><h2 id="tuition-title">Pay course tuition</h2><p class="muted">{{ $tuitionCourse->title }}</p></div></div>
+        <button type="button" class="y-dialog-close" data-dialog-close aria-label="Close"><i class="fas fa-xmark" aria-hidden="true"></i></button>
+    </div>
+    <div class="y-dialog-body">
+        @if($errors->any() && old('_form') === 'tuition')
+        <div class="form-errors" role="alert"><strong>Please correct the following:</strong><ul>@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>
+        @endif
+        <form method="POST" action="{{ route('youth.donations.store') }}" class="giving-form">
+            @csrf
+            <input type="hidden" name="_form" value="tuition">
+            <input type="hidden" name="course_id" value="{{ $tuitionCourse->id }}">
+            <input type="hidden" name="currency" value="{{ $tuition['currency'] }}">
+            <input type="hidden" name="amount" value="{{ $tuition['balance'] }}">
+            <p class="tuition-amount"><span>Amount to pay</span><strong>{{ $tuition['currency'] }} {{ number_format($tuition['balance']) }}</strong></p>
+            <div class="form-grid">
+                <label>Payment method
+                    <select name="payment_gateway_id" required>
+                        <option value="">Select payment method</option>
+                        @foreach($tuitionGateways as $gateway)
+                            <option value="{{ $gateway->id }}" data-provider="{{ $gateway->provider }}" @selected(old('_form') === 'tuition' ? (string) old('payment_gateway_id') === (string) $gateway->id : $loop->first)>{{ $gateway->name }}{{ $gateway->is_test_mode ? ' (Test)' : '' }}</option>
+                        @endforeach
+                    </select>
+                </label>
+                <label>Mobile Money / payment phone
+                    <input type="tel" name="donor_phone" value="{{ old('_form') === 'tuition' ? old('donor_phone') : '' }}" maxlength="40" placeholder="e.g. 0772 123456">
+                    <small>Needed for Mobile Money. Type it any way: 0772 123456, 772123456 or +256 772 123456.</small>
+                </label>
+            </div>
+            @include('youth.partials.manual-payment', ['formName' => 'tuition', 'gateways' => $tuitionGateways])
+            <div class="y-dialog-actions">
+                <button type="button" class="btn btn-ghost" data-dialog-close>Cancel</button>
+                <button class="btn btn-primary" type="submit"><i class="fas fa-lock" aria-hidden="true"></i> Pay securely</button>
+            </div>
+        </form>
+    </div>
+</dialog>
+@endif
+@endif
+
+<dialog id="giveDialog" class="y-dialog large" aria-labelledby="give-title" @if(($errors->any() && ! in_array(old('_form'), ['compose', 'fee', 'tuition'], true)) || $selectedCampaign) data-open-on-load @endif>
     <div class="y-dialog-head">
         <div class="section-head"><span class="help-icon"><i class="fas fa-hand-holding-dollar" aria-hidden="true"></i></span><div><h2 id="give-title">Make a gift</h2><p class="muted">Choose a campaign and payment method. Mobile Money sends a prompt to your phone.</p></div></div>
         <button type="button" class="y-dialog-close" data-dialog-close aria-label="Close"><i class="fas fa-xmark" aria-hidden="true"></i></button>
     </div>
     <div class="y-dialog-body">
-        @if($errors->any() && ! in_array(old('_form'), ['compose', 'fee'], true))
+        @if($errors->any() && ! in_array(old('_form'), ['compose', 'fee', 'tuition'], true))
         <div class="form-errors" role="alert"><strong>Please correct the following:</strong><ul>@foreach($errors->all() as $error)<li>{{ $error }}</li>@endforeach</ul></div>
         @endif
         @if($gateways->isEmpty())
@@ -215,8 +285,17 @@
             @endforeach
             @if($membershipPayments->hasPages())<div class="pagination">{{ $membershipPayments->appends(['history'=>'contributions'])->links() }}</div>@endif
         @else
+            @if($tuitionPayments->isEmpty())
             <div class="empty-state"><i class="fas fa-coins"></i><h3>No other contributions yet</h3><p class="muted">Membership fees and other youth-ministry payments linked to your account will appear here.</p></div>
+            @endif
         @endif
+        @foreach($tuitionPayments as $payment)
+            <div class="history-row">
+                <span class="history-icon"><i class="fas fa-graduation-cap"></i></span>
+                <div><strong>Tuition: {{ $payment->course?->title ?? 'Course' }}</strong><small>{{ optional($payment->paid_at ?: $payment->created_at)->format('d M Y, H:i') }}</small><small>Ref: {{ $payment->receipt_number ?: $payment->reference }}</small></div>
+                <div class="history-value"><strong>{{ $payment->currency }} {{ number_format((float) $payment->amount, 0) }}</strong><span class="status status-{{ strtolower($payment->status) }}">{{ $payment->isAwaitingConfirmation() ? 'Awaiting confirmation' : ucfirst(str_replace('_', ' ', $payment->status)) }}</span></div>
+            </div>
+        @endforeach
         </div>
     </div>
 </section>
@@ -286,6 +365,8 @@
 })();
 </script>
 <style>
+.tuition-amount{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0 0 14px;padding:12px 14px;border-radius:12px;background:var(--soft,#f5f3ff)}
+.tuition-amount strong{font-size:1.15rem}
 .history-link{display:inline-flex;align-items:center;gap:5px;margin-top:6px;padding:0;border:0;background:none;color:var(--primary);font-weight:700;font-size:.8rem;text-decoration:none;cursor:pointer}.history-link:hover{text-decoration:underline}
 .pay-status{width:min(27rem,calc(100% - 32px))}.pay-status-body{position:relative;text-align:center;padding:34px 26px 24px!important}
 .pay-status-close{position:absolute;top:12px;right:12px}

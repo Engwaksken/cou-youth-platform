@@ -31,6 +31,9 @@
         </div>
         <ul class="yc-facts">
             <li><i class="fas fa-award" aria-hidden="true"></i> Pass mark <strong>{{ $summary['pass_mark'] }}%</strong></li>
+            @if($tuition['required'])
+                <li class="{{ $tuition['settled'] ? 'is-good' : '' }}"><i class="fas fa-graduation-cap" aria-hidden="true"></i> Tuition <strong>{{ $tuition['label'] }}</strong> <span class="muted">({{ $tuition['settled'] ? 'paid' : ($tuition['pending'] ? 'payment being confirmed' : 'not paid yet') }})</span></li>
+            @endif
             @if($summary['has_exam'])
                 <li class="{{ $summary['exam_passed'] ? 'is-good' : '' }}"><i class="fas fa-graduation-cap" aria-hidden="true"></i> Final exam <strong>{{ $exams->contains(fn ($e) => isset($bestScores[$e->id])) ? $summary['exam_score'].'%' : 'not taken' }}</strong></li>
             @endif
@@ -39,10 +42,20 @@
             @endif
         </ul>
     </div>
-    @if($enrolment->completed_at)
+    @if($enrolment->completed_at && ! $summary['certificate_awaiting_payment'])
         <a class="btn btn-primary" href="{{ route('youth.certificates') }}"><i class="fas fa-award" aria-hidden="true"></i> View certificate</a>
     @endif
 </section>
+
+@if($tuition['required'] && ! $tuition['settled'])
+    @if($tuition['pending'])
+        <div class="yc-banner"><i class="fas fa-hourglass-half" aria-hidden="true"></i><div><strong>Tuition payment being confirmed</strong><p>We have your payment for {{ $tuition['label'] }} and are confirming it. {{ $summary['certificate_awaiting_payment'] ? 'Your certificate is issued as soon as it is confirmed.' : 'Keep learning: your certificate is issued when you finish.' }}</p></div><a class="btn btn-ghost" href="{{ route('youth.donations', ['history' => 'contributions']) }}">See payment</a></div>
+    @elseif($summary['certificate_awaiting_payment'])
+        <div class="yc-banner yc-banner-go"><i class="fas fa-award" aria-hidden="true"></i><div><strong>Course complete! Pay tuition to get your certificate</strong><p>You have finished the course. Pay the tuition of {{ $tuition['currency'] }} {{ number_format($tuition['balance']) }} and your certificate is issued straight away.</p></div><a class="btn btn-primary" href="{{ route('youth.donations', ['course' => $course->id]) }}"><i class="fas fa-lock" aria-hidden="true"></i> Pay tuition</a></div>
+    @else
+        <div class="yc-banner"><i class="fas fa-graduation-cap" aria-hidden="true"></i><div><strong>This is a paid course: {{ $tuition['label'] }}</strong><p>You can study every lesson now. Your certificate is issued once you finish the course and pay the tuition{{ $tuition['paid'] > 0 ? ' ('.$tuition['currency'].' '.number_format($tuition['balance']).' left)' : '' }}.</p></div><a class="btn btn-ghost" href="{{ route('youth.donations', ['course' => $course->id]) }}"><i class="fas fa-lock" aria-hidden="true"></i> Pay tuition</a></div>
+    @endif
+@endif
 
 @if($courseState === 'upcoming')
     <div class="yc-banner"><i class="fas fa-lock" aria-hidden="true"></i><div><strong>This course has not opened yet</strong><p>You're enrolled. Lessons open on {{ $course->available_from->format('l j F Y, g:i a') }}.</p></div></div>

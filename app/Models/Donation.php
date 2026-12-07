@@ -15,6 +15,7 @@ class Donation extends Model
         'reference',
         'campaign_id',
         'membership_fee_id',
+        'course_id',
         'user_id',
         'payment_gateway_id',
         'diocese_id',
@@ -48,6 +49,18 @@ class Donation extends Model
                 app(MembershipContributions::class)->recordFromDonation($donation);
             }
 
+            // A confirmed tuition payment releases the course certificate if it was waiting.
+            if ($donation->course_id && ($donation->wasRecentlyCreated || $donation->wasChanged('status'))
+                && \App\Services\Payments\DonationReceipts::isPaid($donation)) {
+                $id = $donation->id;
+                \Illuminate\Support\Facades\DB::afterCommit(function () use ($id): void {
+                    $fresh = Donation::query()->find($id);
+                    if ($fresh) {
+                        app(\App\Services\Courses\CourseTuition::class)->paymentConfirmed($fresh);
+                    }
+                });
+            }
+
             // Email the receipt once the payment is confirmed (callback, status check, reconcile or admin).
             if (($donation->wasRecentlyCreated || $donation->wasChanged('status')) && \App\Services\Payments\DonationReceipts::isPaid($donation)) {
                 $id = $donation->id;
@@ -77,12 +90,35 @@ class Donation extends Model
         return self::$hasFeeColumn;
     }
 
-    /** Gifts only: leaves out online payments of membership contributions. */
+    /** Gifts only: leaves out membership contributions and course tuition. */
     public function scopeGifts(Builder $query): Builder
     {
-        return self::tracksContributions()
-            ? $query->whereNull($query->qualifyColumn('membership_fee_id'))
-            : $query;
+        if (self::tracksContributions()) {
+            $query->whereNull($query->qualifyColumn('membership_fee_id'));
+        }
+        if (\App\Services\Courses\CourseTuition::tracked()) {
+            $query->whereNull($query->qualifyColumn('course_id'));
+        }
+
+        return $query;
+    }
+
+    /** Course tuition payments only. */
+    public function scopeTuition(Builder $query): Builder
+    {
+        return \App\Services\Courses\CourseTuition::tracked()
+            ? $query->whereNotNull($query->qualifyColumn('course_id'))
+            : $query->whereRaw('1 = 0');
+    }
+
+    public function isTuition(): bool
+    {
+        return $this->course_id !== null;
+    }
+
+    public function course(): BelongsTo
+    {
+        return $this->belongsTo(Course::class);
     }
 
     /** Online payments of membership contributions only. */

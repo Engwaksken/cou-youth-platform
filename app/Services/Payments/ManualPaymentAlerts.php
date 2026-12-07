@@ -32,10 +32,14 @@ final class ManualPaymentAlerts
                 return;
             }
 
-            $donation->loadMissing(['gateway:id,name,provider', 'campaign:id,title', 'user:id,name']);
+            $donation->loadMissing(['gateway:id,name,provider', 'campaign:id,title', 'user:id,name', 'course:id,title']);
             $amount = strtoupper((string) $donation->currency).' '.number_format((float) $donation->amount, 0);
             $who = $donation->donor_name ?: $donation->user?->name ?: 'A member';
-            $purpose = $donation->isContribution() ? 'a membership contribution' : ($donation->campaign?->title ?: 'general youth ministry support');
+            $purpose = match (true) {
+                $donation->isContribution() => 'a membership contribution',
+                $donation->isTuition() => 'tuition for the course "'.($donation->course?->title ?: 'a course').'"',
+                default => $donation->campaign?->title ?: 'general youth ministry support',
+            };
 
             $this->notifications->notifyUsers(
                 $recipients,

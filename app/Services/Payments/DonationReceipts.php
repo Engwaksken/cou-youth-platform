@@ -87,13 +87,18 @@ final class DonationReceipts
             $fee = rescue(fn () => DB::table('membership_fees')->where('id', $donation->membership_fee_id)->first(['name', 'year']), null, false);
             $purpose = $fee ? trim($fee->name.($fee->year ? ' ('.$fee->year.')' : '')) : 'Membership contribution';
         }
+        $isTuition = ! $isContribution && $donation->isTuition();
+        if ($isTuition) {
+            $donation->loadMissing('course:id,title');
+            $purpose = $donation->course?->title ?? 'Course tuition';
+        }
 
         $paidAt = $donation->paid_at ?? $donation->updated_at;
         $rows = array_filter([
             'Receipt number' => $donation->receipt_number ?: $donation->reference,
             'Date paid' => $paidAt?->timezone(config('app.timezone'))->format('d M Y, H:i'),
             'Received from' => $donation->is_anonymous ? 'Anonymous gift' : ($donation->donor_name ?: $donation->user?->name),
-            $isContribution ? 'Contribution' : 'Gift towards' => $purpose,
+            $isContribution ? 'Contribution' : ($isTuition ? 'Tuition for' : 'Gift towards') => $purpose,
             'Payment method' => $donation->gateway?->name,
             'Paid from' => $donation->donor_phone ? self::maskPhone((string) $donation->donor_phone) : null,
             'Transaction ID' => $donation->external_transaction_id,
@@ -103,14 +108,16 @@ final class DonationReceipts
         return [
             'donation' => $donation,
             'brand' => app(BrandingService::class)->data(),
-            'title' => $isTest ? 'Test receipt' : ($isContribution ? 'Contribution receipt' : 'Giving receipt'),
+            'title' => $isTest ? 'Test receipt' : ($isContribution ? 'Contribution receipt' : ($isTuition ? 'Tuition receipt' : 'Giving receipt')),
             'amount' => strtoupper((string) $donation->currency).' '.number_format((float) $donation->amount, 0),
             'rows' => $rows,
             'isTest' => $isTest,
             'isContribution' => $isContribution,
-            'thanks' => $isContribution
-                ? 'Thank you for your contribution. It has been recorded against your membership.'
-                : 'Thank you for your generous gift. It supports youth ministry across the Church of Uganda.',
+            'thanks' => match (true) {
+                $isContribution => 'Thank you for your contribution. It has been recorded against your membership.',
+                $isTuition => 'Thank you. Your course tuition is paid. Your certificate is issued when you complete the course, or straight away if you already have.',
+                default => 'Thank you for your generous gift. It supports youth ministry across the Church of Uganda.',
+            },
         ];
     }
 

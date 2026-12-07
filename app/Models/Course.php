@@ -18,6 +18,8 @@ class Course extends Model
         'available_from' => 'datetime',
         'available_until' => 'datetime',
         'pass_mark' => 'integer',
+        'requires_payment' => 'boolean',
+        'tuition_amount' => 'decimal:2',
     ];
 
     public function lessons()
@@ -92,6 +94,25 @@ class Course extends Model
             'closed' => 'This course closed on '.$this->available_until->format('j M Y, g:i a').'.',
             default => null,
         };
+    }
+
+    /** Whether learners must pay tuition before their certificate is issued. */
+    public function requiresTuition(): bool
+    {
+        return (bool) $this->requires_payment && (float) $this->tuition_amount > 0;
+    }
+
+    public function tuitionCurrency(): string
+    {
+        return strtoupper((string) ($this->tuition_currency ?: 'UGX'));
+    }
+
+    /** "UGX 50,000", or "Free". */
+    public function tuitionLabel(): string
+    {
+        return $this->requiresTuition()
+            ? $this->tuitionCurrency().' '.number_format((float) $this->tuition_amount)
+            : 'Free';
     }
 
     public function passMark(): int

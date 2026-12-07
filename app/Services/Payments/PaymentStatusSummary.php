@@ -18,7 +18,7 @@ final class PaymentStatusSummary
         $donation->loadMissing('gateway:id,name,provider');
         $paid = DonationReceipts::isPaid($donation);
         $failed = in_array($donation->status, ['failed', 'cancelled'], true);
-        $kind = $donation->isContribution() ? 'contribution' : 'gift';
+        $kind = $donation->isContribution() ? 'contribution' : ($donation->isTuition() ? 'tuition' : 'gift');
         $email = DonationReceipts::recipient($donation);
         $phone = (string) $donation->donor_phone;
         $isPrompt = $donation->gateway && PaymentGatewayManager::needsPhone((string) $donation->gateway->provider);
@@ -40,7 +40,11 @@ final class PaymentStatusSummary
             'phone' => $phone !== '' ? $phone : null,
             'title' => match (true) {
                 $paid && $donation->status === 'test_successful' => 'Test payment successful',
-                $paid => $kind === 'contribution' ? 'Contribution received' : 'Thank you for your gift!',
+                $paid => match ($kind) {
+                    'contribution' => 'Contribution received',
+                    'tuition' => 'Tuition paid',
+                    default => 'Thank you for your gift!',
+                },
                 $donation->status === 'cancelled' => 'Payment cancelled',
                 $failed && $manual => 'Payment not confirmed',
                 $failed => 'Payment not completed',
@@ -49,7 +53,7 @@ final class PaymentStatusSummary
                 default => 'Finish your payment',
             },
             'message' => match (true) {
-                $paid => 'Your payment has been confirmed.'.($email && DonationReceipts::tracksEmails() ? ' A receipt has been sent to '.$email.'.' : ''),
+                $paid => 'Your payment has been confirmed.'.($kind === 'tuition' ? ' If you have finished the course, your certificate is now ready; otherwise it follows when you finish.' : '').($email && DonationReceipts::tracksEmails() ? ' A receipt has been sent to '.$email.'.' : ''),
                 $failed => self::failureMessage($donation),
                 $awaiting => 'Thank you! We received your transaction ID'.($reference !== '' ? ' ('.$reference.')' : '').'. We will check it against the '
                     .'payment statement and confirm your payment'.($email && DonationReceipts::tracksEmails() ? ', then email your receipt to '.$email : '').'. You can close this window.',
