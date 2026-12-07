@@ -23,11 +23,7 @@
 </div></section>
 @if($canManageDepartments)
 <section id="courses-departments" class="tab-panel">
-<div class="card table-card"><div class="table-head"><div><h2>Departments</h2><p class="muted">Group courses by area, e.g. Leadership, Bible Study or Life Skills. Hidden departments stay on their courses but are not offered to learners as a filter.</p></div><button class="btn btn-primary" data-open-modal="department-create"><i class="fas fa-plus"></i> Add Department</button></div>
-<div class="table-wrap"><table><thead><tr><th>Department</th><th>Courses</th><th>Order</th><th>Status</th><th>Actions</th></tr></thead><tbody>
-@forelse($departments as $d)<tr><td><strong>{{ $d->name }}</strong><small>{{ Str::limit($d->description ?: 'No description', 90) }}</small></td><td><a href="{{ route('admin.courses.index', ['department' => $d->id]) }}#courses-list">{{ $d->courses_count }}</a></td><td>{{ $d->sort_order }}</td><td><span class="badge {{ $d->is_active ? 'badge-success' : 'badge-warning' }}">{{ $d->is_active ? 'Active' : 'Hidden' }}</span></td><td><div class="actions"><button class="icon-btn" title="Edit department" data-open-modal="department-edit-{{ $d->id }}"><i class="fas fa-pen"></i></button><button class="icon-btn" title="Delete department" data-open-modal="department-delete-{{ $d->id }}"><i class="fas fa-trash"></i></button></div></td></tr>
-@empty<tr><td colspan="5" class="empty">No departments yet. Add one, then choose it on each course.</td></tr>@endforelse
-</tbody></table></div></div>
+@include('admin.course-departments._table')
 </section>
 @endif
 </div>
@@ -37,11 +33,7 @@
 @endunless
 
 @if($canManageDepartments)
-<div id="department-create" class="modal"><div class="modal-card"><div class="modal-head"><h2>Add Department</h2><button class="icon-btn" data-close-modal><i class="fas fa-xmark"></i></button></div><form method="post" action="{{ route('admin.course-departments.store') }}">@csrf<div class="form-grid"><label class="span-2">Name<input name="name" maxlength="120" placeholder="e.g. Leadership" required></label><label>Display order<input type="number" name="sort_order" min="0" max="1000" value="0" placeholder="e.g. 1"></label><label class="checkbox"><input type="checkbox" name="is_active" value="1" checked> Active</label><label class="span-2">Description<textarea name="description" rows="3" maxlength="1000" placeholder="What courses in this department cover"></textarea></label></div><div class="modal-actions"><button type="button" class="btn btn-light" data-close-modal>Cancel</button><button class="btn btn-primary"><i class="fas fa-save"></i> Save department</button></div></form></div></div>
-@foreach($departments as $d)
-<div id="department-edit-{{ $d->id }}" class="modal"><div class="modal-card"><div class="modal-head"><h2>Edit Department</h2><button class="icon-btn" data-close-modal><i class="fas fa-xmark"></i></button></div><form method="post" action="{{ route('admin.course-departments.update', $d) }}">@csrf @method('PUT')<div class="form-grid"><label class="span-2">Name<input name="name" maxlength="120" value="{{ $d->name }}" placeholder="e.g. Leadership" required></label><label>Display order<input type="number" name="sort_order" min="0" max="1000" value="{{ $d->sort_order }}" placeholder="e.g. 1"></label><label class="checkbox"><input type="checkbox" name="is_active" value="1" @checked($d->is_active)> Active</label><label class="span-2">Description<textarea name="description" rows="3" maxlength="1000" placeholder="What courses in this department cover">{{ $d->description }}</textarea></label></div><div class="modal-actions"><button type="button" class="btn btn-light" data-close-modal>Cancel</button><button class="btn btn-primary"><i class="fas fa-save"></i> Save changes</button></div></form></div></div>
-<div id="department-delete-{{ $d->id }}" class="modal"><div class="modal-card small"><div class="modal-head"><h2>Delete Department?</h2><button class="icon-btn" data-close-modal><i class="fas fa-xmark"></i></button></div><p class="danger-copy">Delete <strong>{{ $d->name }}</strong>?@if($d->courses_count) Its {{ $d->courses_count }} {{ $d->courses_count === 1 ? 'course stays' : 'courses stay' }}, without a department.@endif</p><form method="post" action="{{ route('admin.course-departments.destroy', $d) }}">@csrf @method('DELETE')<div class="modal-actions"><button type="button" class="btn btn-light" data-close-modal>Cancel</button><button class="btn btn-danger"><i class="fas fa-trash"></i> Delete</button></div></form></div></div>
-@endforeach
+@include('admin.course-departments._modals')
 @endif
 
 @foreach($courses as $course)

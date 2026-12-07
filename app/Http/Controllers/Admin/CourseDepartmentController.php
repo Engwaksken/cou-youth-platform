@@ -13,18 +13,25 @@ use Illuminate\Validation\Rule;
 /** Departments group courses, e.g. Leadership, Bible Study or Life Skills. */
 final class CourseDepartmentController extends Controller
 {
+    public function index(): \Illuminate\View\View
+    {
+        return view('admin.course-departments.index', [
+            'departments' => CourseDepartment::query()->ordered()->withCount('courses')->get(),
+        ]);
+    }
+
     public function store(Request $request): RedirectResponse
     {
         CourseDepartment::query()->create($this->validated($request));
 
-        return redirect()->to(route('admin.courses.index').'#courses-departments')->with('success', 'Department added.');
+        return $this->back()->with('success', 'Department added.');
     }
 
     public function update(Request $request, CourseDepartment $courseDepartment): RedirectResponse
     {
         $courseDepartment->update($this->validated($request, $courseDepartment));
 
-        return redirect()->to(route('admin.courses.index').'#courses-departments')->with('success', 'Department updated.');
+        return $this->back()->with('success', 'Department updated.');
     }
 
     public function destroy(CourseDepartment $courseDepartment): RedirectResponse
@@ -33,8 +40,17 @@ final class CourseDepartmentController extends Controller
         $count = $courseDepartment->courses()->count();
         $courseDepartment->delete();
 
-        return redirect()->to(route('admin.courses.index').'#courses-departments')
+        return $this->back()
             ->with('success', $count > 0 ? 'Department deleted. Its '.$count.' '.($count === 1 ? 'course is' : 'courses are').' now without a department.' : 'Department deleted.');
+    }
+
+    private function back(): RedirectResponse
+    {
+        $previous = url()->previous();
+
+        return str_contains($previous, '/admin/courses')
+            ? redirect()->to(route('admin.courses.index').'#courses-departments')
+            : redirect()->route('admin.course-departments.index');
     }
 
     private function validated(Request $request, ?CourseDepartment $department = null): array

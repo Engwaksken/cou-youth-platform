@@ -44,6 +44,26 @@ final class CourseDepartmentsAndTutorsTest extends TestCase
         $this->assertTrue(Course::query()->whereKey($course->id)->exists());
     }
 
+    public function test_departments_have_their_own_page_under_user_and_access(): void
+    {
+        $admin = $this->staff('super_admin');
+        CourseDepartment::query()->create(['name' => 'Life Skills', 'is_active' => true]);
+
+        $this->actingAs($admin)->get(route('admin.course-departments.index'))->assertOk()
+            ->assertSee('Course Departments')->assertSee('Life Skills')
+            ->assertSee('href="'.route('admin.course-departments.index').'"', false);
+
+        // Saving from this page comes back to it; from the Courses tab, back to the tab.
+        $this->actingAs($admin)->from(route('admin.course-departments.index'))
+            ->post(route('admin.course-departments.store'), ['name' => 'Worship', 'is_active' => '1'])
+            ->assertRedirect(route('admin.course-departments.index'));
+        $this->actingAs($admin)->from(route('admin.courses.index'))
+            ->post(route('admin.course-departments.store'), ['name' => 'Missions', 'is_active' => '1'])
+            ->assertRedirect(route('admin.courses.index').'#courses-departments');
+
+        $this->actingAs($this->staff('tutor'))->get(route('admin.course-departments.index'))->assertForbidden();
+    }
+
     public function test_hierarchy_admins_and_tutors_cannot_manage_departments(): void
     {
         $unit = OrganisationUnit::query()->create(['type' => 'diocese', 'name' => 'Diocese A', 'is_active' => true]);

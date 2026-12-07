@@ -10,6 +10,7 @@
             ['Users', 'admin.users.index', 'fa-users', 'admin.users.*'],
             ['Role assignments', 'admin.user-organisation-roles.index', 'fa-user-shield', 'admin.user-organisation-roles.*'],
             ['Organisation roles', 'admin.roles.index', 'fa-shield-halved', 'admin.roles.*'],
+            ['Departments', 'admin.course-departments.index', 'fa-sitemap', 'admin.course-departments.*'],
         ]] : null,
         'church' => ['Church & People', 'fa-church', [
             ['Church Structure', 'admin.organisation-units.index', 'fa-sitemap', 'admin.organisation-units.*'],
