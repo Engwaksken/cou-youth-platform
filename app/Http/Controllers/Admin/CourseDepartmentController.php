@@ -13,10 +13,22 @@ use Illuminate\Validation\Rule;
 /** Departments group courses, e.g. Leadership, Bible Study or Life Skills. */
 final class CourseDepartmentController extends Controller
 {
-    public function index(): \Illuminate\View\View
+    public function index(Request $request): \Illuminate\View\View
     {
+        // All, active only, or hidden only, each with its courses.
+        $status = in_array($request->query('status'), ['active', 'hidden'], true) ? $request->query('status') : null;
+
         return view('admin.course-departments.index', [
-            'departments' => CourseDepartment::query()->ordered()->withCount('courses')->get(),
+            'departments' => CourseDepartment::query()->ordered()
+                ->when($status, fn ($q) => $q->where('is_active', $status === 'active'))
+                ->with(['courses' => fn ($q) => $q->orderBy('title')->select(['id', 'title', 'is_published', 'course_department_id'])])
+                ->withCount('courses')->get(),
+            'status' => $status,
+            'counts' => [
+                'all' => CourseDepartment::query()->count(),
+                'active' => CourseDepartment::query()->where('is_active', true)->count(),
+                'hidden' => CourseDepartment::query()->where('is_active', false)->count(),
+            ],
         ]);
     }
 

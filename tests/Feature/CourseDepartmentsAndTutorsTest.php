@@ -64,6 +64,20 @@ final class CourseDepartmentsAndTutorsTest extends TestCase
         $this->actingAs($this->staff('tutor'))->get(route('admin.course-departments.index'))->assertForbidden();
     }
 
+    public function test_hidden_departments_are_listed_with_their_courses(): void
+    {
+        $admin = $this->staff('super_admin');
+        $hidden = CourseDepartment::query()->create(['name' => 'Old Programmes', 'is_active' => false]);
+        CourseDepartment::query()->create(['name' => 'Worship', 'is_active' => true]);
+        $this->course(['title' => 'Retired leadership course', 'course_department_id' => $hidden->id, 'is_published' => false]);
+
+        $this->actingAs($admin)->get(route('admin.course-departments.index', ['status' => 'hidden']))->assertOk()
+            ->assertSee('Old Programmes')->assertDontSee('<strong>Worship</strong>', false)
+            ->assertSee('Retired leadership course')->assertSee('Draft');
+        $this->actingAs($admin)->get(route('admin.course-departments.index', ['status' => 'active']))->assertOk()
+            ->assertSee('<strong>Worship</strong>', false)->assertDontSee('Old Programmes');
+    }
+
     public function test_hierarchy_admins_and_tutors_cannot_manage_departments(): void
     {
         $unit = OrganisationUnit::query()->create(['type' => 'diocese', 'name' => 'Diocese A', 'is_active' => true]);

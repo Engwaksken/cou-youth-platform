@@ -86,7 +86,9 @@ final class CourseController extends Controller
         return view('admin.courses.index', [
             'tuitionCurrencies' => $tuitionCurrencies,
             'courses' => $courses,
-            'departments' => \App\Models\CourseDepartment::query()->ordered()->withCount('courses')->get(),
+            'departments' => \App\Models\CourseDepartment::query()->ordered()
+                ->with(['courses' => fn ($q) => $q->orderBy('title')->select(['id', 'title', 'is_published', 'course_department_id'])])
+                ->withCount('courses')->get(),
             'departmentId' => $departmentId,
             // Users with the Tutor role, offered in the course form.
             'tutorOptions' => \App\Models\User::query()
